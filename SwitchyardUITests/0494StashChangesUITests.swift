@@ -2,8 +2,9 @@ import XCTest
 
 /// #0494: Stash Changes… in the Changes view opens a sheet; Stash with a
 /// message and Include untracked files (on by default) empties the Changes
-/// list and the header's stash count reads 1; Edit ▸ Undo Stash Changes
-/// brings every row back and the count back to 0.
+/// list and the sidebar's Stashes list gains it; Edit ▸ Undo Stash Changes
+/// brings every row back and empties the Stashes list again. #0610: the
+/// header's "Stash: N" count is gone — the sidebar's list is the count.
 final class Spike0494StashChangesUITests: XCTestCase {
     @MainActor
     func testStashChangesEmptiesTheListAndUndoBringsItBack() {
@@ -14,7 +15,8 @@ final class Spike0494StashChangesUITests: XCTestCase {
         let untracked = app.changesRow(UITestChangesFixture.untracked, staged: false)
         let staged = app.changesRow(UITestChangesFixture.staged, staged: true)
         XCTAssertTrue(tracked.waitForExistence(timeout: 30), "tracked.txt is not listed")
-        XCTAssertTrue(app.staticTexts["Stash: 0"].exists, "the header does not read Stash: 0")
+        let noStashes = app.staticTexts["No stashes"]
+        XCTAssertTrue(noStashes.waitForExistence(timeout: 30), "the sidebar's Stashes list is not empty")
 
         let button = app.buttons["stash-changes"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the Changes view has no Stash Changes…")
@@ -34,8 +36,8 @@ final class Spike0494StashChangesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Working tree clean"].waitForExistence(timeout: 30),
                       "Stash left changes in the list")
         XCTAssertFalse(untracked.exists, "the untracked file was not stashed")
-        XCTAssertTrue(app.staticTexts["Stash: 1"].waitForExistence(timeout: 10),
-                      "the header's stash count did not become 1")
+        XCTAssertTrue(app.waitUntilDisappears(noStashes, timeout: 30),
+                      "the sidebar's Stashes list did not gain the stash")
         let done = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         done.name = "stash-changes-done"
         done.lifetime = .keepAlways
@@ -48,7 +50,7 @@ final class Spike0494StashChangesUITests: XCTestCase {
         XCTAssertTrue(tracked.waitForExistence(timeout: 30), "Undo did not bring tracked.txt back")
         XCTAssertTrue(untracked.waitForExistence(timeout: 30), "Undo did not bring new.txt back")
         XCTAssertTrue(staged.waitForExistence(timeout: 30), "Undo did not bring staged.txt back staged")
-        XCTAssertTrue(app.staticTexts["Stash: 0"].waitForExistence(timeout: 10),
+        XCTAssertTrue(noStashes.waitForExistence(timeout: 30),
                       "Undo Stash Changes left the stash in the list")
     }
 }
