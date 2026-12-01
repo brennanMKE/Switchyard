@@ -731,6 +731,8 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-12-01 | #0634 | review round 1, Opus (suite x2, mutation, VM 0634+0571; 0386/map/history blocked on host memory) (measured) | 148,292 | — |
 | 2026-12-01 | #0638 | planning pass, Opus (tour script + fixture + spike; VM run blocked on host memory; split #0649) (measured) | 215,908 | — |
 | 2026-12-01 | #0614 | review round 1, Opus (suite x2, mutation, VM 0614+0610; map/history blocked on host memory) (measured) | 129,452 | — |
+| 2026-12-01 | #0639 | review round 1, Opus (suite x2, mutation; VM blocked on host memory for 2h) (measured) | 121,427 | — |
+| 2026-12-01 | #0607 | review round 1, Opus (suite x2, mutation, VM 0607 Light+Dark; 0415/map/history blocked on memory) (measured) | 106,993 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
