@@ -52,6 +52,13 @@ struct SwitchyardApp: App {
         if let path = Self.uiTestRepositoryPath {
             RepositoryOpener.open(path: path)
         }
+        // #0606: a UI test's Dark run. Decision 50 has every M10 spike
+        // capture Light and Dark; `-AppleInterfaceStyle Dark` as a launch
+        // argument opened no window at all, and `defaults write -g` from
+        // the test runner did not reach the app (both measured in the VM).
+        if ProcessInfo.processInfo.arguments.contains("-uiTestDarkAppearance") {
+            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     var body: some Scene {

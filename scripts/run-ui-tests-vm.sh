@@ -620,6 +620,8 @@ run_spike_if_selected 0597 Spike0597SplitUITests split history
 run_spike_if_selected 0598 Spike0598SetBranchTipUITests set-tip history
 run_spike_if_selected 0598 Spike0598CreateBranchAndTagUITests refs history
 run_spike_if_selected 0604 Spike0604DisabledReasonUITests "" history
+run_spike_if_selected 0606 Spike0606CommitBubbleLightUITests light map
+run_spike_if_selected 0606 Spike0606CommitBubbleDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then
