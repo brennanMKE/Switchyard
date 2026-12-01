@@ -35,7 +35,7 @@ public struct WorkingChangesRow: View {
     /// #0610: the non-zero counts of staged, unstaged and untracked files,
     /// in that order, joined by " · "; the file count only when all three
     /// are zero but `git status` still lists something.
-    public static func countText(
+    public nonisolated static func countText(
         fileCount: Int, staged: Int = 0, unstaged: Int = 0, untracked: Int = 0
     ) -> String {
         if fileCount == 0 { return "Working tree clean" }
