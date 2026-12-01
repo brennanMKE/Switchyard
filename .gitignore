@@ -14,3 +14,7 @@ default.profraw
 # Secrets. .env holds the OpenRouter API key; .env.example is the tracked template.
 .env
 .env.local
+
+# patch(1) leftovers — a round applied a plan diff with patch and they were committed (#0613)
+*.orig
+*.rej

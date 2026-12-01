@@ -196,3 +196,54 @@ struct JournalMenuPushTests {
         #expect(JournalMenuTitles.undo(operation: "pull") == "Undo Pull")
     }
 }
+
+/// #0613: the toolbar Undo/Redo pair's disabled reasons — its help text —
+/// and enabled exactly when there is no reason (guide §11 decision 50).
+@Suite("JournalMenu toolbar reasons")
+struct JournalToolbarReasonTests {
+    @Test func anUndoableStepWithNothingRunningHasNoReason() {
+        #expect(JournalMenu.undoDisabledReason(operation: "fixup", hasStep: true, busy: false) == nil)
+        #expect(JournalMenu.undoDisabledReason(operation: nil, hasStep: true, busy: false) == nil)
+        #expect(JournalMenu.redoDisabledReason(hasStep: true, busy: false) == nil)
+    }
+
+    @Test func eachDisabledStepNamesWhy() {
+        #expect(JournalMenu.undoDisabledReason(operation: nil, hasStep: false, busy: false)
+                == "Nothing to undo")
+        #expect(JournalMenu.undoDisabledReason(operation: "push", hasStep: true, busy: false)
+                == "A push can’t be undone: the remote already has the commits")
+        for operation in ["remote-rename", "remote-remove"] {
+            #expect(JournalMenu.undoDisabledReason(operation: operation, hasStep: true, busy: false)
+                    == "A remote rename or removal can’t be undone: the journal doesn’t record remote settings")
+        }
+        #expect(JournalMenu.undoDisabledReason(operation: "fixup", hasStep: true, busy: true)
+                == "Another operation is running")
+        #expect(JournalMenu.redoDisabledReason(hasStep: false, busy: false) == "Nothing to redo")
+        #expect(JournalMenu.redoDisabledReason(hasStep: true, busy: true) == "Another operation is running")
+    }
+
+    @Test func aPushStaysBlockedWhileBusyAndNothingToUndoComesFirst() {
+        #expect(JournalMenu.undoDisabledReason(operation: "push", hasStep: true, busy: true)
+                == "A push can’t be undone: the remote already has the commits")
+        #expect(JournalMenu.undoDisabledReason(operation: "push", hasStep: false, busy: true)
+                == "Nothing to undo")
+    }
+
+    @MainActor @Test func theTargetIsEnabledExactlyWhenItHasNoReason() {
+        let target = JournalMenuTarget(
+            undoTitle: "Can’t Undo Push", redoTitle: "Redo",
+            undoDisabledReason: JournalMenu.undoDisabledReason(operation: "push", hasStep: true, busy: false),
+            redoDisabledReason: nil, perform: { _ in })
+        #expect(!target.undoEnabled)
+        #expect(target.redoEnabled)
+    }
+
+    @Test func helpIsTheReasonWhenDisabledAndTheTitleWhenEnabled() {
+        #expect(JournalToolbarButtons.help(title: "Undo Fixup", reason: nil, open: true) == "Undo Fixup")
+        #expect(JournalToolbarButtons.help(title: "Can’t Undo Push",
+                                           reason: "A push can’t be undone: the remote already has the commits",
+                                           open: true)
+                == "A push can’t be undone: the remote already has the commits")
+        #expect(JournalToolbarButtons.help(title: nil, reason: nil, open: false) == "No repository is open.")
+    }
+}
