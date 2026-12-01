@@ -2,7 +2,7 @@
 //
 // Pure tests over hand-built `WhereAmI` values, beside TrackingSummaryTests:
 // `ConflictHandoff` is public in YardGit, so everything asserted here is
-// reachable at exactly the access level `RepositoryHeaderView` sees — no
+// reachable at exactly the access level `StatusLineView` sees — no
 // `@testable`. The gates read `WhereAmI` fields only, what #0369 shipped, so
 // these decide the rendering rules without a repository.
 

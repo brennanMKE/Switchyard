@@ -627,22 +627,8 @@ public struct ContentView: View {
 
     private func repositoryView(summary: RepositorySummary) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            // #0394: the header's conflict hand-off. The view gates the
-            // buttons on `WhereAmI` fields itself; the closures below re-
-            // derive the kind at click time from the summary that rendered
-            // them, so a refresh between render and click cannot act on a
-            // state that has already moved.
-            RepositoryHeaderView(
-                whereAmI: summary.whereAmI,
-                onResolveConflicts: { beginResolve() },
-                onContinue: {
-                    guard let kind = ConflictHandoff.continuableKind(for: summary.whereAmI)
-                    else { return }
-                    runContinue(kind: kind)
-                },
-                onAbort: { runAbort() })
-                .padding()
-            Divider()
+            // #0610: the header strip is gone; branch, upstream and the
+            // conflict hand-off live in the status line under the map.
             // #0359: the running action's progress line. No modal. Only a
             // network operation has a Cancel button (#0458) — signing can
             // take seconds and may raise a pinentry or agent prompt the
@@ -751,6 +737,9 @@ public struct ContentView: View {
             // pane show the Changes view (guide §11 decision 30).
             WorkingChangesRow(
                 fileCount: summary.status.entries.count,
+                staged: summary.whereAmI.stagedCount,
+                unstaged: summary.whereAmI.unstagedCount,
+                untracked: summary.whereAmI.untrackedCount,
                 isSelected: selectedCommit == nil && selectedResolution == nil && selectedStash == nil,
                 onSelect: {
                     selectedCommit = nil
@@ -761,7 +750,28 @@ public struct ContentView: View {
                 })
             Divider()
             commitHistory(summary: summary)
+            Divider()
+            statusLine(summary: summary)
         }
+    }
+
+    /// #0610: the one status line under the map — branch, upstream and the
+    /// last journal operation. #0394's conflict hand-off moved here from the
+    /// header strip: the view gates the buttons on `WhereAmI` fields itself;
+    /// the closures re-derive the kind at click time from the summary that
+    /// rendered them, so a refresh between render and click cannot act on a
+    /// state that has already moved.
+    private func statusLine(summary: RepositorySummary) -> some View {
+        StatusLineView(
+            whereAmI: summary.whereAmI,
+            message: StatusLine.lastOperation(in: journalListing),
+            onResolveConflicts: { beginResolve() },
+            onContinue: {
+                guard let kind = ConflictHandoff.continuableKind(for: summary.whereAmI)
+                else { return }
+                runContinue(kind: kind)
+            },
+            onAbort: { runAbort() })
     }
 
     private func commitHistory(summary: RepositorySummary) -> some View {
