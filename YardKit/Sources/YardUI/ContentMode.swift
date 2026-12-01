@@ -47,6 +47,15 @@ public nonisolated enum ContentMode: String, CaseIterable, Sendable {
         "sidebar-\(rawValue)"
     }
 
+    /// #0619: how the Changes view lays out in this mode -- stacked in the
+    /// map's Detail pane, side by side in the Commit view.
+    public var changesLayout: WorkingChangesLayout {
+        switch self {
+        case .map: .stacked
+        case .commit: .sideBySide
+        }
+    }
+
     /// The Commit row's badge: the number of changed files, or `nil` -- no
     /// badge -- when the working tree is clean.
     public static func badgeText(changedFiles: Int) -> String? {
