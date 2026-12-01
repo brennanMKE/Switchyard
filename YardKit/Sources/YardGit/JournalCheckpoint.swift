@@ -336,6 +336,7 @@ public extension JournalCheckpoint {
     static func around<T>(
         operation: String,
         at path: String,
+        label: String? = nil,
         command: String? = nil,
         agent: JournalEntryMetadata.Agent? = nil,
         git: GitProcess = GitProcess(),
@@ -352,7 +353,7 @@ public extension JournalCheckpoint {
         // claimed -- or written into -- on its behalf.
         let sequencerWasLiveBefore = try SequencerSnapshot.capture(in: context, git: git) != nil
         let entry = try checkpoint(
-            operation: operation, command: command, agent: agent,
+            operation: operation, label: label, command: command, agent: agent,
             in: context, git: git)
         let scoped = GitProcess(executablePath: git.executablePath, journalEntryID: entry.id)
 

@@ -261,7 +261,8 @@ public func commitHunks(
         throw CommitHunksError.indexNotClean(paths: staged)
     }
     return try JournalCheckpoint.around(
-        operation: "commit", at: path, git: git) { git in
+        operation: "commit", at: path,
+        label: JournalLabel.subject(ofMessage: message), git: git) { git in
         try stageHunksWithoutCheckpoint(ids: ids, at: path, git: git)
         return try CommitCreate.run(
             message: message,
@@ -310,7 +311,9 @@ public func commitStaged(
     git: GitProcess = GitProcess(),
     extraEnvironment: [String: String] = [:]
 ) throws -> CommitCreate {
-    try JournalCheckpoint.around(operation: "commit", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "commit", at: path,
+        label: JournalLabel.subject(ofMessage: message), git: git) { git in
         try CommitCreate.run(
             message: message,
             signing: signing,

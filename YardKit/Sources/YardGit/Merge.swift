@@ -110,7 +110,8 @@ public struct Merge: Equatable, Sendable {
         let plan = try walk(
             branch: branch, allowUnrelated: allowUnrelated,
             at: path, git: git, extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: "merge", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "merge", at: path, label: branch, git: git) { scoped in
             try perform(
                 plan, intent: intent, message: message, signing: signing,
                 at: path, git: scoped, extraEnvironment: extraEnvironment)
