@@ -240,8 +240,10 @@ public nonisolated enum BranchMapBubbleActions {
 }
 
 /// #0615: the bubble's row of buttons. Borderless, caption-sized, so the
-/// four fit the bubble's 240-pt inner width; the accent colour reads in
-/// Light and Dark.
+/// four fit the bubble's 240-pt inner width. Enabled ones are drawn in the
+/// accent colour and disabled ones in `.tertiary`: a borderless button is
+/// otherwise plain grey text either way (measured in the VM), so neither
+/// would read as clickable. Both styles are semantic, Light and Dark.
 struct BranchMapBubbleButtons: View {
     let items: [BranchMapBubbleActions.Item]
     let onAction: (BranchMapBubbleActions.Kind) -> Void
@@ -251,6 +253,7 @@ struct BranchMapBubbleButtons: View {
         HStack(spacing: 10) {
             ForEach(items, id: \.identifier) { item in
                 Button(item.title) { onAction(item.kind) }
+                    .foregroundStyle(item.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     .disabled(!item.isEnabled)
                     .help(item.help)
                     .accessibilityIdentifier(item.identifier)

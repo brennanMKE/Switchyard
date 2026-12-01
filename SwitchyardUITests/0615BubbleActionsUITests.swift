@@ -50,6 +50,7 @@ class Spike0615BubbleActionsSupport: Spike0606CommitBubbleSupport {
         XCTAssertFalse(squashButton.isEnabled, "Squash is enabled two commits below the tip")
         XCTAssertTrue(bubbleButton(app, "map-bubble-editMessage").exists, "the bubble has no Edit Message button")
         XCTAssertTrue(bubbleButton(app, "map-bubble-quickView").exists, "the bubble has no Quick View button")
+        app.keepScreenshot(dark ? "0615-squash-disabled-dark" : "0615-squash-disabled-light", in: self)
 
         // The tip: every rewrite button is enabled.
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
