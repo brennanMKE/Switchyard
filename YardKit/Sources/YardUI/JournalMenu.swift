@@ -79,8 +79,14 @@ public nonisolated enum JournalMenuTitles {
         title("Redo", operation: operation)
     }
 
+    /// #0610: the display name alone ("Fixup"), for the status line's last
+    /// operation — nil for nil or an unmapped operation string.
+    public static func name(of operation: String?) -> String? {
+        operation.flatMap { titles[$0] }
+    }
+
     private static func title(_ verb: String, operation: String?) -> String {
-        guard let operation, let name = titles[operation] else { return verb }
+        guard let name = name(of: operation) else { return verb }
         return "\(verb) \(name)"
     }
 }
