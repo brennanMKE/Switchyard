@@ -93,7 +93,12 @@ struct BranchMapView: View {
             viewport = size
         }
         .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in
-            scrollTracker.visibleRect = rect
+            scrollTracker.scrolledRect = rect
+        }
+        // #0610 round 2: the visible size from layout, which stays current
+        // when the scroll geometry's size does not (see the tracker).
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+            scrollTracker.viewportSize = size
         }
         .onChange(of: selection) { _, _ in
             isBubbleDismissed = false

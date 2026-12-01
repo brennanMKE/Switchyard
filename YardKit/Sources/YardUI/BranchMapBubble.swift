@@ -73,6 +73,14 @@ public nonisolated enum BranchMapBubbleLayout {
     /// Kept clear between the bubble and the visible edges.
     public static let margin: CGFloat = 8
 
+    /// #0610 round 2: the visible rect in content coordinates -- the scroll
+    /// position from the scroll geometry, the size from the scroll view's
+    /// frame. A zero-height scroll-geometry rect left over from a first
+    /// layout must not hide the bubble once the frame has a real size.
+    public static func visibleRect(scrolled: CGRect, viewport: CGSize) -> CGRect {
+        CGRect(origin: scrolled.origin, size: viewport)
+    }
+
     /// The bubble's placement beside `node`, or `nil` when the node is not
     /// in the visible rows -- scrolled away, or under the pinned header.
     ///
@@ -173,9 +181,23 @@ extension BranchMapCommitBubble where Actions == EmptyView {
 
 /// The scroll view's visible rect, kept out of `BranchMapView`'s own state
 /// so a scroll redraws only the bubble, not every strip.
+///
+/// #0610 round 2: two sources, because neither alone is right. The scroll
+/// geometry's `visibleRect` gives the scroll position, but its size can be
+/// recorded during a first layout at zero height and never re-reported once
+/// the scroll view grows (measured in the VM: `(0, 0, 360, 0)` with the map
+/// ~540 pt tall), which hid the bubble for good. The scroll view's own frame
+/// size, from ordinary layout, is always current.
 @Observable
 final class BranchMapScrollTracker {
-    var visibleRect: CGRect = .zero
+    /// The scroll geometry's last visible rect; its origin is the scroll position.
+    var scrolledRect: CGRect = .zero
+    /// The scroll view's frame size, from layout.
+    var viewportSize: CGSize = .zero
+
+    var visibleRect: CGRect {
+        BranchMapBubbleLayout.visibleRect(scrolled: scrolledRect, viewport: viewportSize)
+    }
 }
 
 /// #0615: the bubble's buttons -- what each reads, whether it is enabled,
