@@ -163,6 +163,8 @@ struct SwitchyardApp: App {
         WindowGroup("Commit Changes", for: CommitChangesTarget.self) { $target in
             if let target {
                 CommitChangesView(target: target)
+                    .frame(minWidth: 820, minHeight: 520)
+                    .navigationTitle(target.title)
             }
         }
         .handlesExternalEvents(matching: Set())
