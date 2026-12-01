@@ -10,23 +10,40 @@ import SwiftUI
 public struct WorkingChangesRow: View {
     /// How many files `git status` lists; 0 reads "Working tree clean".
     private let fileCount: Int
+    /// #0610: the counts the header strip carried until the status line
+    /// replaced it — staged, unstaged and untracked, from `WhereAmI`.
+    private let staged: Int
+    private let unstaged: Int
+    private let untracked: Int
     /// Whether the Changes view is what the Detail pane shows.
     private let isSelected: Bool
     private let onSelect: () -> Void
 
-    public init(fileCount: Int, isSelected: Bool, onSelect: @escaping () -> Void) {
+    public init(
+        fileCount: Int, staged: Int = 0, unstaged: Int = 0, untracked: Int = 0,
+        isSelected: Bool, onSelect: @escaping () -> Void
+    ) {
         self.fileCount = fileCount
+        self.staged = staged
+        self.unstaged = unstaged
+        self.untracked = untracked
         self.isSelected = isSelected
         self.onSelect = onSelect
     }
 
     /// The row's secondary text. Pure and public so it is unit-tested.
-    public static func countText(fileCount: Int) -> String {
-        switch fileCount {
-        case 0: "Working tree clean"
-        case 1: "1 changed file"
-        default: "\(fileCount) changed files"
-        }
+    /// #0610: the non-zero counts of staged, unstaged and untracked files,
+    /// in that order, joined by " · "; the file count only when all three
+    /// are zero but `git status` still lists something.
+    public nonisolated static func countText(
+        fileCount: Int, staged: Int = 0, unstaged: Int = 0, untracked: Int = 0
+    ) -> String {
+        if fileCount == 0 { return "Working tree clean" }
+        let parts = [(staged, "staged"), (unstaged, "unstaged"), (untracked, "untracked")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)" }
+        if !parts.isEmpty { return parts.joined(separator: " · ") }
+        return fileCount == 1 ? "1 changed file" : "\(fileCount) changed files"
     }
 
     public var body: some View {
@@ -37,7 +54,8 @@ public struct WorkingChangesRow: View {
                 Text("Uncommitted Changes")
                     .fontWeight(isSelected ? .semibold : .regular)
                 Spacer()
-                Text(Self.countText(fileCount: fileCount))
+                Text(Self.countText(
+                    fileCount: fileCount, staged: staged, unstaged: unstaged, untracked: untracked))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

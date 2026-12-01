@@ -628,6 +628,8 @@ run_spike_if_selected 0615 Spike0615BubbleFixupLightUITests bubble history
 run_spike_if_selected 0615 Spike0615KeyFixupDarkUITests key history
 run_spike_if_selected 0635 Spike0635DiffLegibilityLightUITests light
 run_spike_if_selected 0635 Spike0635DiffLegibilityDarkUITests dark
+run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
+run_spike_if_selected 0610 Spike0610StatusLineDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then

@@ -66,7 +66,7 @@ struct SwitchyardApp: App {
             // #0395: a UI-test launch renders a minimal repository view
             // that loads the fixture through the public engine loader and
             // shows its branch — the value the production repository header
-            // (`RepositoryHeaderView`, fed by the same summary) renders.
+            // (`StatusLineView`, fed by the same summary) renders.
             // The regular content view keeps showing whatever the user
             // opened in the app itself; its displayed-repository state is
             // internal to YardUI, which a UI-test round does not edit. The
