@@ -5,10 +5,12 @@
 // Commit menu, then the toolbar reads "Undo Fixup"; clicking it restores
 // git's state, and "Redo Fixup" puts the fold back. Run once in Light and
 // once in Dark: a second launch in one session opens no window, so each
-// appearance is its own class and its own VM run. Dark is set guest-wide
-// with `defaults write -g AppleInterfaceStyle Dark` before the launch
-// (#0606's planner measured that `-AppleInterfaceStyle Dark` as a launch
-// argument opens no window). The guest is a disposable clone.
+// appearance is its own class and its own VM run. Dark is the app's
+// `-uiTestDarkAppearance` launch flag (SwitchyardApp.init, from #0606's
+// plan): `defaults write -g AppleInterfaceStyle Dark` from the runner left
+// the app Light (measured, this plan's first VM run: toolbar luminance
+// 0.978 in the "Dark" run), and `-AppleInterfaceStyle Dark` as a launch
+// argument opened no window (#0606's measurement).
 
 import AppKit
 import XCTest
@@ -20,9 +22,11 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
         let before = GitStateSnapshot(repo)
         let tip = repo.oid("stack")
         let grandparent = repo.oid("stack~2")
-        if dark { setGuestAppearance(dark: true) }
         let app = XCUIApplication()
-        app.launchWithHistoryFixture("fixup")
+        app.launchArguments = ["-uiTestRepository", HistoryFixture.path("fixup"), "-uiTestRealSurfaces"]
+            + (dark ? ["-uiTestDarkAppearance"] : [])
+        app.launch()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
 
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
         let redo = app.buttons.matching(identifier: "toolbar-redo").firstMatch
@@ -81,21 +85,6 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
         } else {
             XCTAssertGreaterThan(luminance, 0.55, "the toolbar is dark in Light mode (luminance \(luminance))")
         }
-    }
-
-    /// Sets the guest's system appearance for apps launched after this.
-    func setGuestAppearance(dark: Bool) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        process.arguments = dark ? ["write", "-g", "AppleInterfaceStyle", "Dark"]
-                                 : ["delete", "-g", "AppleInterfaceStyle"]
-        try? process.run()
-        process.waitUntilExit()
-    }
-
-    override func tearDown() {
-        setGuestAppearance(dark: false)
-        super.tearDown()
     }
 
     /// Mean Rec. 709 luminance (0 black … 1 white) of `rect`, in screen
