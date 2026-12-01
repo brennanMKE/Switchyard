@@ -154,17 +154,47 @@ struct CommitLogTests {
         #expect(entries.first?.author == authorName)
     }
 
+    // MARK: - Author time (#0641)
+
+    /// The author time, not the committer time: the two are set a day apart
+    /// so a `%ct` in the format cannot pass for `%at`.
+    @Test func runParsesAuthorTimeDistinctFromCommitterTime() throws {
+        var repo = try FixtureRepository(refFormat: .files)
+        defer { repo.destroy() }
+        try git.run(
+            ["commit", "-q", "--allow-empty", "-m", "dated commit"],
+            workingDirectory: repo.url.path,
+            extraEnvironment: [
+                "GIT_AUTHOR_DATE": "@1700000000 +0000",
+                "GIT_COMMITTER_DATE": "@1700086400 +0000",
+            ]
+        )
+        let entries = try CommitLog.run(path: repo.url.path, rangeArguments: ["-1", "HEAD"])
+        #expect(entries.count == 1)
+        #expect(entries.first?.authorTime == 1_700_000_000)
+        #expect(entries.first?.message == "dated commit\n", "the time field must not leak into the body")
+    }
+
+    @Test func parseReadsTheAuthorTimeField() throws {
+        let oid = "f" + String(repeating: "0", count: 39)
+        let soH = "\u{01}"
+        let record = "\(oid)\(soH)\(soH)Ada\(soH)N\(soH)\(soH)\(soH)1700000000\(soH)subject\n\u{0}"
+        let entry = try #require(CommitLog.parse(output: record).first)
+        #expect(entry.authorTime == 1_700_000_000)
+        #expect(entry.message == "subject\n")
+    }
+
     // MARK: - Embedded delimiter in message
 
     @Test func parsePreservesEmbeddedDelimiterInMessage() throws {
         let oid = "a" + String(repeating: "0", count: 39)
         let soH = "\u{01}"
         let bodyWithDelimiter = "has \(soH) delimiter inside\n\nbody"
-        // Seven fields separated by SOH: OID, parents (empty), author, sig (empty),
-        // refs, note (empty — no review note on this commit), body.
-        // The body itself contains a SOH byte so split would produce 8 parts; the rejoin must
+        // Eight fields separated by SOH: OID, parents (empty), author, sig (empty),
+        // refs, note (empty — no review note on this commit), author time, body.
+        // The body itself contains a SOH byte so split would produce 9 parts; the rejoin must
         // recover the original message exactly.
-        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)\(bodyWithDelimiter)\u{0}"
+        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)1700000000\(soH)\(bodyWithDelimiter)\u{0}"
         let entries = CommitLog.parse(output: record)
         #expect(entries.count == 1)
         let entry = try #require(entries.first(where: { $0.oid == oid }))
@@ -176,7 +206,7 @@ struct CommitLogTests {
         let oid = "b" + String(repeating: "0", count: 39)
         let soH = "\u{01}"
         let body = "subject one\n\nline two"
-        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)\(body)\u{0}"
+        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)1700000000\(soH)\(body)\u{0}"
         let entries = CommitLog.parse(output: record)
         #expect(entries.count == 1)
         let entry = try #require(entries.first(where: { $0.oid == oid }))
@@ -189,7 +219,7 @@ struct CommitLogTests {
         // The body must retain its trailing newline -- the raw output from %B ends in \n
         // before the NUL terminator, and CommitLog must not eat it.
         let body = "subject\n\nbody line"
-        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)\(body)\n\u{0}"
+        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)1700000000\(soH)\(body)\n\u{0}"
         let entries = CommitLog.parse(output: record)
         #expect(entries.count == 1)
         let entry = try #require(entries.first(where: { $0.oid == oid }))
@@ -209,7 +239,7 @@ struct CommitLogTests {
         let oid2 = "e" + String(repeating: "0", count: 39)
         let soH = "\u{01}"
         func record(_ oid: String, _ body: String) -> String {
-            "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)\(body)\n\u{0}\n"
+            "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)1700000000\(soH)\(body)\n\u{0}\n"
         }
         let output = record(oid1, "first commit") + record(oid2, "second commit")
 
@@ -228,7 +258,7 @@ struct CommitLogTests {
         let oid = "e" + String(repeating: "0", count: 39)
         let soH = "\u{01}"
         let body = "subject\n\nbody line"
-        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)\(body)\n\u{0}"
+        let record = "\(oid)\(soH)\(soH)fixture<fixture@example.invalid>\(soH)\(soH)(HEAD, main)\(soH)\(soH)1700000000\(soH)\(body)\n\u{0}"
         let entries = CommitLog.parse(output: record)
         #expect(entries.count == 1)
         let entry = try #require(entries.first(where: { $0.oid == oid }))

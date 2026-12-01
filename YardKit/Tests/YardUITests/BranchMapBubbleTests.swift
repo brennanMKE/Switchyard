@@ -38,6 +38,25 @@ import YardUI
     #expect(content.remoteRefs.isEmpty && content.tags.isEmpty)
 }
 
+/// #0641: the author time, relative to `now`, abbreviated as File History
+/// prints it; no time, no date.
+@Test func theBubblePrintsTheAuthorDateRelativeToNow() {
+    let entry = CommitLogEntry(
+        oid: "0123456789abcdef0123456789abcdef01234567", parents: [], author: "A",
+        refs: "", signatureStatus: .noSig, message: "s", trailers: [], authorTime: 1_700_000_000)
+    let now = Date(timeIntervalSince1970: 1_700_000_000 + 3 * 86_400)
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .abbreviated
+    let expected = formatter.localizedString(for: Date(timeIntervalSince1970: 1_700_000_000), relativeTo: now)
+    #expect(expected.contains("3"))
+    #expect(BranchMapBubbleContent(entry: entry, chips: [], now: now).date == expected)
+
+    let undated = CommitLogEntry(
+        oid: "0123456789abcdef0123456789abcdef01234567", parents: [], author: "A",
+        refs: "", signatureStatus: .noSig, message: "s", trailers: [])
+    #expect(BranchMapBubbleContent(entry: undated, chips: [], now: now).date == nil)
+}
+
 // MARK: - Where the bubble sits
 
 /// A 600×400 viewport scrolled to (100, 50); the rows start under the
