@@ -1127,6 +1127,9 @@ public struct ContentView: View {
                 hasStep: journalListing?.state.undoTarget != nil, busy: busy),
             redoDisabledReason: JournalMenu.redoDisabledReason(
                 hasStep: journalListing?.state.redoTarget != nil, busy: busy),
+            undoRows: JournalUndoList.rows(in: journalListing),
+            undoRowsEnabled: !busy,
+            performUndoSteps: { runJournal(.undo, steps: $0) },
             perform: { runJournal($0) })
     }
 
@@ -1276,7 +1279,7 @@ public struct ContentView: View {
     /// note; a throw presents the engine's message; the listing is re-read
     /// on every path through `refreshAfterMutation`, so the titles stay
     /// current after the chain moves.
-    private func runJournal(_ kind: JournalMenuTarget.Kind) {
+    private func runJournal(_ kind: JournalMenuTarget.Kind, steps: Int = 1) {
         guard let repositoryPath, runningAction == nil, runningWorkingChange == nil,
               runningRemote == nil, runningStash == nil, runningRef == nil,
               runningRemoteAction == nil, !journalRunning
@@ -1290,7 +1293,7 @@ public struct ContentView: View {
             defer { journalRunning = false }
             do {
                 let reports = kind == .undo
-                    ? try await undoJournal(at: repositoryPath)
+                    ? try await undoJournal(at: repositoryPath, steps: steps)
                     : try await redoJournal(at: repositoryPath)
                 if let branch = reports.first(where: { $0.detachedFrom != nil })?.detachedFrom
                     ?? reports.flatMap(\.leftAlone).first {
@@ -1311,7 +1314,9 @@ public struct ContentView: View {
                     : StatusLine.redid(operation: operation))
             } catch {
                 journalFailure = CommitActionFailure(
-                    title: kind == .undo ? "Couldn’t Undo" : "Couldn’t Redo",
+                    // #0623: a multi-step undo from the list says so.
+                    title: kind == .redo ? "Couldn’t Redo"
+                        : steps > 1 ? "Couldn’t Undo \(steps) Steps" : "Couldn’t Undo",
                     message: String(describing: error))
                 // The traversal refused, so the chain is where it was — but
                 // the listing is cheap, and re-reading it keeps the titles
