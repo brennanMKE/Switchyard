@@ -310,7 +310,7 @@ public func loadJournalListing(at path: String) async throws -> JournalList.List
     return try JournalList.list(in: context)
 }
 
-/// Undoes one journal step at `path` (#0393) — Edit ▸ Undo. `JournalUndo.undo`
+/// Undoes `steps` journal steps at `path` (#0393; #0623 adds `steps`) — Edit ▸ Undo. `JournalUndo.undo`
 /// is synchronous and blocks in git subprocesses; `@concurrent` keeps all of
 /// it off the main actor while the UI awaits — the same reason
 /// `forgetRerereResolution` above carries it.
@@ -320,9 +320,11 @@ public func loadJournalListing(at path: String) async throws -> JournalList.List
 ///   it — or `GitProcess.Failure` for anything else.
 @concurrent
 @discardableResult
-public func undoJournal(at path: String) async throws -> [JournalRestore.Report] {
+public func undoJournal(at path: String, steps: Int = 1) async throws -> [JournalRestore.Report] {
     let context = try await WorktreeContext.resolve(path: path)
-    return try JournalUndo.undo(in: context)
+    // #0623: the toolbar list's "Undo N steps" is one walk under one lock;
+    // `JournalUndo` plans every step before it writes any.
+    return try JournalUndo.undo(steps: steps, in: context)
 }
 
 /// Redoes one journal step at `path` (#0393) — Edit ▸ Redo. The same shape
