@@ -2,8 +2,8 @@
 //
 // #0639 (umbrella #0637, guide §11 decision 50): the diff's add and remove
 // line tints are drawn from explicit light and dark values. Samples the row
-// beside `-total = compute(1);` and `+total = compute(10);` in code.txt's
-// diff -- red over green for the removal, green over red for the addition,
+// between the line-number gutter and `-total = compute(1);` /
+// `+total = compute(10);` in code.txt's diff -- red over green for the removal, green over red for the addition,
 // light in Light and dark in Dark -- and attaches the diff and the map in
 // each appearance. Contrast ratios are BranchColorContrastTests' job; this
 // checks the values reach the screen. One class per appearance, one launch
@@ -30,15 +30,39 @@ class Spike0639DiffTintSupport: XCTestCase {
         let removed = app.staticTexts["-total = compute(1);"]
         XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the addition")
         XCTAssertTrue(removed.exists, "the diff does not show the removal")
+        let gutters = app.staticTexts.matching(identifier: "diff-line-numbers")
+        func gutter(_ reads: String) -> XCUIElement {
+            gutters.matching(NSPredicate(format: "label == %@ OR value == %@", reads, reads)).firstMatch
+        }
+
+        // The diff pane is short: the edit sits below its fold (measured in
+        // the VM). Scroll the pane, at its first line, until both lines are
+        // on screen.
+        let first = gutter("old line 9, new line 9")
+        XCTAssertTrue(first.exists, "no gutter reads old line 9, new line 9")
+        let pane = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: first.frame.midX - window.frame.minX, dy: first.frame.midY - window.frame.minY))
+        for _ in 0..<20 where !(added.isHittable && removed.isHittable) {
+            pane.scroll(byDeltaX: 0, deltaY: -20)
+        }
+        XCTAssertTrue(added.isHittable && removed.isHittable,
+                      "the edit never scrolled into view (\(added.frame), \(removed.frame))")
         let shot = window.screenshot()
         attach(shot, "0639-diff-\(appearance)")
 
-        // The tint spans the row; sample a strip right of the line's text.
-        func strip(_ line: XCUIElement) -> CGRect {
-            CGRect(x: line.frame.maxX + 20, y: line.frame.midY - 2, width: 40, height: 4)
+        // The tint spans the row. Its text and its line-number gutter can
+        // both report the row's full width, so sample the 8-pt gap between
+        // the gutter and the line (`DiffLineView`'s HStack spacing), which
+        // holds no glyph. The gutter reads "new line 17" / "old line 15".
+        func strip(_ line: XCUIElement, _ reads: String) -> CGRect {
+            let number = gutter(reads)
+            XCTAssertTrue(number.exists, "no gutter reads \(reads)")
+            let gap = line.frame.minX - number.frame.maxX
+            XCTAssertGreaterThan(gap, 3, "no gap between gutter \(number.frame) and line \(line.frame)")
+            return CGRect(x: number.frame.maxX + 1, y: line.frame.midY - 2, width: max(1, gap - 2), height: 4)
         }
-        let plus = meanColor(of: shot, window: window.frame, rect: strip(added))
-        let minus = meanColor(of: shot, window: window.frame, rect: strip(removed))
+        let plus = meanColor(of: shot, window: window.frame, rect: strip(added, "new line 17"))
+        let minus = meanColor(of: shot, window: window.frame, rect: strip(removed, "old line 15"))
         XCTAssertGreaterThan(plus.green - plus.red, 0.04, "the added row is not green-tinted (\(plus))")
         XCTAssertGreaterThan(minus.red - minus.green, 0.04, "the removed row is not red-tinted (\(minus))")
         for (name, color) in [("added", plus), ("removed", minus)] {
