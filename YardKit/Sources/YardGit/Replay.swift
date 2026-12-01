@@ -361,7 +361,10 @@ private extension Replay {
         extraEnvironment: [String: String]
     ) throws -> Result {
         let plan = try walk(request, at: path, git: git, extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: plan.operation, at: path, git: git) { scoped in
+        let label = JournalLabel.subject(
+            ofCommit: plan.oid, at: path, git: git, extraEnvironment: extraEnvironment)
+        return try JournalCheckpoint.around(
+            operation: plan.operation, at: path, label: label, git: git) { scoped in
             try perform(
                 plan,
                 signing: signing,
