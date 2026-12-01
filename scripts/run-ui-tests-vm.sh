@@ -626,6 +626,8 @@ run_spike_if_selected 0613 Spike0613ToolbarUndoLightUITests light history
 run_spike_if_selected 0613 Spike0613ToolbarUndoDarkUITests dark history
 run_spike_if_selected 0615 Spike0615BubbleFixupLightUITests bubble history
 run_spike_if_selected 0615 Spike0615KeyFixupDarkUITests key history
+run_spike_if_selected 0635 Spike0635DiffLegibilityLightUITests light
+run_spike_if_selected 0635 Spike0635DiffLegibilityDarkUITests dark
 
 print ""
 if (( TEST_RC == 0 )); then
