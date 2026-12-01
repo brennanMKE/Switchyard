@@ -132,7 +132,9 @@ public enum ConflictHandoff {
     /// cannot undo the restore that already happened.
     public static func runAbort(at path: String, git: GitProcess = GitProcess()) throws {
         let context = try WorktreeContext.resolve(path: path, git: git)
-        try JournalUndo.undo(steps: 1, in: context, git: git)
+        // Abort throws the conflict's edits away by definition, so the
+        // later-changes refusal (#0622) does not apply to it.
+        try JournalUndo.undo(steps: 1, discardingLaterChanges: true, in: context, git: git)
         let base = context.topLevel ?? context.gitDir
         // (state name to probe, the subcommand that aborts it). Order
         // pinned by #0394's plan; the two rebase layouts both answer to
