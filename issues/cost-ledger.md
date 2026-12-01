@@ -689,6 +689,18 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-12-01 | #0610 | planning pass, Opus (prototype, Light+Dark VM spike, 0494 update, mutation) (measured) | 202,147 | — |
 | 2026-12-01 | #0622 | round 1, Opus low implementation, 382 s wall, passed pending review (measured) | 71,367 | — |
 | 2026-12-01 | #0613 | review round 1, Opus (suite x2, mutation, VM Light+Dark, removed .orig leftovers) — PASS (measured) | 110,439 | — |
+| 2026-12-01 | #0610 | round 1, Opus low implementation, 585 s wall, passed pending review (measured) | 72,754 | — |
+| 2026-12-01 | #0622 | review round 1, Opus (suite x2, mutation, gc/fsck check) — PASS (measured) | 119,509 | — |
+| 2026-12-01 | #0642 #0643 | planning pass, Opus (both measured in both ref formats; #0643 rescoped to tests) (measured) | 147,486 | — |
+| 2026-12-01 | #0642 | round 1, Opus low implementation, 416 s wall (measured) | 71,845 | — |
+| 2026-12-01 | #0643 | round 1, Opus low implementation, 445 s wall (measured) | 72,236 | — |
+| 2026-12-01 | #0615 | planning pass, Opus (prototype, Light+Dark VM spikes, 2 unit mutations, VM hit-test mutant) (measured) | 199,863 | — |
+| 2026-12-01 | #0635 | planning pass, Opus (prototype, Light+Dark VM spike, unit + VM mutation) (measured) | 203,807 | — |
+| 2026-12-01 | #0635 | round 1, Opus low implementation, 606 s wall (measured) | 72,456 | — |
+| 2026-12-01 | #0615 | round 1, Opus low implementation, 633 s wall (measured) | 71,913 | — |
+| 2026-12-01 | #0615 | review round 1, Opus (suite x2, mutation, VM 0615+0606, text-field F spike) — PASS (measured) | 124,577 | — |
+| 2026-12-01 | #0635 | review round 1, Opus (suite x2, mutation, VM 0635+0542) — PASS (measured) | 113,901 | — |
+| 2026-12-01 | #0636 | planning pass, Opus (prototype, Light+Dark VM spike, unit + VM mutation, split #0644) (measured) | 153,827 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover

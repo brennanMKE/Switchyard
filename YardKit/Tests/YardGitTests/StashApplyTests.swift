@@ -90,6 +90,49 @@ func undoPopPutsTheStashAndTheTreeBack(format: FixtureRepository.RefFormat) thro
     #expect(read("new.txt", in: repo) == nil)
 }
 
+/// One commit holding `a.txt`, then exactly one stash (`only`). Popping or
+/// dropping it deletes `refs/stash` itself — the case the two-stash
+/// fixture above never reaches (#0642).
+private func oneStashRepo(_ format: FixtureRepository.RefFormat) throws -> FixtureRepository {
+    var repo = try FixtureRepository(refFormat: format)
+    try repo.build([.init("base", files: ["a.txt": "one\n"])])
+    try repo.writeUntracked(["a.txt": "one\nstashed\n"])
+    try GitProcess().run(["stash", "push", "-q", "-m", "only"], workingDirectory: repo.url.path)
+    return repo
+}
+
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func undoPopOfTheOnlyStashPutsItBackInTheList(format: FixtureRepository.RefFormat) throws {
+    let repo = try oneStashRepo(format)
+    defer { repo.destroy() }
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    let listBefore = try Stash.list(at: repo.url.path)
+    #expect(listBefore.map(\.message) == ["On main: only"])
+
+    try Stash.pop(oid: listBefore[0].oid, at: repo.url.path)
+    #expect(try Stash.list(at: repo.url.path).isEmpty)
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try Stash.list(at: repo.url.path) == listBefore)
+    #expect(read("a.txt", in: repo) == "one\n")
+}
+
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func undoDropOfTheOnlyStashPutsItBackInTheList(format: FixtureRepository.RefFormat) throws {
+    let repo = try oneStashRepo(format)
+    defer { repo.destroy() }
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    let listBefore = try Stash.list(at: repo.url.path)
+
+    try Stash.drop(oid: listBefore[0].oid, at: repo.url.path)
+    #expect(try Stash.list(at: repo.url.path).isEmpty)
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try Stash.list(at: repo.url.path) == listBefore)
+}
+
 @Test(arguments: FixtureRepository.RefFormat.supported())
 func dropRemovesTheStashItNamesAndUndoDropBringsItBack(format: FixtureRepository.RefFormat) throws {
     let repo = try stashedRepo(format)

@@ -131,9 +131,15 @@ public struct StashSnapshot: Sendable, Equatable {
         let current = try Self.capture(in: context, git: git)
         guard current != self else { return false }
         let base = context.topLevel ?? context.gitDir
-        if !current.entries.isEmpty {
-            try git.run(["update-ref", "-d", Self.ref], workingDirectory: base)
-        }
+        // Delete unconditionally, even when the list reads empty (#0642).
+        // A restore's ref step can have just written `refs/stash` back with
+        // a plain `update-ref`, which keeps no reflog for it (only
+        // `refs/heads`, `refs/remotes`, `refs/notes` and `HEAD` get one by
+        // default) — so `stash list` reads empty while the ref stands, and
+        // the `--create-reflog` write below, setting the value it already
+        // has, adds no line. Measured on git 2.54.0, both ref formats; and
+        // `update-ref -d` of a ref that does not exist exits 0.
+        try git.run(["update-ref", "-d", Self.ref], workingDirectory: base)
         for entry in entries.reversed() {
             let message = entry.message.isEmpty ? [] : ["-m", entry.message]
             try git.run(["update-ref", "--create-reflog"] + message + [Self.ref, entry.oid],

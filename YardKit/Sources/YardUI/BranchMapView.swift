@@ -70,8 +70,8 @@ struct BranchMapView: View {
             }
             .frame(width: content.width, alignment: .leading)
             // #0606: the selected commit's bubble, beside its node. It
-            // scrolls with the content; clicks pass through to the nodes
-            // under it (#0615 lifts that for its buttons).
+            // scrolls with the content. #0615: its buttons take clicks;
+            // the rest of the map is not covered by it.
             .overlay(alignment: .topLeading) {
                 if let selection, !isBubbleDismissed, let node = nodeRowByOid[selection],
                    let entry = entriesByOid[selection] {
@@ -79,8 +79,9 @@ struct BranchMapView: View {
                     BranchMapBubbleOverlay(
                         content: BranchMapBubbleContent(entry: entry, chips: chipsByOid[selection] ?? []),
                         node: CGPoint(x: center.x, y: center.y + BranchMapGeometry.headerHeight),
-                        tracker: scrollTracker)
-                    .allowsHitTesting(false)
+                        tracker: scrollTracker,
+                        items: bubbleItems(for: selection),
+                        onAction: { runBubbleAction($0, on: selection) })
                 }
             }
         }
@@ -109,6 +110,16 @@ struct BranchMapView: View {
             isBubbleDismissed = true
             return .handled
         }
+        // #0615: F alone fixes up the selected commit, as GitUp does. Only
+        // while the map has focus, so typing "f" in a text field never
+        // reaches it; `.down` only, so holding F does not fix up twice.
+        .onKeyPress(characters: BranchMapKeys.fixupCharacters, phases: .down) { press in
+            guard BranchMapKeys.firesFixup(press.modifiers), let selection,
+                  bubbleItems(for: selection).contains(where: { $0.kind == .commit(.fixupIntoParent) && $0.isEnabled })
+            else { return .ignored }
+            perform?(.fixupIntoParent, selection)
+            return .handled
+        }
         // #0377: with a commit selected, Edit ▸ Copy puts its full oid on
         // the pasteboard.
         .copyable(selection.map { [$0] } ?? [])
@@ -129,6 +140,20 @@ struct BranchMapView: View {
             self.selection = next.oid
             scroll(to: next, content: content)
             return .handled
+        }
+    }
+
+    /// #0615: the bubble's buttons for `oid`, from the same rules the
+    /// Commit menu renders. None when the map was given no actions.
+    private func bubbleItems(for oid: String) -> [BranchMapBubbleActions.Item] {
+        guard let menuStates, perform != nil else { return [] }
+        return BranchMapBubbleActions.items(menuStates(oid), quickView: onOpenChanges != nil)
+    }
+
+    private func runBubbleAction(_ kind: BranchMapBubbleActions.Kind, on oid: String) {
+        switch kind {
+        case .commit(let action): perform?(action, oid)
+        case .quickView: onOpenChanges?(oid)
         }
     }
 
@@ -376,6 +401,16 @@ public nonisolated enum BranchMapKeys {
     /// `.function` (measured in the VM: a plain ↓ arrives with rawValue 64),
     /// so `modifiers.isEmpty` never held and ↓/↑ did nothing (#0426, #0557).
     public static func stepsLane(_ modifiers: EventModifiers) -> Bool {
+        modifiers.isDisjoint(with: [.command, .option, .control, .shift])
+    }
+
+    /// #0615: the keys that fix up the selected commit -- "F" too, so Caps
+    /// Lock does not turn the shortcut off.
+    public static let fixupCharacters = CharacterSet(charactersIn: "fF")
+
+    /// #0615: F fixes up only with no ⌘, ⌥, ⌃ or ⇧. ⌥⌘F is the Commit
+    /// menu's own key equivalent and ⇧F is not a shortcut.
+    public static func firesFixup(_ modifiers: EventModifiers) -> Bool {
         modifiers.isDisjoint(with: [.command, .option, .control, .shift])
     }
 }

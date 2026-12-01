@@ -10,6 +10,10 @@ enum UITestDiffOptionsFixture {
     static let spaces = "spaces.txt"
     /// notes.txt edited, spaces.txt given trailing spaces.
     static let commitSubject = "diffopts whitespace commit"
+    /// #0635: "short line" in the base commit, then `wideLine` appended in
+    /// the working tree.
+    static let wide = "wide.txt"
+    static let wideLine = "wide" + (1...40).map { " word\($0)" }.joined()
 }
 
 /// #0542: diff options (guide §11 decision 42). In the Changes view, Ignore

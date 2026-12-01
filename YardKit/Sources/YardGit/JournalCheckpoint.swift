@@ -89,6 +89,7 @@ public enum JournalCheckpoint {
         worktree: WorktreeSnapshot? = nil,
         sequencer: SequencerSnapshot? = nil,
         stash: StashSnapshot? = nil,
+        outcome: WorktreeSnapshot? = nil,
         operation: String,
         label: String? = nil,
         command: String? = nil,
@@ -137,6 +138,10 @@ public enum JournalCheckpoint {
         // (#0202), read from its own tree entry, not from where it lands
         // here relative to whatever else this list grows to hold.
         if let worktree { keepAlive.append(worktree.commit) }
+        // #0622: the outcome commit, for the same reason.
+        if let outcome, !keepAlive.contains(outcome.commit) {
+            keepAlive.append(outcome.commit)
+        }
         // #0490: every stash commit, so a dropped stash stays reachable
         // while an entry that listed it exists. `refs/stash` itself is
         // already a captured ref; the older entries live only in its
@@ -194,6 +199,7 @@ public enum JournalCheckpoint {
             sequencerTree: sequencer?.tree,
             worktreeCommit: worktree?.commit,
             stashBlob: stashBlob,
+            outcome: outcome,
             keepAlive: keepAlive)
         return try JournalAnchor.write(contents, id: id, in: context, git: git)
     }
@@ -351,8 +357,14 @@ public extension JournalCheckpoint {
         let scoped = GitProcess(executablePath: git.executablePath, journalEntryID: entry.id)
 
         do {
-            return try body(scoped)
+            let result = try body(scoped)
+            recordOutcome(of: entry, in: context, git: git)
+            return result
         } catch {
+            // #0622: a body that throws has still left the worktree in some
+            // state — a conflicted rebase, or exactly as it found it — and
+            // that state is what a later undo must compare against.
+            recordOutcome(of: entry, in: context, git: git)
             // Only a body that leaves a resumable git operation behind gets
             // its id persisted -- validated against the live sequencer right
             // here, not inferred from the throw alone, since `Fixup`'s own
@@ -373,6 +385,24 @@ public extension JournalCheckpoint {
             }
             throw error
         }
+    }
+
+    /// Records the worktree as it stands now as `entry`'s outcome — what its
+    /// operation left behind (#0622). Call it once the operation has run.
+    /// `JournalRestore` compares the live worktree with the newest entry's
+    /// outcome and refuses to overwrite anything changed since.
+    ///
+    /// **Never throws.** The operation already happened; failing it now
+    /// would report a mutation that succeeded as one that did not. A failed
+    /// recording leaves the entry without an outcome, and an entry without
+    /// one is not checked — today's behaviour, never a false refusal.
+    static func recordOutcome(
+        of entry: JournalAnchor.Entry,
+        in context: WorktreeContext,
+        git: GitProcess = GitProcess()
+    ) {
+        guard let outcome = try? WorktreeSnapshot.capture(in: context, git: git) else { return }
+        _ = try? JournalAnchor.attachOutcome(outcome, for: entry.id, in: context, git: git)
     }
 
     /// Attaches an own-invocation rewrite mapping to the journal entry that

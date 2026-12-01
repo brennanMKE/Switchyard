@@ -171,6 +171,16 @@ public enum JournalAnchor {
     /// captured (#0490). An entry written before #0490 has no such entry,
     /// and a restore of it leaves the stash list alone.
     public static let stashTreeEntryName = "stash"
+    /// The worktree the entry's operation **left behind** (#0622): its
+    /// commit as a gitlink, and its untracked tree, captured after the
+    /// operation ran (`JournalCheckpoint.recordOutcome`) or — for an
+    /// undo/redo entry — the worktree that restore wrote. Restore compares
+    /// the live worktree against the newest entry's outcome to find
+    /// changes made since, which it refuses to overwrite. An entry without
+    /// these (written before #0622, or whose recording failed) is never
+    /// checked.
+    public static let outcomeWorktreeCommitTreeEntryName = "outcome-worktree-commit"
+    public static let outcomeUntrackedTreeEntryName = "outcome-untracked"
 
     /// What one entry stores. Piece OIDs are produced by the snapshot
     /// primitives (#0027, #0151, #0152) and arrive here opaque; `write`
@@ -196,6 +206,8 @@ public enum JournalAnchor {
         public var worktreeCommit: String?
         /// Blob OID of the stash list, if captured (#0490).
         public var stashBlob: String?
+        /// The worktree the entry's operation left behind (#0622), if known.
+        public var outcome: WorktreeSnapshot?
         /// Commit OIDs the entry must keep reachable — the stash commit and
         /// captured history tips. Written as the snapshot commit's parents.
         public var keepAlive: [String]
@@ -209,6 +221,7 @@ public enum JournalAnchor {
             sequencerTree: String? = nil,
             worktreeCommit: String? = nil,
             stashBlob: String? = nil,
+            outcome: WorktreeSnapshot? = nil,
             keepAlive: [String] = []
         ) {
             self.metadataJSON = metadataJSON
@@ -219,6 +232,7 @@ public enum JournalAnchor {
             self.sequencerTree = sequencerTree
             self.worktreeCommit = worktreeCommit
             self.stashBlob = stashBlob
+            self.outcome = outcome
             self.keepAlive = keepAlive
         }
     }
@@ -312,6 +326,9 @@ public enum JournalAnchor {
         }
         if let oid = contents.stashBlob {
             treeLines += "100644 blob \(oid)\t\(stashTreeEntryName)\n"
+        }
+        if let outcome = contents.outcome {
+            treeLines += outcomeTreeLines(outcome)
         }
         let tree = try singleOID(
             of: try git.run(["mktree"], workingDirectory: base,
@@ -423,6 +440,68 @@ public enum JournalAnchor {
         try git.run(["update-ref", "--stdin"], workingDirectory: base,
                     standardInput: Data(updateRefCommand(ref: ref, new: commit, old: current).utf8))
         return Entry(id: id, commit: commit)
+    }
+
+    /// Records `outcome` — the worktree the entry's operation left behind —
+    /// on an already-anchored entry (#0622). Every other tree entry rides
+    /// through byte-for-byte, exactly as `updateMetadata` carries them; an
+    /// outcome already recorded is replaced. The outcome commit becomes one
+    /// more parent so maintenance cannot reclaim it while the entry exists.
+    /// The ref update is the same compare-and-swap.
+    @discardableResult
+    static func attachOutcome(
+        _ outcome: WorktreeSnapshot,
+        for id: JournalEntryID,
+        in context: WorktreeContext,
+        namespace: String = refPrefix,
+        git: GitProcess = GitProcess()
+    ) throws -> Entry {
+        let base = context.topLevel ?? context.gitDir
+        let ref = namespace + id.string
+        let current = try singleOID(
+            of: try git.run(["rev-parse", "--verify", ref], workingDirectory: base),
+            command: "rev-parse")
+
+        let replaced: Set<String> = [outcomeWorktreeCommitTreeEntryName, outcomeUntrackedTreeEntryName]
+        var treeLines = ""
+        for line in try git.run(["ls-tree", current], workingDirectory: base).lines {
+            guard let tab = line.firstIndex(of: "\t") else {
+                throw Error.malformedPlumbingOutput(command: "ls-tree", line: line)
+            }
+            if !replaced.contains(String(line[line.index(after: tab)...])) {
+                treeLines += line + "\n"
+            }
+        }
+        treeLines += outcomeTreeLines(outcome)
+        let tree = try singleOID(
+            of: try git.run(["mktree"], workingDirectory: base,
+                            standardInput: Data(treeLines.utf8)),
+            command: "mktree")
+
+        var parents = try git.run(["cat-file", "-p", current], workingDirectory: base)
+            .lines
+            .prefix(while: { !$0.isEmpty })
+            .filter { $0.hasPrefix("parent ") }
+            .map { String($0.dropFirst("parent ".count)) }
+        if !parents.contains(outcome.commit) { parents.append(outcome.commit) }
+
+        var commitArguments = ["commit-tree", tree,
+                               "-m", "switchyard journal entry \(id.string)"]
+        for parent in parents { commitArguments += ["-p", parent] }
+        let commit = try singleOID(
+            of: try git.run(commitArguments, workingDirectory: base,
+                            extraEnvironment: commitEnvironment),
+            command: "commit-tree")
+
+        try git.run(["update-ref", "--stdin"], workingDirectory: base,
+                    standardInput: Data(updateRefCommand(ref: ref, new: commit, old: current).utf8))
+        return Entry(id: id, commit: commit)
+    }
+
+    /// The two `mktree` lines an outcome is stored as.
+    static func outcomeTreeLines(_ outcome: WorktreeSnapshot) -> String {
+        "160000 commit \(outcome.commit)\t\(outcomeWorktreeCommitTreeEntryName)\n"
+            + "040000 tree \(outcome.untrackedTree)\t\(outcomeUntrackedTreeEntryName)\n"
     }
 
     /// The `update-ref --stdin` line that swaps `ref` from `old` to `new`.
