@@ -632,6 +632,8 @@ run_spike_if_selected 0615 Spike0615BubbleFixupLightUITests bubble history
 run_spike_if_selected 0615 Spike0615KeyFixupDarkUITests key history
 run_spike_if_selected 0616 Spike0616RepeatFixupMenuLightUITests menu history
 run_spike_if_selected 0616 Spike0616RepeatFixupKeyDarkUITests key history
+run_spike_if_selected 0628 Spike0628AbsorbLightUITests light history
+run_spike_if_selected 0628 Spike0628AbsorbDarkUITests dark history
 run_spike_if_selected 0635 Spike0635DiffLegibilityLightUITests light
 run_spike_if_selected 0635 Spike0635DiffLegibilityDarkUITests dark
 run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
@@ -640,6 +642,8 @@ run_spike_if_selected 0607 Spike0607MapArrowsLightUITests light map
 run_spike_if_selected 0607 Spike0607MapArrowsDarkUITests dark map
 run_spike_if_selected 0648 Spike0648BubbleInPaneLightUITests light map
 run_spike_if_selected 0648 Spike0648BubbleInPaneDarkUITests dark map
+run_spike_if_selected 0608 Spike0608QuickViewLightUITests light map
+run_spike_if_selected 0608 Spike0608QuickViewDarkUITests dark map
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataLightUITests light
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataDarkUITests dark
 run_spike_if_selected 0644 Spike0644CommitDetailDateLightUITests light
@@ -650,6 +654,8 @@ run_spike_if_selected 0614 Spike0614StatusLineUndoLightUITests light history
 run_spike_if_selected 0614 Spike0614StatusLineUndoDarkUITests dark history
 run_spike_if_selected 0639 Spike0639DiffTintLightUITests light
 run_spike_if_selected 0639 Spike0639DiffTintDarkUITests dark
+run_spike_if_selected 0611 Spike0611MapLabelsLightUITests light map
+run_spike_if_selected 0611 Spike0611MapLabelsDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then

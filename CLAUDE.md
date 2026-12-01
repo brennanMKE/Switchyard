@@ -647,6 +647,11 @@ cd YardKit && swift build && swift test
 ./scripts/make-release.sh package
 ```
 
+**Use the quiet wrappers in agent work:** `scripts/test.sh`, `scripts/build.sh` and
+`scripts/ui-test.sh` print one verdict line and return an exit code, with logs in `build/logs/`.
+Fast tests run at issue review; **VM UI tests run at milestone end** (Brennan, 2026-12-01) — see
+`issues/Issues.md`, "When each kind of test runs".
+
 `YardKit/` exists with four targets — `YardGit`, `YardKit`, `YardUI` and the `switchyard`
 executable — and five test targets. See [Current state](#current-state).
 

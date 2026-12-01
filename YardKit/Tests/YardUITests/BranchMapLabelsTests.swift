@@ -17,7 +17,7 @@ private func labelChip(_ name: String, _ kind: RefChip.Kind = .localBranch, head
 
 @Test func aLaneLabelWithOneOrTwoNamesFoldsNothing() {
     #expect(BranchMapLabels.title([labelChip("main")]) == "main")
-    #expect(BranchMapLabels.title([labelChip("main"), labelChip("origin/main", .remoteBranch)]) == "main, origin/main")
+    #expect(BranchMapLabels.title([labelChip("main"), labelChip("origin/main", .remoteBranch)]) == "main · origin")
 }
 
 @Test func aLaneLabelSpeaksEveryNameAfterLane() {
