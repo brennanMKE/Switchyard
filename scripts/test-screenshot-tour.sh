@@ -25,7 +25,8 @@ check() { # <description> <actual> <expected>
 }
 
 # Every screen but the last, plus attachments the tour must ignore: an XCTest
-# UI snapshot, a hierarchy dump, and another spike's named screenshot.
+# UI snapshot, a hierarchy dump, another spike's named screenshot, and one
+# shaped like a screen but without the `tour-` prefix.
 entries=()
 index=0
 for name in ${TOUR_SCREENS[1,-2]}; do
@@ -37,15 +38,18 @@ done
 print -r -- other > "$work/att/O1.png"
 print -r -- other > "$work/att/O2.txt"
 print -r -- other > "$work/att/O3.png"
+print -r -- other > "$work/att/O4.png"
 entries+=('{"suggestedHumanReadableName": "UI Snapshot 2026-12-01 at 07.28.39 AM", "exportedFileName": "O1.png"}')
 entries+=('{"suggestedHumanReadableName": "App UI hierarchy for co.sstools.Switchyard", "exportedFileName": "O2.txt"}')
 entries+=('{"suggestedHumanReadableName": "0614-undid-dark_0_9FF9D0B9-ED08-4E1A-9738-980EF1A213A8.png", "exportedFileName": "O3.png"}')
+entries+=('{"suggestedHumanReadableName": "05-blame_0_9FF9D0B9-ED08-4E1A-9738-980EF1A213A9.png", "exportedFileName": "O4.png"}')
 print -r -- "[{\"testIdentifier\": \"Spike0638TourLightUITests/testTheTourInLight()\", \"attachments\": [${(j:, :)entries}]}]" \
   > "$work/att/manifest.json"
 
 count=$(tour_collect "$work/att" "$work/out")
 check "collects only the tour's attachments" "$count" "$(( ${#TOUR_SCREENS} - 1 ))"
 check "names each PNG after its screen" "$(< "$work/out/01-map.png")" "png 01-map"
+check "ignores a screen-shaped name without tour-" "$(< "$work/out/05-blame.png")" "png 05-blame"
 check "writes nothing else" "$(ls "$work/out" | wc -l | tr -d ' ')" "$(( ${#TOUR_SCREENS} - 1 ))"
 check "reports the missing last screen" "$(tour_missing "$work/out")" "missing ${TOUR_SCREENS[-1]}.png"
 
