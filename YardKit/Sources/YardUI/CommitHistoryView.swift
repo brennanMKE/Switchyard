@@ -47,6 +47,9 @@ public struct CommitHistoryView: View {
     private let perform: ((CommitAction, String) -> Void)?
     /// #0359: the current branch, for the branch-aware item titles.
     private let branchName: String?
+    /// #0609: `WhereAmI.upstream` (e.g. `origin/main`); the current
+    /// branch's commits above it never fold.
+    private let upstream: String?
     /// #0401: scrolls the list when it changes; `nil` means no request.
     private let scrollRequest: HistoryScrollRequest?
     /// #0406: double-clicking a row opens that commit's changes window.
@@ -84,7 +87,7 @@ public struct CommitHistoryView: View {
     public init(
         entries: [CommitLogEntry], index: HistoryIndex, graphRows: [GraphRow] = [], headOid: String? = nil,
         refs: RefSnapshot? = nil, branchTips: BranchTipDates.Report? = nil, repositoryPath: String? = nil,
-        branchName: String? = nil,
+        branchName: String? = nil, upstream: String? = nil,
         menuStates: ((String) -> [CommitActionState])? = nil,
         perform: ((CommitAction, String) -> Void)? = nil,
         scrollRequest: HistoryScrollRequest? = nil,
@@ -100,6 +103,7 @@ public struct CommitHistoryView: View {
         self.branchTips = branchTips
         self.repositoryPath = repositoryPath
         self.branchName = branchName
+        self.upstream = upstream
         self.menuStates = menuStates
         self.perform = perform
         self.scrollRequest = scrollRequest
@@ -124,9 +128,12 @@ public struct CommitHistoryView: View {
             : graphRows
         let shownTips = recency.shownTips(
             refs: refs, dates: branchTips?.dates, now: Date(), revealed: revealedTips)
+        // #0609: the selection's neighbours and the unpushed commits never fold.
+        let unfolded = BranchMapLayout.unfoldedCommits(
+            rows: mapRows, selected: selection, headOid: headOid, upstream: upstream, refs: refs)
         let layout = BranchMapLayout.make(
             rows: mapRows, refs: refs, defaultBranch: branchTips?.defaultBranch, expandedFolds: expandedFolds,
-            shownTips: shownTips)
+            shownTips: shownTips, unfolded: unfolded)
         // #0430: the local branches on the map's lanes, which the merged
         // read is limited to -- and which restart it when they change.
         let laneBranches = layout.headers
