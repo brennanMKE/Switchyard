@@ -174,9 +174,9 @@ struct BranchMapView: View {
     }
 
     private func scroll(to node: BranchMapLayout.Node, content: CGSize) {
-        // #0607: the viewport size from layout (#0610 round 2); the scroll
-        // geometry's container size can stay at its first, zero-height
-        // report, which centred a node under the pinned header.
+        // #0607: the viewport size from layout, as the bubble uses; #0610
+        // round 2 found the scroll geometry's size first reported at zero
+        // height and never re-reported.
         let offset = BranchMapGeometry.scrollOffset(
             centering: BranchMapGeometry.point(node.point), viewport: scrollTracker.viewportSize,
             content: content)
