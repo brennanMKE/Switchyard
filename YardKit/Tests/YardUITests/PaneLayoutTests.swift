@@ -42,3 +42,11 @@ func windowMinWidthIsReadable() {
     #expect(PaneLayout.windowMinWidth == 900)
     #expect(PaneLayout.sidebarMinWidth >= 260)
 }
+
+@Test("#0619: the Commit view's two columns fit the content area's minimum, and the file list's range is ordered")
+func commitViewColumnsFitTheContentArea() {
+    #expect(PaneLayout.commitFileListMinWidth + PaneLayout.commitDiffMinWidth
+        <= PaneLayout.historyMinWidth + PaneLayout.detailMinWidth)
+    #expect(PaneLayout.commitFileListMinWidth <= PaneLayout.commitFileListIdealWidth)
+    #expect(PaneLayout.commitFileListIdealWidth <= PaneLayout.commitFileListMaxWidth)
+}
