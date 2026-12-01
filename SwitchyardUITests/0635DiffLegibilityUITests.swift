@@ -26,18 +26,16 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
         code.click()
         let added = app.staticTexts["+total = compute(10);"]
         XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the edit")
+        // The gutter's accessibility label reaches XCUITest as its `value` (measured in the VM).
         let gutters = app.staticTexts.matching(identifier: "diff-line-numbers")
-        // TEMP-0635-DIAG
-        for line in app.debugDescription.split(separator: "\n") where line.contains("line 09") || line.contains("diff-line") || line.contains("old line") {
-            print("DIAG0635 \(line)")
+        func gutter(_ reads: String) -> XCUIElement {
+            gutters.matching(NSPredicate(format: "label == %@ OR value == %@", reads, reads)).firstMatch
         }
-        XCTAssertTrue(gutters.matching(NSPredicate(format: "label == %@", "old line 15")).firstMatch.exists,
-                      "no gutter reads old line 15 for -total = compute(1);")
-        XCTAssertTrue(gutters.matching(NSPredicate(format: "label == %@", "new line 17")).firstMatch.exists,
-                      "no gutter reads new line 17 for +total = compute(10);")
-        XCTAssertTrue(gutters.matching(NSPredicate(format: "label == %@", "old line 9, new line 9")).firstMatch
-                        .exists, "no gutter reads old line 9, new line 9 for the first context line")
-        // 12 pt monospaced: one row is taller than the 10 pt caption's 13 pt.
+        XCTAssertTrue(gutter("old line 15").exists, "no gutter reads old line 15 for -total = compute(1);")
+        XCTAssertTrue(gutter("new line 17").exists, "no gutter reads new line 17 for +total = compute(10);")
+        XCTAssertTrue(gutter("old line 9, new line 9").exists,
+                      "no gutter reads old line 9, new line 9 for the first context line")
+        // 12 pt monospaced: a row measured 15 pt in the VM; the old 10 pt caption is shorter.
         XCTAssertGreaterThanOrEqual(added.frame.height, 14, "the diff line is not 12 pt (\(added.frame.height))")
         shot(window, "0635-numbers-\(appearance)")
 
