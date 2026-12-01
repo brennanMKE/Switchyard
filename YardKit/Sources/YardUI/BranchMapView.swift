@@ -43,6 +43,10 @@ struct BranchMapView: View {
 
     @State private var position = ScrollPosition()
     @State private var viewport: CGSize = .zero
+    /// #0606: the visible rect, read only by the bubble.
+    @State private var scrollTracker = BranchMapScrollTracker()
+    /// #0606: Esc hid the bubble; a new selection shows it again.
+    @State private var isBubbleDismissed = false
 
     var body: some View {
         let content = BranchMapGeometry.contentSize(layout)
@@ -65,6 +69,20 @@ struct BranchMapView: View {
                 }
             }
             .frame(width: content.width, alignment: .leading)
+            // #0606: the selected commit's bubble, beside its node. It
+            // scrolls with the content; clicks pass through to the nodes
+            // under it (#0615 lifts that for its buttons).
+            .overlay(alignment: .topLeading) {
+                if let selection, !isBubbleDismissed, let node = nodeRowByOid[selection],
+                   let entry = entriesByOid[selection] {
+                    let center = BranchMapGeometry.point(node.point)
+                    BranchMapBubbleOverlay(
+                        content: BranchMapBubbleContent(entry: entry, chips: chipsByOid[selection] ?? []),
+                        node: CGPoint(x: center.x, y: center.y + BranchMapGeometry.headerHeight),
+                        tracker: scrollTracker)
+                    .allowsHitTesting(false)
+                }
+            }
         }
         // A 2-D scroll view otherwise opens centred; the map reads from
         // `HEAD`'s lane at the top left (measured in the VM, 2026-09-23).
@@ -73,12 +91,24 @@ struct BranchMapView: View {
         .onScrollGeometryChange(for: CGSize.self, of: { $0.containerSize }) { _, size in
             viewport = size
         }
+        .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in
+            scrollTracker.visibleRect = rect
+        }
+        .onChange(of: selection) { _, _ in
+            isBubbleDismissed = false
+        }
         .onChange(of: focusRequest) { _, request in
             guard let request, let node = nodeRowByOid[request.oid] else { return }
             scroll(to: node, content: content)
         }
         .focusable()
         .focusEffectDisabled()
+        // #0606: Esc hides the bubble and keeps the selection.
+        .onKeyPress(.escape) {
+            guard selection != nil, !isBubbleDismissed else { return .ignored }
+            isBubbleDismissed = true
+            return .handled
+        }
         // #0377: with a commit selected, Edit ▸ Copy puts its full oid on
         // the pasteboard.
         .copyable(selection.map { [$0] } ?? [])
