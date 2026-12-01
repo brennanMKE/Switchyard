@@ -75,6 +75,16 @@ public struct CommitDetailView: View {
                 Text(entry.author)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("commit-detail-author")
+                // #0644: the author date, absolute — the map bubble already
+                // shows it relative (#0641).
+                if let date = Self.dateLabel(authorTime: entry.authorTime) {
+                    Text(date)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .accessibilityIdentifier("commit-detail-date")
+                }
                 // #0636: an unsigned commit says nothing about signatures.
                 if let signature = Self.signatureLabel(entry.signatureStatus) {
                     Text(signature)
@@ -139,6 +149,18 @@ public struct CommitDetailView: View {
         }
         let kept = trailerStart.map { String(text[..<$0.lowerBound]) } ?? ""
         return kept.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// #0644: the commit's author date (`CommitLogEntry.authorTime`, Unix
+    /// seconds) as an absolute date and time — "Nov 14, 2023 at 10:13 PM" in
+    /// en_US — or `nil` for an entry built without one (previews, tests).
+    /// `locale` and `timeZone` exist so tests can pin the output.
+    public nonisolated static func dateLabel(authorTime: Int?,
+                                             locale: Locale = .autoupdatingCurrent,
+                                             timeZone: TimeZone = .autoupdatingCurrent) -> String? {
+        guard let authorTime else { return nil }
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone)
+        return Date(timeIntervalSince1970: TimeInterval(authorTime)).formatted(style)
     }
 
     /// #0636: the signature row's text, or `nil` for an unsigned commit —

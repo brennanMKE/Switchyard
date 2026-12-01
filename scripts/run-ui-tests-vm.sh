@@ -636,6 +636,8 @@ run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
 run_spike_if_selected 0610 Spike0610StatusLineDarkUITests dark map
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataLightUITests light
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataDarkUITests dark
+run_spike_if_selected 0644 Spike0644CommitDetailDateLightUITests light
+run_spike_if_selected 0644 Spike0644CommitDetailDateDarkUITests dark
 
 print ""
 if (( TEST_RC == 0 )); then
