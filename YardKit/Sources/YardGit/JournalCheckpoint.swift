@@ -127,7 +127,7 @@ public enum JournalCheckpoint {
                 worktree: worktree == nil ? .notCaptured : .stash,
                 untracked: worktree != nil,
                 sequencer: sequencer.map { .init($0.layout) } ?? .notCaptured),
-            agent: agent,
+            agent: agent ?? JournalAttribution.agent,
             traversal: traversal)
 
         var keepAlive = try keepAliveParents(of: snapshot, at: base, git: git)

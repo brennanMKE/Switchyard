@@ -19,10 +19,11 @@ public enum CommandRegistry {
     static let switchyardSpec = CommandSpec(
         name: "switchyard",
         summary: "\(ServiceNames.cliName) CLI — version, help, and command schema.",
-        usage: "[--help | --version | <command> [<arguments>]]",
+        usage: "[--help | --version | [--agent <name>] <command> [<arguments>]]",
         flags: [
             FlagSpec(long: "help", short: "h", argument: nil, help: "Show this help text and exit."),
             FlagSpec(long: "version", short: "v", argument: nil, help: "Print the CLI version and exit."),
+            FlagSpec(long: "agent", argument: "name", help: "Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1."),
         ],
         exitCodes: [
             ExitCodeSpec(code: 0, meaning: "Help or version text was printed."),
