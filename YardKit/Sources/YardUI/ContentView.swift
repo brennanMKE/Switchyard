@@ -81,6 +81,10 @@ public struct ContentView: View {
     /// #0608: the selected commit's Quick View covers History and Detail.
     /// Closed whenever the commit selection is cleared.
     @State private var isQuickViewOpen = false
+    /// #0618 (guide §11 decision 50): what the content area right of the
+    /// sidebar shows -- the map, or the Commit view. Per window, not
+    /// persisted.
+    @State private var contentMode: ContentMode = .map
 
     /// #0401: the sidebar ref last clicked (full ref name), highlighted
     /// there until a commit is picked in the History list.
@@ -604,7 +608,12 @@ public struct ContentView: View {
         // #0519: File ▸ Show File History… and Blame File… open the file
         // inspector in the focused window (guide §11 decision 39).
         .focusedSceneValue(\.fileInspectorMenuTarget, repositoryPath.map { path in
-            FileInspectorMenuTarget(worktreePath: path, open: { fileInspector = $0 })
+            FileInspectorMenuTarget(worktreePath: path, open: { inspect($0) })
+        })
+        // #0618: View ▸ Map (⌘1) and View ▸ Commit (⌘2), once a repository
+        // is loaded.
+        .focusedSceneValue(\.contentModeMenuTarget, summary.map { _ in
+            ContentModeMenuTarget(mode: contentMode, select: { selectContentMode($0) })
         })
         // #0393: a not-clean traversal report. Informational — the undo or
         // redo itself succeeded; a branch a sibling worktree has checked
@@ -684,24 +693,68 @@ public struct ContentView: View {
     /// View covers History and Detail; they stay in the hierarchy, hidden,
     /// so the map keeps its scroll position, open folds and keyboard focus,
     /// and ↑/↓ on it keep stepping the selection Quick View shows.
+    ///
+    /// #0618: the Commit view (⌘2) covers them the same way, so ⌘1 comes
+    /// back to the map with its selection and scroll position intact. While
+    /// Commit shows, the map is also disabled, so a key meant for the Commit
+    /// view (Space, the arrows) cannot reach the hidden map.
     private func contentArea(summary: RepositorySummary) -> some View {
         let shown = QuickViewRules.shown(
             isOpen: isQuickViewOpen, selection: selectedCommit, history: history,
             repositoryPath: repositoryPath)
-        return HSplitView {
-            historyPane(summary: summary)
-                .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-            detailPane(summary: summary)
-                .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .opacity(shown == nil ? 1 : 0)
-        .allowsHitTesting(shown == nil)
-        .accessibilityHidden(shown != nil)
-        .overlay {
-            if let shown {
-                CommitQuickView(target: shown.target, entry: shown.entry, onClose: { isQuickViewOpen = false })
+        let showsMap = contentMode == .map
+        return ZStack {
+            HSplitView {
+                historyPane(summary: summary)
+                    .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                detailPane(summary: summary)
+                    .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .opacity(showsMap && shown == nil ? 1 : 0)
+            .allowsHitTesting(showsMap && shown == nil)
+            .accessibilityHidden(!showsMap || shown != nil)
+            .disabled(!showsMap)
+            .overlay {
+                if showsMap, let shown {
+                    CommitQuickView(target: shown.target, entry: shown.entry, onClose: { isQuickViewOpen = false })
+                }
+            }
+            if !showsMap, let repositoryPath {
+                workingChanges(summary: summary, repositoryPath: repositoryPath)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background)
             }
         }
+    }
+
+    /// #0618: the sidebar's Map and Commit rows and View ▸ Map / Commit.
+    /// Either switch leaves Quick View, so ⌘1 always shows the map itself.
+    private func selectContentMode(_ mode: ContentMode) {
+        isQuickViewOpen = false
+        contentMode = mode
+    }
+
+    /// #0618: the file inspector shows in the Detail pane, which only the
+    /// map mode shows -- so opening it from the Commit view or the File menu
+    /// returns to the map.
+    private func inspect(_ target: FileInspectorTarget) {
+        fileInspector = target
+        contentMode = .map
+    }
+
+    /// #0443's Changes view. #0618: the Detail pane shows it in Map mode
+    /// with nothing selected, and the Commit view shows it full width; the
+    /// two never exist at once.
+    private func workingChanges(summary: RepositorySummary, repositoryPath: String) -> some View {
+        WorkingChangesView(
+            changes: WorkingChanges(status: summary.status),
+            repositoryPath: repositoryPath,
+            revision: workingTreeRevision,
+            isBusy: isBusy || journalRunning,
+            whereAmI: summary.whereAmI,
+            draft: savedDraft,
+            perform: { runWorkingChange($0) },
+            onInspect: { inspect($0) })
     }
 
     /// #0081's real Sidebar content: branches, remotes, tags, worktrees,
@@ -754,7 +807,10 @@ public struct ContentView: View {
                         isBusy: isBusy || journalRunning),
                     onRefAction: { runRefAction($0) },
                     onDeleteRef: { pendingRefDelete = $0 },
-                    onRemoteCommand: { handleRemoteCommand($0) })
+                    onRemoteCommand: { handleRemoteCommand($0) },
+                    contentMode: contentMode,
+                    changedFileCount: summary.status.entries.count,
+                    onSelectContentMode: { selectContentMode($0) })
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -894,18 +950,11 @@ public struct ContentView: View {
                     onShowChanges: { openChanges(for: entry.oid) },
                     onInspect: { fileInspector = $0 }
                 )
-            } else if let repositoryPath {
+            } else if let repositoryPath, contentMode == .map {
                 // #0443: guide §11 decision 30 — with no commit selected
-                // the Detail pane is the Changes view.
-                WorkingChangesView(
-                    changes: WorkingChanges(status: summary.status),
-                    repositoryPath: repositoryPath,
-                    revision: workingTreeRevision,
-                    isBusy: isBusy || journalRunning,
-                    whereAmI: summary.whereAmI,
-                    draft: savedDraft,
-                    perform: { runWorkingChange($0) },
-                    onInspect: { fileInspector = $0 })
+                // the Detail pane is the Changes view. #0618: not while the
+                // Commit view shows it full width.
+                workingChanges(summary: summary, repositoryPath: repositoryPath)
             }
         }
     }
