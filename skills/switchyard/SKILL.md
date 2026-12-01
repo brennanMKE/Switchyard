@@ -125,7 +125,7 @@ Every command prints one JSON envelope on stdout: `{"schemaVersion":1,"ok":true,
 
 switchyard CLI — version, help, and command schema.
 
-Usage: `switchyard [--help | --version | <command> [<arguments>]]`
+Usage: `switchyard [--help | --version | [--agent <name>] <command> [<arguments>]]`
 
 | Flag | Meaning |
 |---|---|

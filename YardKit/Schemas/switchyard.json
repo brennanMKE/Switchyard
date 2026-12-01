@@ -72,5 +72,5 @@
   "schemaName" : "switchyard",
   "schemaVersion" : 1,
   "summary" : "switchyard CLI — version, help, and command schema.",
-  "usage" : "[--help | --version | <command> [<arguments>]]"
+  "usage" : "[--help | --version | [--agent <name>] <command> [<arguments>]]"
 }
