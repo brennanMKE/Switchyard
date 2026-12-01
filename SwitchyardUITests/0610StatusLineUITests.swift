@@ -2,8 +2,9 @@
 //
 // #0610 (umbrella #0605, guide §11 decision 50): one status line under the
 // map replaces the header strip. It reads the branch, names the last
-// journal operation after Fixup with Parent ("Last: Fixup"), and drops it
-// after Edit ▸ Undo Fixup restores git's state; the strip's "Stash: N" /
+// journal operation after Fixup with Parent (#0614: "Fixed up “stack tip”
+// into “stack split”"), and after Edit ▸ Undo Fixup restores git's state
+// reads "Undid Fixup"; the strip's "Stash: N" /
 // "Staged: N" counts are gone from the window. Run once in Light and once
 // in Dark (a second launch in one session opens no window, so each
 // appearance is its own class and VM run); Dark is the app's
@@ -50,8 +51,9 @@ class Spike0610StatusLineSupport: XCTestCase {
                 && repo.parents(of: "stack") == [grandparent] },
             "the fold never landed:\n\(repo.graph("stack"))")
 
-        XCTAssertTrue(waitForText(message, "Last: Fixup"),
-                      "the status line reads “\(message.label)” / “\(String(describing: message.value))”, not “Last: Fixup”")
+        let fixedUp = "Fixed up “\(HistoryFixture.stackTip)” into “\(HistoryFixture.stackSplit)”"
+        XCTAssertTrue(waitForText(message, fixedUp),
+                      "the status line reads “\(message.label)” / “\(String(describing: message.value))”, not “\(fixedUp)”")
         let appearance = dark ? "dark" : "light"
         app.keepScreenshot("0610-status-line-\(appearance)", in: self)
         assertAppearance(app, of: line, dark: dark)
@@ -61,9 +63,9 @@ class Spike0610StatusLineSupport: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Fixup")
         undo.click()
         repo.assertRestored(to: before, "Edit ▸ Undo Fixup did not restore stack")
-        // The only entry was undone: nothing left to name.
-        XCTAssertTrue(app.waitUntilDisappears(message, timeout: 30),
-                      "the status line still names an operation after Undo")
+        // #0614: the line says what the Undo did.
+        XCTAssertTrue(waitForText(message, "Undid Fixup"),
+                      "the status line reads “\(message.label)” after Undo, not “Undid Fixup”")
         app.keepScreenshot("0610-status-line-after-undo-\(appearance)", in: self)
     }
 

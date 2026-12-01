@@ -9,16 +9,47 @@
 import SwiftUI
 import YardGit
 
+/// #0614: what the status line's link does — the journal step it takes.
+public nonisolated enum StatusLineLink: Sendable, Equatable {
+    case undo, redo
+
+    /// The link's title. Redo names its shortcut: after an Undo the user's
+    /// next move is as likely to be the keyboard as the link.
+    public var title: String {
+        switch self {
+        case .undo: "Undo"
+        case .redo: "Redo ⇧⌘Z"
+        }
+    }
+}
+
 /// The right-hand message of the status line: what the journal last did,
-/// and — #0614's slot — an optional link that acts on it ("Undo"). #0610
-/// fills only `text`; #0614 sets `linkTitle` and hands the view its action.
+/// and — #0614 — the link that acts on it ("Undo", or "Redo ⇧⌘Z" after an
+/// undo).
 public nonisolated struct StatusLineMessage: Sendable, Equatable {
     public let text: String
-    public let linkTitle: String?
+    public let link: StatusLineLink?
 
-    public init(text: String, linkTitle: String? = nil) {
+    public var linkTitle: String? { link?.title }
+
+    public init(text: String, link: StatusLineLink? = nil) {
         self.text = text
-        self.linkTitle = linkTitle
+        self.link = link
+    }
+}
+
+/// #0614: the message the window wrote after its own action, pinned to the
+/// journal state that action left. It shows only while the listing still
+/// reads that state, so a later Stage, a CLI undo or any other write —
+/// which moves the chain — can never leave "Fixed up …" over an Undo that
+/// would now undo something else.
+public nonisolated struct StatusLineNote: Sendable, Equatable {
+    public let message: StatusLineMessage
+    public let state: JournalChain.State
+
+    public init(message: StatusLineMessage, state: JournalChain.State) {
+        self.message = message
+        self.state = state
     }
 }
 
@@ -26,12 +57,70 @@ public nonisolated struct StatusLineMessage: Sendable, Equatable {
 public nonisolated enum StatusLine {
     /// "Last: <operation>" for the journal entry Undo would restore — the
     /// operation that last changed the repository — or nil when there is
-    /// nothing to undo or the operation has no display name.
+    /// nothing to undo or the operation has no display name. #0614: it
+    /// links Undo unless the step can never be undone (a push, #0459; a
+    /// remote rename or removal, #0530).
     public static func lastOperation(in listing: JournalList.Listing?) -> StatusLineMessage? {
-        guard let name = JournalMenuTitles.name(of: JournalMenu.undoOperation(in: listing)) else {
-            return nil
+        let operation = JournalMenu.undoOperation(in: listing)
+        guard let name = JournalMenuTitles.name(of: operation) else { return nil }
+        return StatusLineMessage(
+            text: "Last: \(name)",
+            link: JournalMenu.undoBlocked(operation: operation) ? nil : .undo)
+    }
+
+    /// #0614: the line's message — the window's own note while the journal
+    /// still reads the state it was written against, else `lastOperation`.
+    public static func message(
+        note: StatusLineNote?, listing: JournalList.Listing?
+    ) -> StatusLineMessage? {
+        if let note, let listing, note.state == listing.state { return note.message }
+        return lastOperation(in: listing)
+    }
+
+    /// #0614: "Undid Fixup", linking Redo — after an Undo of `operation`.
+    public static func undid(operation: String?) -> StatusLineMessage {
+        StatusLineMessage(
+            text: JournalMenuTitles.name(of: operation).map { "Undid \($0)" } ?? "Undid the last step",
+            link: .redo)
+    }
+
+    /// #0614: "Redid Fixup", linking Undo — after a Redo of `operation`.
+    public static func redid(operation: String?) -> StatusLineMessage {
+        StatusLineMessage(
+            text: JournalMenuTitles.name(of: operation).map { "Redid \($0)" } ?? "Redid the last step",
+            link: .undo)
+    }
+
+    /// #0614: what a commit action did, in the words of the commits it
+    /// acted on — resolved from `history` *before* the action runs, since a
+    /// rewrite replaces their oids. `head` is `WhereAmI.rawHead` (Squash
+    /// acts on it). A commit outside the loaded history is named by its
+    /// short oid.
+    public static func done(
+        _ request: CommitActionRequest, head: String, history: [CommitLogEntry]
+    ) -> String {
+        func entry(_ oid: String) -> CommitLogEntry? { history.first { $0.oid == oid } }
+        func subject(_ oid: String) -> String { "“\(entry(oid)?.subject ?? String(oid.prefix(7)))”" }
+        func parentSubject(_ oid: String) -> String {
+            entry(oid)?.parents.first.map(subject) ?? "its parent"
         }
-        return StatusLineMessage(text: "Last: \(name)")
+        switch request {
+        case .editMessage(let commit, _): return "Edited the message of \(subject(commit))"
+        case .fixupIntoParent(let commit): return "Fixed up \(subject(commit)) into \(parentSubject(commit))"
+        case .squashIntoParent: return "Squashed \(subject(head)) into \(parentSubject(head))"
+        case .split(let commit, _, _, _): return "Split \(subject(commit))"
+        case .swapWithParent(let commit, let parent): return "Moved \(subject(commit)) below \(subject(parent))"
+        case .swapWithChild(let commit, let child): return "Moved \(subject(commit)) above \(subject(child))"
+        case .delete(let commit): return "Deleted \(subject(commit))"
+        case .revert(let commit): return "Reverted \(subject(commit))"
+        case .cherryPick(let commit): return "Cherry-picked \(subject(commit))"
+        case .merge(let branch): return "Merged “\(branch)”"
+        case .rebaseOnto(let base): return "Rebased onto \(subject(base))"
+        case .setBranchTip(let commit): return "Moved the branch tip to \(subject(commit))"
+        case .addTag(_, let name, _, _): return "Added tag “\(name)”"
+        case .createBranch(let name, _): return "Created branch “\(name)”"
+        case .renameBranch(let old, let new): return "Renamed “\(old)” to “\(new)”"
+        }
     }
 }
 
@@ -52,11 +141,12 @@ public nonisolated enum StatusLine {
 struct StatusLineView: View {
     let whereAmI: WhereAmI
 
-    /// The trailing message — #0610's last operation, #0614's "what
-    /// happened · Undo". Hidden when nil.
+    /// The trailing message — "what happened · Undo" (#0614), or the last
+    /// operation the journal names (#0610). Hidden when nil.
     var message: StatusLineMessage?
 
-    /// Runs when the message's link is clicked. #0614 supplies it.
+    /// Runs when the message's link is clicked — the step `message.link`
+    /// names (#0614).
     var onMessageLink: (() -> Void)?
 
     /// Opens the app-side resolve pane for this repository's conflicts.
@@ -193,9 +283,10 @@ struct StatusLineView: View {
         rawHead: "a1b2c3d0000000000000000000000000000000"
     )
     VStack(spacing: 0) {
-        StatusLineView(whereAmI: whereAmI, message: StatusLineMessage(text: "Last: Fixup"))
+        StatusLineView(whereAmI: whereAmI, message: StatusLineMessage(
+            text: "Fixed up “Record round cost” into “Banner keeps its Reminder”", link: .undo))
             .environment(\.colorScheme, .light)
-        StatusLineView(whereAmI: whereAmI, message: StatusLineMessage(text: "Last: Fixup"))
+        StatusLineView(whereAmI: whereAmI, message: StatusLine.undid(operation: "fixup"))
             .environment(\.colorScheme, .dark)
     }
     .frame(width: 520)
