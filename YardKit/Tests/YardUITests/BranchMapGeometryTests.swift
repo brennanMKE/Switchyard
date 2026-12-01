@@ -23,7 +23,7 @@ private func geoEdge(
 
 @Test func contentSizeCoversEveryLaneAndRowPlusTheLastLabel() {
     let layout = BranchMapLayout(headers: [], nodes: [], edges: [], laneCount: 31, rowCount: 36)
-    #expect(BranchMapGeometry.contentSize(layout) == CGSize(width: 24 + 30 * 36 + 160, height: 36 * 24))
+    #expect(BranchMapGeometry.contentSize(layout) == CGSize(width: 24 + 30 * 36 + 240, height: 36 * 24))
 }
 
 @Test func aLaneIsAStraightVertical() {

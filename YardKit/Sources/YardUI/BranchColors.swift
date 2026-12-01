@@ -156,6 +156,27 @@ public nonisolated enum BranchColor {
         return Int(hash % UInt64(palette.count))
     }
 
+    /// #0611: the branch map's lane colours, left to right. Each lane keeps
+    /// its branch's own index (`natural`, from `index(forKey:)`) unless the
+    /// lane to its left drew that index; then it takes the next index round
+    /// the palette. So adjacent lanes never share a colour, and a branch
+    /// changes colour only while it sits beside a branch hashed to the same
+    /// one. A `nil` lane (grey, or a colour outside the palette) keeps `nil`
+    /// and constrains nothing.
+    public static func laneIndices(_ natural: [Int?]) -> [Int?] {
+        var result: [Int?] = []
+        result.reserveCapacity(natural.count)
+        for index in natural {
+            guard let index else {
+                result.append(nil)
+                continue
+            }
+            let left = result.last ?? nil
+            result.append(left == index ? (index + 1) % palette.count : index)
+        }
+        return result
+    }
+
     /// `nil` -- history no branch owns -- draws in `.secondary`.
     public static func color(for tip: BranchTip?) -> Color {
         guard let tip else { return .secondary }

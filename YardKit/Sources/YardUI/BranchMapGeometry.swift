@@ -16,8 +16,9 @@ public nonisolated enum BranchMapGeometry {
     public static let laneSpacing: CGFloat = LaneGeometry.laneSpacing
     /// Lane 0's centre from the map's leading edge.
     public static let leadingInset: CGFloat = 24
-    /// Room right of the last lane for its slanted label to run into.
-    public static let trailingInset: CGFloat = 160
+    /// Room right of the last lane for its label to run into (#0611:
+    /// `BranchMapLabelLayout.gap` + `maxWidth`, plus a margin).
+    public static let trailingInset: CGFloat = 240
     /// Height of the pinned header the slanted branch labels sit in.
     public static let headerHeight: CGFloat = 120
     /// The side of a node's square hit target, which is also its
