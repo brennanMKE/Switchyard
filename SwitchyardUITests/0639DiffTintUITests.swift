@@ -1,0 +1,102 @@
+// 0639DiffTintUITests.swift
+//
+// #0639 (umbrella #0637, guide §11 decision 50): the diff's add and remove
+// line tints are drawn from explicit light and dark values. Samples the row
+// beside `-total = compute(1);` and `+total = compute(10);` in code.txt's
+// diff -- red over green for the removal, green over red for the addition,
+// light in Light and dark in Dark -- and attaches the diff and the map in
+// each appearance. Contrast ratios are BranchColorContrastTests' job; this
+// checks the values reach the screen. One class per appearance, one launch
+// each (#0606's note on why).
+
+import AppKit
+import XCTest
+
+class Spike0639DiffTintSupport: XCTestCase {
+    @MainActor
+    func checkTints(dark: Bool) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTestRepository", UITestDiffOptionsFixture.repositoryPath, "-uiTestRealSurfaces"]
+            + (dark ? ["-uiTestDarkAppearance"] : [])
+        app.launch()
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
+        let appearance = dark ? "dark" : "light"
+
+        let code = app.changesRow(UITestDiffOptionsFixture.code, staged: false)
+        XCTAssertTrue(code.waitForExistence(timeout: 30), "code.txt is not listed")
+        code.click()
+        let added = app.staticTexts["+total = compute(10);"]
+        let removed = app.staticTexts["-total = compute(1);"]
+        XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the addition")
+        XCTAssertTrue(removed.exists, "the diff does not show the removal")
+        let shot = window.screenshot()
+        attach(shot, "0639-diff-\(appearance)")
+
+        // The tint spans the row; sample a strip right of the line's text.
+        func strip(_ line: XCUIElement) -> CGRect {
+            CGRect(x: line.frame.maxX + 20, y: line.frame.midY - 2, width: 40, height: 4)
+        }
+        let plus = meanColor(of: shot, window: window.frame, rect: strip(added))
+        let minus = meanColor(of: shot, window: window.frame, rect: strip(removed))
+        XCTAssertGreaterThan(plus.green - plus.red, 0.04, "the added row is not green-tinted (\(plus))")
+        XCTAssertGreaterThan(minus.red - minus.green, 0.04, "the removed row is not red-tinted (\(minus))")
+        for (name, color) in [("added", plus), ("removed", minus)] {
+            if dark {
+                XCTAssertLessThan(color.luminance, 0.3, "the \(name) row is light in Dark (\(color))")
+            } else {
+                XCTAssertGreaterThan(color.luminance, 0.8, "the \(name) row is dark in Light (\(color))")
+            }
+        }
+
+        // The map's lanes in the same appearance, for the record.
+        app.typeKey("1", modifierFlags: .command)
+        attach(window.screenshot(), "0639-map-\(appearance)")
+    }
+
+    struct Mean: CustomStringConvertible {
+        var red = 0.0, green = 0.0, blue = 0.0
+        var luminance: Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }
+        var description: String { String(format: "r %.3f g %.3f b %.3f", red, green, blue) }
+    }
+
+    /// The mean sRGB colour of `rect` (screen points) in a window screenshot.
+    func meanColor(of shot: XCUIScreenshot, window: CGRect, rect: CGRect) -> Mean {
+        guard let image = shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return Mean() }
+        let scale = CGFloat(image.width) / window.width
+        let pixels = CGRect(x: (rect.minX - window.minX) * scale, y: (rect.minY - window.minY) * scale,
+                            width: rect.width * scale, height: rect.height * scale).integral
+        guard let crop = image.cropping(to: pixels) else { return Mean() }
+        let bitmap = NSBitmapImageRep(cgImage: crop)
+        guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return Mean() }
+        var sum = Mean()
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                sum.red += Double(color.redComponent)
+                sum.green += Double(color.greenComponent)
+                sum.blue += Double(color.blueComponent)
+            }
+        }
+        let count = Double(bitmap.pixelsWide * bitmap.pixelsHigh)
+        return Mean(red: sum.red / count, green: sum.green / count, blue: sum.blue / count)
+    }
+
+    @MainActor
+    private func attach(_ shot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
+final class Spike0639DiffTintLightUITests: Spike0639DiffTintSupport {
+    @MainActor
+    func testTheTintsInLight() { checkTints(dark: false) }
+}
+
+final class Spike0639DiffTintDarkUITests: Spike0639DiffTintSupport {
+    @MainActor
+    func testTheTintsInDark() { checkTints(dark: true) }
+}
