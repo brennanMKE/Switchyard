@@ -2,7 +2,9 @@
 //
 // #0634 (umbrella #0632, guide §11 decision 50): the sidebar's section
 // titles share one heading style, Tags lists the newest five then
-// "Show N more", and no row says "unknown". Run on the large-history
+// "Show N more" (no row says "unknown": SidebarBadgeTests and
+// BranchStatusTextTests pin that; this fixture has no default branch, so
+// its rows carry no status at all). Run on the large-history
 // fixture (1,000 tags, rel-0006…rel-6000), once in Light and once in Dark:
 // a second launch in one session opens no window, so each appearance is
 // its own class and its own run (see 0606CommitBubbleUITests.swift).
@@ -21,10 +23,15 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
         let sidebar = app.outlines.matching(
             NSPredicate(format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
-        /// A static text in the sidebar whose whole text is `name` — scoped
-        /// to the sidebar, since the map's chips name the same tags.
+        /// A sidebar row's text, scoped to the sidebar since the map's chips
+        /// name the same tags. Rows carry their text in `value`; headings in
+        /// `label` with no value — one predicate testing both found neither
+        /// heading in the VM (measured), so each kind has its own query.
         func row(_ name: String) -> XCUIElement {
-            sidebar.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", name, name)).firstMatch
+            sidebar.staticTexts.matching(NSPredicate(format: "value == %@", name)).firstMatch
+        }
+        func heading(_ name: String) -> XCUIElement {
+            sidebar.staticTexts.matching(NSPredicate(format: "label == %@", name)).firstMatch
         }
         XCTAssertTrue(row("large-topic").waitForExistence(timeout: 60),
                       "the sidebar never listed the fixture's branches")
@@ -33,8 +40,8 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         // DisclosureGroup label) and a plain section's (Worktrees, a Section
         // header) are the same height. Before #0634 the ref titles were
         // body text and the others the smaller header style.
-        let branches = row("Branches")
-        let worktrees = row("Worktrees")
+        let branches = heading("Branches")
+        let worktrees = heading("Worktrees")
         XCTAssertTrue(branches.waitForExistence(timeout: 10), "no Branches heading")
         XCTAssertTrue(worktrees.waitForExistence(timeout: 10), "no Worktrees heading")
         XCTAssertEqual(branches.frame.height, worktrees.frame.height, accuracy: 1,
@@ -43,7 +50,7 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         // Tags: expand, then the newest five and "Show 995 more".
         let tagsHeader = sidebar.cells.containing(NSPredicate(format: "label == 'Tags'")).firstMatch
         XCTAssertTrue(tagsHeader.waitForExistence(timeout: 10), "no Tags header row")
-        let tags = row("Tags")
+        let tags = heading("Tags")
         XCTAssertEqual(tags.frame.height, worktrees.frame.height, accuracy: 1,
                        "Tags and Worktrees headings differ in style")
         tagsHeader.hover()
@@ -54,7 +61,6 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         XCTAssertFalse(row("rel-5970").exists, "a sixth tag is listed before Show more")
         let more = app.buttons["Show 995 more"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no \"Show 995 more\" row under five tags")
-        XCTAssertFalse(sidebar.staticTexts.matching(NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "unknown", "unknown")).firstMatch.exists, "the sidebar says unknown")
 
         let window = app.windows.firstMatch
         let shot = window.screenshot()
