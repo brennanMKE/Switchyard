@@ -24,14 +24,18 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         let sidebar = app.outlines.matching(
             NSPredicate(format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
         /// A sidebar row's text, scoped to the sidebar since the map's chips
-        /// name the same tags. Rows carry their text in `value`; headings in
-        /// `label` with no value — one predicate testing both found neither
-        /// heading in the VM (measured), so each kind has its own query.
+        /// name the same tags. Rows carry their text in `value`.
         func row(_ name: String) -> XCUIElement {
             sidebar.staticTexts.matching(NSPredicate(format: "value == %@", name)).firstMatch
         }
+        /// A heading's text: headings carry it in `label` with no value. A
+        /// `staticTexts.matching(label == …).firstMatch` query found no
+        /// heading in the VM although the hierarchy dump listed each one
+        /// (measured twice), so this goes through the header CELL the way
+        /// Spike0386 finds Remotes, then takes the cell's first text.
         func heading(_ name: String) -> XCUIElement {
-            sidebar.staticTexts.matching(NSPredicate(format: "label == %@", name)).firstMatch
+            sidebar.cells.containing(NSPredicate(format: "label == %@", name))
+                .element(boundBy: 0).staticTexts.element(boundBy: 0)
         }
         XCTAssertTrue(row("large-topic").waitForExistence(timeout: 60),
                       "the sidebar never listed the fixture's branches")
