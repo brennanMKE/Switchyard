@@ -650,6 +650,8 @@ run_spike_if_selected 0614 Spike0614StatusLineUndoLightUITests light history
 run_spike_if_selected 0614 Spike0614StatusLineUndoDarkUITests dark history
 run_spike_if_selected 0639 Spike0639DiffTintLightUITests light
 run_spike_if_selected 0639 Spike0639DiffTintDarkUITests dark
+run_spike_if_selected 0611 Spike0611MapLabelsLightUITests light map
+run_spike_if_selected 0611 Spike0611MapLabelsDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then
