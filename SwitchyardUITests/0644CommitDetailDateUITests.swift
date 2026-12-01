@@ -1,10 +1,11 @@
 // 0644CommitDetailDateUITests.swift
 //
-// #0644 (umbrella #0632, guide §11 decision 50): the Detail pane's id/author
-// line shows the selected commit's author date, absolute ("Nov 14, 2023 at
-// 10:13 PM"), read from the `%at` `CommitLog` carries since #0641. Light and
-// Dark each get their own class and launch (a second launch in one session
-// opens no window); Dark is the app's `-uiTestDarkAppearance` flag (#0606).
+// #0644 (umbrella #0632, guide §11 decision 50): the Detail pane shows the
+// selected commit's author date, absolute ("Nov 14, 2023 at 10:13 PM"), on
+// its own line under the id/author line, read from the `%at` `CommitLog`
+// carries since #0641. Light and Dark each get their own class and launch (a
+// second launch in one session opens no window); Dark is the app's
+// `-uiTestDarkAppearance` flag (#0606).
 
 import XCTest
 
@@ -32,11 +33,14 @@ class Spike0644CommitDetailDateSupport: XCTestCase {
         XCTAssertTrue(date.waitForExistence(timeout: 30), "the Detail pane shows no date")
         XCTAssertEqual(text(date), expected, "the Detail pane's date")
 
-        // The date shares the id/author line: same row, right of the author.
+        // The date has its own line directly under the id/author line, and
+        // the author still fits on one line (a single caption line is under
+        // 20 pt tall; the first plan wrapped it to two).
         let author = app.staticTexts["commit-detail-author"]
         XCTAssertTrue(author.exists, "the Detail pane shows no author")
-        XCTAssertEqual(date.frame.midY, author.frame.midY, accuracy: 4, "the date is not on the id/author line")
-        XCTAssertGreaterThanOrEqual(date.frame.minX, author.frame.maxX, "the date is not right of the author")
+        XCTAssertGreaterThanOrEqual(date.frame.minY, author.frame.maxY - 1, "the date is not below the id/author line")
+        XCTAssertLessThan(date.frame.minY - author.frame.maxY, 20, "the date is not directly under the id/author line")
+        XCTAssertLessThan(author.frame.height, 20, "the author wraps (height \(author.frame.height))")
 
         let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = dark ? "0644-detail-date-dark" : "0644-detail-date-light"

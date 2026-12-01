@@ -76,15 +76,6 @@ public struct CommitDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("commit-detail-author")
-                // #0644: the author date, absolute — the map bubble already
-                // shows it relative (#0641).
-                if let date = Self.dateLabel(authorTime: entry.authorTime) {
-                    Text(date)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                        .accessibilityIdentifier("commit-detail-date")
-                }
                 // #0636: an unsigned commit says nothing about signatures.
                 if let signature = Self.signatureLabel(entry.signatureStatus) {
                     Text(signature)
@@ -92,6 +83,17 @@ public struct CommitDetailView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("commit-detail-signature")
                 }
+            }
+
+            // #0644: the author date, absolute — the map bubble already shows
+            // it relative (#0641). Its own line: on the id/author line it
+            // squeezed the id and author into two-line wraps in the narrow pane.
+            if let date = Self.dateLabel(authorTime: entry.authorTime) {
+                Text(date)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("commit-detail-date")
             }
 
             if !entry.refs.isEmpty {
