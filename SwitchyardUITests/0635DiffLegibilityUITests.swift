@@ -27,6 +27,10 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
         let added = app.staticTexts["+total = compute(10);"]
         XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the edit")
         let gutters = app.staticTexts.matching(identifier: "diff-line-numbers")
+        // TEMP-0635-DIAG
+        for line in app.debugDescription.split(separator: "\n") where line.contains("line 09") || line.contains("diff-line") || line.contains("old line") {
+            print("DIAG0635 \(line)")
+        }
         XCTAssertTrue(gutters.matching(NSPredicate(format: "label == %@", "old line 15")).firstMatch.exists,
                       "no gutter reads old line 15 for -total = compute(1);")
         XCTAssertTrue(gutters.matching(NSPredicate(format: "label == %@", "new line 17")).firstMatch.exists,
@@ -39,7 +43,10 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
 
         // Wrap Lines, on by default: the wide line takes several rows.
         app.changesRow(UITestDiffOptionsFixture.wide, staged: false).click()
-        let wide = app.staticTexts["+" + UITestDiffOptionsFixture.wideLine]
+        // An identifier query is capped at 128 characters; the line is longer.
+        let wideText = "+" + UITestDiffOptionsFixture.wideLine
+        let wide = app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", wideText, wideText))
+            .firstMatch
         let short = app.staticTexts[" short line"]
         XCTAssertTrue(wide.waitForExistence(timeout: 30), "wide.txt's diff does not show the wide line")
         XCTAssertTrue(short.exists, "wide.txt's diff does not show its context line")
