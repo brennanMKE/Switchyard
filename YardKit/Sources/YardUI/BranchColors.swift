@@ -5,8 +5,41 @@
 // happens to occupy. Ownership says which branch a commit (and so an edge)
 // belongs to; the colour is a pure function of the branch's name.
 
+import AppKit
 import SwiftUI
 import YardGit
+
+/// #0639: a colour with an explicit light and an explicit dark sRGB value,
+/// chosen to a measured contrast target (BranchColorContrastTests) rather
+/// than inherited from a system colour whose light variant may fail it.
+/// `color` follows the window's appearance live, like a system colour.
+public nonisolated struct PaletteColor: Hashable, Sendable {
+    /// `0xRRGGBB`, opaque, in sRGB.
+    public let light: UInt32
+    public let dark: UInt32
+
+    public init(light: UInt32, dark: UInt32) {
+        self.light = light
+        self.dark = dark
+    }
+
+    /// An `NSColor` that resolves to `dark` under any dark appearance (Dark,
+    /// Dark with Increase Contrast) and to `light` otherwise, at draw time.
+    public var nsColor: NSColor {
+        let light = Self.srgb(light), dark = Self.srgb(dark)
+        return NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        }
+    }
+
+    public var color: Color { Color(nsColor: nsColor) }
+
+    private static func srgb(_ hex: UInt32) -> NSColor {
+        NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
 
 /// A branch tip the History pane colours by.
 public nonisolated struct BranchTip: Hashable, Sendable {
@@ -87,12 +120,29 @@ public nonisolated enum BranchOwnership {
 }
 
 public nonisolated enum BranchColor {
-    /// System colours only, so each adapts to light, dark and Increase
-    /// Contrast. Yellow and cyan are left out: both read poorly as a 2 pt
-    /// stroke on a light background.
-    public static let palette: [Color] = [
-        .blue, .orange, .green, .purple, .pink, .teal, .indigo, .red, .mint, .brown,
+    /// #0639: the lane colours, each with an explicit light and dark value
+    /// that stands at least 3:1 against the window background (WCAG 1.4.11,
+    /// non-text contrast) -- measured: light 4.29-5.17, dark 4.59-9.37. The
+    /// order and hues are #0366's system palette (blue, orange, green,
+    /// purple, pink, teal, indigo, red, mint, brown), so every branch keeps
+    /// its colour; the light values are darkened where the system colour
+    /// fell under 3:1 on white (orange 2.31, green 2.22, teal 2.16, mint 2.12).
+    public static let entries: [PaletteColor] = [
+        PaletteColor(light: 0x0071E3, dark: 0x0A91FF), // blue
+        PaletteColor(light: 0xC25E00, dark: 0xFF9230), // orange
+        PaletteColor(light: 0x1E8A3C, dark: 0x30D158), // green
+        PaletteColor(light: 0xB02FC9, dark: 0xDB34F2), // purple
+        PaletteColor(light: 0xD91A4A, dark: 0xFF375F), // pink
+        PaletteColor(light: 0x00808F, dark: 0x00D2E0), // teal
+        PaletteColor(light: 0x5E55F5, dark: 0x6D7CFF), // indigo
+        PaletteColor(light: 0xD9252B, dark: 0xFF4245), // red
+        PaletteColor(light: 0x00857A, dark: 0x00DAC3), // mint
+        PaletteColor(light: 0x8F6440, dark: 0xB78A66), // brown
     ]
+
+    /// `entries` as SwiftUI colours, in the same order -- what lanes,
+    /// chips and label underlines draw with.
+    public static let palette: [Color] = entries.map(\.color)
 
     /// FNV-1a (64-bit) over the key's UTF-8 bytes, reduced into `palette`.
     /// Deliberately not `hashValue`: Swift seeds `Hasher` per process, so a
