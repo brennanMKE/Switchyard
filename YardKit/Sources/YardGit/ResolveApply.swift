@@ -119,7 +119,8 @@ public enum ResolveApply {
         at repoPath: String,
         git: GitProcess = GitProcess()
     ) throws {
-        try JournalCheckpoint.around(operation: "resolve", at: repoPath, git: git) { git in
+        try JournalCheckpoint.around(
+            operation: "resolve", at: repoPath, label: path, git: git) { git in
             try applyWithoutCheckpoint(resolution: resolution, path: path, at: repoPath, git: git)
         }
     }

@@ -194,7 +194,9 @@ public struct Absorb: Equatable, Sendable {
 
         // 5. Everything past this point is one checkpoint for the whole
         //    distribution.
-        return try JournalCheckpoint.around(operation: "absorb", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "absorb", at: path,
+            label: JournalLabel.count(plan.confident.count, "hunk"), git: git) { scoped in
             try perform(
                 plan: plan,
                 files: files,

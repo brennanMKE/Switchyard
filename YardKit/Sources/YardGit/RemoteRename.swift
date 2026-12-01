@@ -65,7 +65,8 @@ public extension RemoteConfig {
         if let refusal = conflict(for: new, among: names.filter { $0 != old }) { throw refusal }
         let context = try WorktreeContext.resolve(path: path, git: git)
         try git.run(["remote", "rename", "--", old, new], workingDirectory: path)
-        try JournalCheckpoint.checkpoint(operation: renameOperation, in: context, git: git)
+        try JournalCheckpoint.checkpoint(
+            operation: renameOperation, label: "\(old) → \(new)", in: context, git: git)
     }
 
     /// Remove Remote…: `git remote remove -- <name>`, which deletes its
@@ -79,6 +80,6 @@ public extension RemoteConfig {
         guard try Self.names(at: path, git: git).contains(name) else { throw Refusal.unknownRemote(name) }
         let context = try WorktreeContext.resolve(path: path, git: git)
         try git.run(["remote", "remove", "--", name], workingDirectory: path)
-        try JournalCheckpoint.checkpoint(operation: removeOperation, in: context, git: git)
+        try JournalCheckpoint.checkpoint(operation: removeOperation, label: name, in: context, git: git)
     }
 }

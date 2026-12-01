@@ -41,7 +41,9 @@ public func unstageHunks(
     at path: String,
     git: GitProcess = GitProcess()
 ) throws {
-    try JournalCheckpoint.around(operation: "unstage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "unstage", at: path,
+        label: JournalLabel.count(Set(ids).count, "hunk"), git: git) { git in
         try unstageHunksWithoutCheckpoint(ids: ids, at: path, git: git)
     }
 }
