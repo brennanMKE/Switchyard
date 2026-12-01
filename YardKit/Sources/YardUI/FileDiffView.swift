@@ -260,8 +260,8 @@ struct DiffLineView: View {
     private var backgroundTint: Color {
         if isSelected { return Color.accentColor.opacity(0.35) }
         return switch marker {
-        case "+": Color.green.opacity(0.12)
-        case "-": Color.red.opacity(0.12)
+        case "+": DiffTint.addedLine.color
+        case "-": DiffTint.removedLine.color
         default: Color.clear
         }
     }
@@ -280,10 +280,10 @@ struct DiffLineView: View {
         return text
     }
 
-    /// A changed word's tint: the line's color, three times as strong. A
+    /// A changed word's tint: the line's color, stronger (#0639). A
     /// selected line shows the accent color alone.
     private var wordTint: Color {
-        marker == "+" ? Color.green.opacity(0.36) : Color.red.opacity(0.36)
+        marker == "+" ? DiffTint.addedWord.color : DiffTint.removedWord.color
     }
 
     var body: some View {
@@ -308,6 +308,18 @@ struct DiffLineView: View {
         .padding(.horizontal, 4)
         .background(backgroundTint)
     }
+}
+
+/// #0639: the diff's add and remove tints, opaque, with explicit light and
+/// dark values. Primary text over every one measures at least 4.5:1 (WCAG
+/// AA) and the secondary line numbers over a line tint at least 3:1, in both
+/// appearances -- BranchColorContrastTests computes them.
+nonisolated enum DiffTint {
+    static let addedLine = PaletteColor(light: 0xE6F6EA, dark: 0x1E3B27)
+    static let removedLine = PaletteColor(light: 0xFDEBEC, dark: 0x4A2225)
+    /// A changed word: the line's colour, stronger.
+    static let addedWord = PaletteColor(light: 0xB4E6C0, dark: 0x2D6A3C)
+    static let removedWord = PaletteColor(light: 0xF6C2C4, dark: 0x7D2F30)
 }
 
 /// #0635: a body line's number in the old file and in the new one — both
