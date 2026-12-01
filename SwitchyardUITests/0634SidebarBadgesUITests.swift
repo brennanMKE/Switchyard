@@ -63,7 +63,8 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
                       "expanding Tags did not list the newest tag first")
         XCTAssertTrue(row("rel-5976").exists, "the fifth-newest tag is not listed")
         XCTAssertFalse(row("rel-5970").exists, "a sixth tag is listed before Show more")
-        let more = app.buttons["Show 995 more"]
+        // `.buttonStyle(.link)` exposes the row as a Link, not a Button (measured).
+        let more = sidebar.links["Show 995 more"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no \"Show 995 more\" row under five tags")
 
         let window = app.windows.firstMatch
