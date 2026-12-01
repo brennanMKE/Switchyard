@@ -766,6 +766,7 @@ public struct ContentView: View {
             branchTips: sidebar?.branchTips,
             repositoryPath: repositoryPath,
             branchName: summary.whereAmI.branch,
+            upstream: summary.whereAmI.upstream,
             menuStates: { oid in menuStates(for: oid, summary: summary) },
             perform: { action, oid in perform(action, oid, summary: summary) },
             scrollRequest: historyScrollRequest,
