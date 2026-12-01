@@ -1,7 +1,8 @@
 // BranchMapBubble.swift
 //
 // #0606 (umbrella #0605, guide §11 decision 50): the selected commit's
-// bubble on the branch map -- its subject, short id, author and refs,
+// bubble on the branch map -- its subject, short id, author, relative
+// date (#0641) and refs,
 // beside its node, as GitUp shows. `BranchMapBubbleContent` says what the
 // bubble prints and `BranchMapBubbleLayout` where it sits; both are pure,
 // so `swift test` pins them. `BranchMapCommitBubble` draws it.
@@ -20,16 +21,26 @@ public nonisolated struct BranchMapBubbleContent: Equatable, Sendable {
     /// `CommitLogEntry.shortOid`: the id the row's accessibility label says.
     public let shortOid: String
     public let author: String
+    /// #0641: the author date relative to `now`, abbreviated as File
+    /// History's caption has it ("3 days ago"); `nil` when the entry carries
+    /// no author time.
+    public let date: String?
     /// Local branches (`HEAD`'s first) and a detached `HEAD`.
     public let localRefs: [String]
     /// Remote-tracking branches.
     public let remoteRefs: [String]
     public let tags: [String]
 
-    public init(entry: CommitLogEntry, chips: [RefChip]) {
+    public init(entry: CommitLogEntry, chips: [RefChip], now: Date = Date()) {
         subject = entry.subject
         shortOid = entry.shortOid
         author = entry.author
+        date = entry.authorTime.map { time in
+            let formatter = RelativeDateTimeFormatter()
+            formatter.unitsStyle = .abbreviated
+            return formatter.localizedString(
+                for: Date(timeIntervalSince1970: TimeInterval(time)), relativeTo: now)
+        }
         localRefs = chips.filter { $0.kind == .localBranch || $0.kind == .detachedHead }.map(\.name)
         remoteRefs = chips.filter { $0.kind == .remoteBranch }.map(\.name)
         tags = chips.filter { $0.kind == .tag }.map(\.name)
@@ -121,6 +132,13 @@ struct BranchMapCommitBubble<Actions: View>: View {
                     .font(.caption)
                     .lineLimit(1)
                     .accessibilityIdentifier("map-bubble-author")
+                if let date = content.date {
+                    Text(date)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .accessibilityIdentifier("map-bubble-date")
+                }
             }
             .foregroundStyle(.secondary)
             refLine(content.localRefs, symbol: "arrow.triangle.branch", id: "map-bubble-local")

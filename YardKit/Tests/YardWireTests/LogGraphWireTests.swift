@@ -134,6 +134,24 @@ struct LogGraphWireTests {
                 "a commit with no review note must omit the key entirely, not encode null")
     }
 
+    /// #0641: the author time rides as a JSON integer (Unix seconds, as
+    /// Blame and File History send it), sorted into the key order; an entry
+    /// without one omits the key, never `null` — the pins above, built
+    /// without it, keep their bytes.
+    @Test func commitLogEntryWithAuthorTimeEncodesItAsAnInteger() throws {
+        let value = CommitLogEntry(
+            oid: "d4cd73b7ccc0810ce9a389b130133adc17b38281",
+            parents: [],
+            author: "Ada Lovelace",
+            refs: "",
+            signatureStatus: .noSig,
+            message: "Initial commit\n",
+            trailers: [],
+            authorTime: 1_700_000_000)
+        let json = try wireJSON(value)
+        #expect(json == #"{"author":"Ada Lovelace","authorTime":1700000000,"message":"Initial commit\n","oid":"d4cd73b7ccc0810ce9a389b130133adc17b38281","parents":[],"refs":"","signatureStatus":"noSig","trailers":[]}"#)
+    }
+
     // MARK: - GraphRow
 
     /// The planning fixture's whole laid-out graph, exactly as

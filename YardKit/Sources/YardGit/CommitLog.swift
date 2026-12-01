@@ -91,12 +91,17 @@ public struct CommitLogEntry: Equatable {
     /// decision's JSON, verbatim. `nil` means the commit carries no note;
     /// absent means absent, never `null` on the wire (#0129 Decision 4).
     public let note: String?
+    /// #0641: the author time (`%at`), Unix seconds, as Blame and File
+    /// History carry it. `nil` only for an entry built without one (tests,
+    /// previews); every entry `CommitLog` parses has it.
+    public let authorTime: Int?
 
     /// Public memberwise initializer (#0133). Declaring it replaces the
     /// compiler-provided memberwise init, which is internal — the wire tests
     /// construct entries from a non-`@testable` import, the same way any
     /// public caller would (#0116 failure class). `note` defaults to `nil` so
-    /// callers written before #0059 keep compiling unchanged.
+    /// callers written before #0059 keep compiling unchanged; `authorTime`
+    /// defaults to `nil` for the same reason (#0641).
     public init(
         oid: String,
         parents: [String],
@@ -105,7 +110,8 @@ public struct CommitLogEntry: Equatable {
         signatureStatus: SignatureStatus,
         message: String,
         trailers: [Trailer],
-        note: String? = nil
+        note: String? = nil,
+        authorTime: Int? = nil
     ) {
         self.oid = oid
         self.parents = parents
@@ -115,6 +121,7 @@ public struct CommitLogEntry: Equatable {
         self.message = message
         self.trailers = trailers
         self.note = note
+        self.authorTime = authorTime
     }
 }
 
@@ -166,7 +173,10 @@ public enum CommitLog {
     /// review flow is JSON, whose encoder escapes every control character —
     /// so the note body can never contain a raw SOH/NUL and the field split
     /// below stays unambiguous.
-    static let formatString = "--format=%H\u{01}%P\u{01}%an\u{01}%G?\u{01}%D\u{01}%N\u{01}%B%x00"
+    ///
+    /// `%at` (the author time, #0641) sits between `%N` and `%B`: always a
+    /// decimal integer, so it cannot contain a delimiter, and `%B` stays last.
+    static let formatString = "--format=%H\u{01}%P\u{01}%an\u{01}%G?\u{01}%D\u{01}%N\u{01}%at\u{01}%B%x00"
 
     /// Run `git log`, decode its structured output and return a sequence of
     /// `CommitLogEntry`. Exceptions are propagated.
@@ -307,9 +317,10 @@ public enum CommitLog {
             // produce more than seven parts, and the body is rejoined below.
             let parts = text.split(separator: "\u{01}", omittingEmptySubsequences: false)
 
-            // Minimum: oid, parents, author, sig, refs, note -- the body field
-            // itself may be absent, in which case the message is empty.
-            guard parts.count >= 6 else { continue }
+            // Minimum: oid, parents, author, sig, refs, note, author time --
+            // the body field itself may be absent, in which case the message
+            // is empty.
+            guard parts.count >= 7 else { continue }
 
             let oid = String(parts[0]).trimmingCharacters(in: .whitespaces)
             guard !oid.isEmpty else { continue }
@@ -332,13 +343,16 @@ public enum CommitLog {
             var noteField = String(parts[5])
             if noteField.hasSuffix("\n") { noteField = String(noteField.dropLast()) }
 
-            // The body is everything after the 6th SOH. `git log --format=%B`
+            // The author time (%at, #0641) is field 6: Unix seconds.
+            let authorTime = Int(parts[6].trimmingCharacters(in: .whitespaces))
+
+            // The body is everything after the 7th SOH. `git log --format=%B`
             // emits newlines literally, so the body arrives as one string with
             // actual \n chars in it. Since the format ends with `%B%x00` and
             // `%B` is the last field, joining parts[6...] with SOH preserves any
-            // embedded delimiters in the body verbatim. When only six fields
+            // embedded delimiters in the body verbatim. When only seven fields
             // are present there is no trailing field and the message is empty.
-            let message = parts.count > 6 ? parts[6...].joined(separator: "\u{01}") : ""
+            let message = parts.count > 7 ? parts[7...].joined(separator: "\u{01}") : ""
 
             // Parents: space-separated hex. Empty means root commit.
             let parents = parentsRaw.isEmpty ? [String]() : parentsRaw.split(separator: " ").map(String.init)
@@ -357,7 +371,8 @@ public enum CommitLog {
                 signatureStatus: SignatureStatus(sigFlag),
                 message: message,
                 trailers: trailers,
-                note: noteField.isEmpty ? nil : noteField
+                note: noteField.isEmpty ? nil : noteField,
+                authorTime: authorTime
             ))
         }
 
@@ -522,7 +537,7 @@ extension CommitLogEntry: Encodable, Sendable {
     /// and `trailers`. The enum is rename-safety; `LogGraphWireTests` pins
     /// the bytes.
     private enum CodingKeys: String, CodingKey {
-        case oid, parents, author, refs, signatureStatus, message, trailers, note
+        case oid, parents, author, refs, signatureStatus, message, trailers, note, authorTime
     }
 }
 
