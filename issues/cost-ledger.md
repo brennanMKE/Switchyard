@@ -706,6 +706,7 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-12-01 | #0616 | planning pass, Opus (found behaviour already works; tests-only plan, VM spike + VM mutant) (measured) | 163,805 | — |
 | 2026-12-01 | #0616 | round 1, Opus low implementation (tests only), 389 s wall (measured) | 71,340 | — |
 | 2026-12-01 | #0636 | review round 1, Opus (suite x2, mutation, VM 0636 Light+Dark) — PASS (measured) | 89,865 | — |
+| 2026-12-01 | #0634 | planning pass, Opus (prototype, Light+Dark VM spike, 0571/0386 updates, 2 mutations) (measured) | 244,003 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
