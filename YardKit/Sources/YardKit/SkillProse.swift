@@ -45,6 +45,9 @@ nonisolated enum SkillProse {
         reverses the last one and `switchyard redo` puts it back; the human's Edit ▸ Undo walks the same \
         journal. Undo stops at a push, and at a remote rename or removal, because neither can be taken \
         back by restoring refs.
+        - Each journal entry records which agent ran the command, and the app's Undo list shows it. Pass \
+        `--agent <name>` on any command (letters, digits, `-`, `_`, `.`), or set `SWITCHYARD_AGENT` once; \
+        under Claude Code (`CLAUDECODE=1`) the name defaults to `claude-code`.
         - Paths are repository-relative, exactly as `status` and `hunks` print them, whatever the \
         current directory.
 

@@ -527,6 +527,11 @@ struct ExitClassCoverageTests {
             "machine that returns refusal Reports the app presents as " +
             "alerts — it throws nothing, so no §6 exit class applies. Same " +
             "shape as RepositoryRegistry.Error above.",
+        "AgentFlag.swift:Refusal":
+            "#0646 — declared in YardKit, which does not depend on YardGit " +
+            "and cannot import ExitClassCarrying; both callers (`dispatch`, " +
+            "`runEngineCommand`) turn it into a `usage` envelope (exit 1) " +
+            "from its `message`, never a §6 class.",
     ]
 
     /// #0197's headline: every declared error type under

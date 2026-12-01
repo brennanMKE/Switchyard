@@ -14,6 +14,7 @@ description: Drive the Switchyard git client from the shell with the `switchyard
 - A command's stdout is exactly one JSON envelope. The exceptions are `--help`, `--version` and `switchyard skill`, which print text, and `watch`, which streams one JSON object per line. Parse `ok` and the exit code; do not scrape the human-readable stderr line.
 - Nothing is interactive. No editor or pager ever opens; messages are passed as flags.
 - Every command that changes the repository writes one journal entry first. `switchyard undo` reverses the last one and `switchyard redo` puts it back; the human's Edit ▸ Undo walks the same journal. Undo stops at a push, and at a remote rename or removal, because neither can be taken back by restoring refs.
+- Each journal entry records which agent ran the command, and the app's Undo list shows it. Pass `--agent <name>` on any command (letters, digits, `-`, `_`, `.`), or set `SWITCHYARD_AGENT` once; under Claude Code (`CLAUDECODE=1`) the name defaults to `claude-code`.
 - Paths are repository-relative, exactly as `status` and `hunks` print them, whatever the current directory.
 
 ## Workflows
@@ -124,10 +125,11 @@ Every command prints one JSON envelope on stdout: `{"schemaVersion":1,"ok":true,
 
 switchyard CLI — version, help, and command schema.
 
-Usage: `switchyard [--help | --version | <command> [<arguments>]]`
+Usage: `switchyard [--help | --version | [--agent <name>] <command> [<arguments>]]`
 
 | Flag | Meaning |
 |---|---|
+| `--agent <name>` | Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1. |
 | `-h, --help` | Show this help text and exit. |
 | `-v, --version` | Print the CLI version and exit. |
 

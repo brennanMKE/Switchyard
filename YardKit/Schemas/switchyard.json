@@ -51,6 +51,12 @@
   ],
   "flags" : [
     {
+      "argument" : "name",
+      "help" : "Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1.",
+      "long" : "agent",
+      "short" : null
+    },
+    {
       "argument" : null,
       "help" : "Show this help text and exit.",
       "long" : "help",
@@ -66,5 +72,5 @@
   "schemaName" : "switchyard",
   "schemaVersion" : 1,
   "summary" : "switchyard CLI — version, help, and command schema.",
-  "usage" : "[--help | --version | <command> [<arguments>]]"
+  "usage" : "[--help | --version | [--agent <name>] <command> [<arguments>]]"
 }

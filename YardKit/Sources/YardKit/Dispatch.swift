@@ -44,9 +44,20 @@ public func dispatch(
     connectWatch: (any WatchClientProtocol) async throws -> AppConnection = {
         try await AppConnection.connect(launchIfNeeded: false, exportedClient: $0)
     },
-    emitWatch: (@Sendable (String) -> Void)? = WatchArm.standardOutputSink
+    emitWatch: (@Sendable (String) -> Void)? = WatchArm.standardOutputSink,
+    environment: [String: String] = ProcessInfo.processInfo.environment
 ) async -> (stdout: String, stderr: String, exitCode: ExitCode) {
-    let arguments = removingGlobalJSONFlag(arguments)
+    // #0646: `--agent <name>` is global, so it comes out before `route`
+    // reads the command name; the environment fills it in when absent.
+    let extracted: (name: String?, rest: [String])
+    switch AgentFlag.extract(removingGlobalJSONFlag(arguments)) {
+    case let .failure(refusal):
+        return connectionFailureResult(exitCode: .usage, message: refusal.message)
+    case let .success(value):
+        extracted = value
+    }
+    let arguments = extracted.rest
+    let agentName = extracted.name ?? AgentFlag.name(fromEnvironment: environment)
     switch route(arguments) {
     case .local, .unknown:
         // The hook arm (#0154) is local but not pure — it drains stdin and
@@ -125,7 +136,8 @@ public func dispatch(
             let app = try await connect()
             defer { app.close() }
             let (data, exitCode) = try await app.perform(
-                arguments: arguments, workingDirectory: workingDirectory)
+                arguments: AgentFlag.forwarding(arguments, name: agentName),
+                workingDirectory: workingDirectory)
             return (stdout: String(decoding: data, as: UTF8.self), stderr: "", exitCode: ExitCode(fromAppReply: exitCode))
         } catch let error as AppConnectionError {
             return connectionFailureResult(exitCode: error.exitCode, message: String(describing: error))

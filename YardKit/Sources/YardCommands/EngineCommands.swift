@@ -8,11 +8,30 @@ import YardKit
 ///
 /// Returning `nil` means "not one of mine": it is what lets the app compose
 /// this with `runYard` without either side enumerating the other's commands.
+///
+/// The global `--agent <name>` (#0646) is stripped here, before any arm
+/// parses the tail, and bound as `JournalAttribution.agent` for the whole
+/// call — so every journal entry the command writes records it.
 public func runEngineCommand(
     arguments: [String],
     workingDirectory: String
 ) -> (stdout: String, stderr: String, exitCode: ExitCode)? {
-    let arguments = removingGlobalJSONFlag(arguments)
+    switch AgentFlag.extract(removingGlobalJSONFlag(arguments)) {
+    case let .failure(refusal):
+        return engineUsage(refusal.message)
+    case let .success((name, rest)):
+        let agent = name.map { JournalEntryMetadata.Agent(name: $0, session: nil) }
+        return JournalAttribution.$agent.withValue(agent) {
+            runAttributedEngineCommand(arguments: rest, workingDirectory: workingDirectory)
+        }
+    }
+}
+
+/// `runEngineCommand`'s dispatch, once `--json` and `--agent` are gone.
+private func runAttributedEngineCommand(
+    arguments: [String],
+    workingDirectory: String
+) -> (stdout: String, stderr: String, exitCode: ExitCode)? {
     guard let command = arguments.first else { return nil }
 
     switch command {
