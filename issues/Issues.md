@@ -596,7 +596,30 @@ an assertion whose predicate is structurally unsatisfiable, or one that is true 
 reason. Only mutation catches those — break the thing the assertion guards and confirm it fails. Every
 rejected round in this project had a green suite.
 
-### Build / verify command for this project
+### When each kind of test runs
+
+**Brennan, 2026-12-01:** long-running tests and UI test automation run at the **end of a
+milestone**; fast tests run when an issue is reviewed. Every script prints a one-line verdict and
+returns an exit code, so a log never lands in an agent's context.
+
+| when | what | command | pass means |
+|---|---|---|---|
+| **Implementation round** | build + package suite | `scripts/test.sh` | exit 0, `PASS: N tests in 6 runs` |
+| **Issue review** | package suite **twice**, one mutation, read every new test | `scripts/test.sh` (×2), `scripts/test.sh --filter <Suite>` on the mutant copy | exit 0 twice; the mutant run exits 1 |
+| **Issue review, when the issue changes app code** | unsigned compile of the app and the UI-test target, so the spike at least builds | `scripts/build.sh` | exit 0 |
+| **After every squash to `main`** | package suite once | `scripts/test.sh` | exit 0 |
+| **Milestone end** | every VM spike in Light and Dark, both groups and each issue's own, plus the screenshot tour | `scripts/ui-test.sh` (no selector = all), `scripts/ui-test.sh map`, `… history`, `scripts/screenshot-tour-vm.sh` | exit 0; failures become ordinary issues fixed forward |
+
+- **Planners still write and, when the VM is free, run the issue's spike** — it is how a plan is
+  measured. A spike that could not run is marked "VM spike written but not yet run" and runs at
+  milestone end.
+- **An issue is `resolved` when it is merged and its fast tests pass.** The milestone-end VM run is
+  what closes the milestone; a spike that fails there files a new issue.
+- **Read the verdict line, not a log.** `scripts/test.sh` exits 2 when no `Test run with` line
+  appeared — nothing ran, which is a failure (#0157, #0180). `scripts/ui-test.sh` exits 2 when a
+  selector matched no spike (a label word filters nothing yet the raw runner prints SUCCEEDED) and
+  75 when the host never had the disk/memory. Open the log only on a failure.
+
 
 **Read `CLAUDE.md` at the repo root first — its code-signing rules are binding and non-negotiable.**
 Never pass `-allowProvisioningUpdates`, never touch certificates or keychains, and stop rather than
@@ -616,8 +639,10 @@ xcodebuild build -project Switchyard.xcodeproj -scheme Switchyard \
 ```
 
 ```sh
-# UI tests and every visual check — in a Tart VM, never on the host (CLAUDE.md)
-scripts/run-ui-tests-vm.sh
+# Quiet wrappers — one verdict line and an exit code; logs in build/logs/
+scripts/test.sh                 # package build + suite (exit 0 pass, 1 fail, 2 nothing ran)
+scripts/build.sh                # unsigned app + UI-test target compile (3 = signing stop-word)
+scripts/ui-test.sh <selector>   # VM UI tests, milestone end (75 = host short of resources)
 ```
 
 **Running the scripts — what counts as a pass:**

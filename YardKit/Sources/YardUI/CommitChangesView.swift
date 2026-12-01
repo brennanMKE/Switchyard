@@ -78,8 +78,9 @@ public struct CommitChangesView: View {
             diffScroll
                 .frame(minWidth: 420, maxWidth: .infinity)
         }
-        .frame(minWidth: 820, minHeight: 520)
-        .navigationTitle(target.title)
+        // #0608: the window's minimum size and title are set by the
+        // "Commit Changes" scene, so Quick View can show this view in the
+        // main window without retitling it.
         .task(id: target) { await load() }
         .task(id: ShownLoad(target: target, options: options)) { await loadShown() }
     }

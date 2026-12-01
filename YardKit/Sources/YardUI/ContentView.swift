@@ -78,6 +78,9 @@ public struct ContentView: View {
     /// The History pane's selection, keyed on `oid`. #0082's Detail pane
     /// observes it to show the selected commit.
     @State private var selectedCommit: String?
+    /// #0608: the selected commit's Quick View covers History and Detail.
+    /// Closed whenever the commit selection is cleared.
+    @State private var isQuickViewOpen = false
 
     /// #0401: the sidebar ref last clicked (full ref name), highlighted
     /// there until a commit is picked in the History list.
@@ -663,10 +666,40 @@ public struct ContentView: View {
             HSplitView {
                 sidebarPane(summary: summary)
                     .frame(minWidth: PaneLayout.sidebarMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                historyPane(summary: summary)
-                    .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                detailPane(summary: summary)
-                    .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                contentArea(summary: summary)
+                    .frame(
+                        minWidth: PaneLayout.historyMinWidth + PaneLayout.detailMinWidth,
+                        maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        // #0608: a cleared selection (the Uncommitted Changes row, a stash,
+        // a resolution) leaves Quick View, so the next commit picked shows
+        // the map rather than reopening it.
+        .onChange(of: selectedCommit) { _, oid in
+            if oid == nil { isQuickViewOpen = false }
+        }
+    }
+
+    /// #0608 (guide §11 decision 50): everything right of the sidebar. Quick
+    /// View covers History and Detail; they stay in the hierarchy, hidden,
+    /// so the map keeps its scroll position, open folds and keyboard focus,
+    /// and ↑/↓ on it keep stepping the selection Quick View shows.
+    private func contentArea(summary: RepositorySummary) -> some View {
+        let shown = QuickViewRules.shown(
+            isOpen: isQuickViewOpen, selection: selectedCommit, history: history,
+            repositoryPath: repositoryPath)
+        return HSplitView {
+            historyPane(summary: summary)
+                .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+            detailPane(summary: summary)
+                .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .opacity(shown == nil ? 1 : 0)
+        .allowsHitTesting(shown == nil)
+        .accessibilityHidden(shown != nil)
+        .overlay {
+            if let shown {
+                CommitQuickView(target: shown.target, entry: shown.entry, onClose: { isQuickViewOpen = false })
             }
         }
     }
@@ -796,6 +829,7 @@ public struct ContentView: View {
             perform: { action, oid in perform(action, oid, summary: summary) },
             scrollRequest: historyScrollRequest,
             onOpenChanges: { openChanges(for: $0) },
+            quickView: $isQuickViewOpen,
             highlightQuery: filterText,
             selection: Binding(
                 get: { selectedCommit },

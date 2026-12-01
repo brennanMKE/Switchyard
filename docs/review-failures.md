@@ -230,7 +230,7 @@ Use this wherever a test's claim is "nothing happens": deliberate exclusions, al
 paths, guard clauses that skip. The question to answer is not "does the code do nothing here?" but
 "would this test notice if the case it names never occurred?"
 
-- **[REVIEW] A change to a shared view's layout runs the whole VM group for that view.** When an issue touches `ContentView`'s layout or the map pane's container or siblings, review runs `./scripts/run-ui-tests-vm.sh map` and `history` after merging `main`, reads every per-class `Test Case … passed/failed` line, and the post-squash check on `main` re-runs the `map` group. Derived from #0610 round 1.
+- **[REVIEW, superseded 2026-12-01 — VM groups now run at milestone end, see issues/Issues.md] A change to a shared view's layout runs the whole VM group for that view.** When an issue touches `ContentView`'s layout or the map pane's container or siblings, review runs `./scripts/run-ui-tests-vm.sh map` and `history` after merging `main`, reads every per-class `Test Case … passed/failed` line, and the post-squash check on `main` re-runs the `map` group. Derived from #0610 round 1.
 
 ### Judgment — read the issue and answer honestly
 

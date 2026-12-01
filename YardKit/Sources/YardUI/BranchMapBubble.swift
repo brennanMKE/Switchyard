@@ -207,8 +207,8 @@ public nonisolated enum BranchMapBubbleActions {
     public enum Kind: Equatable, Sendable {
         /// A history action, run through the same `perform` as the menus.
         case commit(CommitAction)
-        /// Opens the commit's changes (today the Show Changes window, as a
-        /// node's double-click does; #0608 moves it into the main window).
+        /// #0608: shows the commit's Quick View in the main window, as
+        /// Space does.
         case quickView
     }
 
@@ -241,7 +241,7 @@ public nonisolated enum BranchMapBubbleActions {
         if quickView {
             items.append(Item(
                 kind: .quickView, title: "Quick View", isEnabled: true,
-                help: "Show this commit’s changes (double-click the commit)",
+                help: "Show this commit’s changes here (Space)",
                 identifier: "map-bubble-quickView"))
         }
         return items

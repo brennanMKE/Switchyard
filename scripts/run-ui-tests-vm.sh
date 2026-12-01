@@ -640,6 +640,8 @@ run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
 run_spike_if_selected 0610 Spike0610StatusLineDarkUITests dark map
 run_spike_if_selected 0607 Spike0607MapArrowsLightUITests light map
 run_spike_if_selected 0607 Spike0607MapArrowsDarkUITests dark map
+run_spike_if_selected 0608 Spike0608QuickViewLightUITests light map
+run_spike_if_selected 0608 Spike0608QuickViewDarkUITests dark map
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataLightUITests light
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataDarkUITests dark
 run_spike_if_selected 0644 Spike0644CommitDetailDateLightUITests light
@@ -650,6 +652,8 @@ run_spike_if_selected 0614 Spike0614StatusLineUndoLightUITests light history
 run_spike_if_selected 0614 Spike0614StatusLineUndoDarkUITests dark history
 run_spike_if_selected 0639 Spike0639DiffTintLightUITests light
 run_spike_if_selected 0639 Spike0639DiffTintDarkUITests dark
+run_spike_if_selected 0611 Spike0611MapLabelsLightUITests light map
+run_spike_if_selected 0611 Spike0611MapLabelsDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then
