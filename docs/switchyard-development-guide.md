@@ -183,6 +183,9 @@ Resolve with `git rev-parse --git-common-dir` through `WorktreeContext`, then ca
 (`realpath`) so symlinked paths and `/tmp` vs `/private/tmp` do not produce two tabs for one
 repository.
 
+**Superseded by §11 decision 50 (M10, 2026-11-30):** the window becomes sidebar + one content
+area switched between Map (⌘1) and Commit (⌘2); the diagram above is the pre-M10 layout.
+
 The three panes are **Sidebar / Graph / Detail**: refs, worktrees, and stashes on the left; the
 commit graph in the middle; the selected commit's diff — later the three-way merge and review
 surfaces — on the right.
@@ -823,6 +826,24 @@ the detail pane into a window of its own. The reference screenshots are in `issu
       sidebar without reading commit text.
 - [ ] Each behaviour has a VM UI test (`scripts/run-ui-tests-vm.sh`), or a unit test where the
       behaviour is not interactive.
+
+**M10 — Map home: the design revision.** Set 2026-11-30 by Brennan after the design review
+(<https://claude.ai/artifact/2yokCW7h2aFABf7F1n5zFj>, revision 2) compared Switchyard with GitUp on
+the same Batty state. *"We don't want to drift too far away from what makes GitUp so useful"* — a
+map that explains branches and commits, direct manipulation (fixup above all), and undo as a
+safety net. The review's recommendation is taken as written (§11 decision 50), plus Light and Dark
+mode throughout. Issues #0605–#0640: umbrellas #0605 (map readable and operable), #0612 (fixup and
+undo visible), #0617 (Commit view), #0621 (undo preview, fixup preview), #0629 (blame, history,
+search room), #0632 (polish), #0637 (Light and Dark).
+
+**Exit criteria:**
+
+- [ ] #0605 through #0640 are resolved, plus any children they are split into.
+- [ ] On Batty, the selected commit can be read (bubble, Quick View), fixed up, and undone without
+      leaving the map, and the status line names each step.
+- [ ] The VM screenshot tour (#0638) runs in Light and Dark for every screen, and the result is
+      reviewed side by side with GitUp's.
+- [ ] Every history action's VM spike asserts real git state after the action and after Undo.
 
 **The `switchyard` skill ships continuously from M1**, regenerated whenever the command surface changes.
 It is not a milestone of its own. See [Section 8](#8-the-agent-skill-and-why-there-is-no-mcp-server).
@@ -2471,6 +2492,26 @@ a feature at any milestone on the grounds that GitUp had it.
       `.accessibilityValue` set (measured). The shared line is an ordinary disabled menu item and
       is found by its title. So #0604's spike reads the subtitle the way a person does: Vision's
       text recognizer over the item's own screenshot.
+
+50. **Map home: the map is the main view, the Commit view takes the full window, and every view
+    supports Light and Dark.** Decided 2026-11-30 by Brennan, accepting the design review's
+    recommendation (revision 2, <https://claude.ai/artifact/2yokCW7h2aFABf7F1n5zFj>): *"We will take
+    your recommendations."* Milestone M10, #0605–#0640.
+
+    - **Replaces §4's three panes.** The window is sidebar + one content area. The sidebar's Map
+      (⌘1) and Commit (⌘2) rows switch it; Quick View (Space), Blame and File History are modes of
+      the content area that return to the map with Esc. The sidebar stays: showing every branch,
+      worktree and stash is where Switchyard is ahead of GitUp.
+    - **Keeps decision 29.** The Option B branch map remains the default view and gets more room;
+      a commit list is used only for search results and file history, beside the map.
+    - **Fixup and undo are surfaced, not added.** Fixup with Parent (decision 46, ⌥⌘F) gains a
+      button on the selected commit's bubble and a preview; Undo/Redo gain a toolbar pair named
+      after the operation, a journal list and an "Undo X will…" preview. The engine is unchanged
+      except where #0622 finds undo can lose later edits.
+    - **Light and Dark.** Every colour is semantic or a named palette entry with light and dark
+      values; each M10 VM spike captures both appearances.
+    - **Rejected:** a history-first commit list as the default (demotes the map, which is what makes
+      GitUp useful); a per-branch "yard board" (a commit becomes a tick with nothing to fix up).
 
 ### Still open
 
