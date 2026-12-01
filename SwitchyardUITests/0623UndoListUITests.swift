@@ -36,8 +36,10 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         XCTAssertTrue(waitForLabel(undo, "Undo Fixup"), "the listing never reloaded after the folds")
 
         list.click()
-        let newest = app.menuItems["Fixup · just now · you"]
-        let older = app.menuItems["Fixup · just now · you — Undo 2 steps"]
+        // #0645: each Fixup entry's label is the folded commit's subject —
+        // the second fold folded "stack split", the first "stack tip".
+        let newest = app.menuItems["Fixup “\(HistoryFixture.stackSplit)” · just now · you"]
+        let older = app.menuItems["Fixup “\(HistoryFixture.stackTip)” · just now · you — Undo 2 steps"]
         XCTAssertTrue(newest.waitForExistence(timeout: 10),
                       "the list has no newest Fixup row; items: \(app.menuItems.allElementsBoundByIndex.map(\.title))")
         XCTAssertTrue(older.exists,
