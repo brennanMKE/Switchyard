@@ -6,3 +6,5 @@
 *.jpg binary
 *.jpeg binary
 *.png binary
+# Every issue appends spike lines at the same place; keep both sides instead of conflicting (M10).
+scripts/run-ui-tests-vm.sh merge=union
