@@ -745,6 +745,9 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-12-01 | #0618 | round 1, Opus low implementation, 405 s wall (measured) | 69,796 | — |
 | 2026-12-01 | #0624 | planning pass, Opus (engine preview + popover, 8 tests, 2 mutations, spike compiled) (measured) | 233,219 | — |
 | 2026-12-01 | #0648 | round 1, Opus low implementation, 401 s wall (measured) | 69,328 | — |
+| 2026-12-01 | #0619 | planning pass, Opus (side-by-side layout, 2 tests, 2 mutations, spike compiled) (measured) | 166,315 | — |
+| 2026-12-01 | #0630 | planning pass, Opus (MapCover, 4 tests, mutation, spike compiled) (measured) | 150,844 | — |
+| 2026-12-01 | #0624 | round 1, Opus low implementation, 407 s wall (report first written before tests finished, then corrected) (measured) | 72,371 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
