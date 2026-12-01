@@ -30,7 +30,8 @@ public func stagePaths(
     git: GitProcess = GitProcess()
 ) throws {
     guard !paths.isEmpty else { return }
-    try JournalCheckpoint.around(operation: "stage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "stage", at: path, label: JournalLabel.paths(paths), git: git) { git in
         _ = try git.run(["--literal-pathspecs", "add", "-A", "--"] + paths, workingDirectory: path)
     }
 }
@@ -64,7 +65,8 @@ public func unstagePaths(
     git: GitProcess = GitProcess()
 ) throws {
     guard !paths.isEmpty else { return }
-    try JournalCheckpoint.around(operation: "unstage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "unstage", at: path, label: JournalLabel.paths(paths), git: git) { git in
         _ = try git.run(["--literal-pathspecs", "reset", "-q", "--"] + paths, workingDirectory: path)
     }
 }

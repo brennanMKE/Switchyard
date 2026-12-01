@@ -37,4 +37,29 @@ enum JournalLabel {
         else { return nil }
         return subject(ofMessage: output.text)
     }
+
+    /// A list of repository-relative paths (#0647): the first, plus
+    /// " +N more" when there are others. `nil` for an empty list.
+    static func paths(_ paths: [String]) -> String? {
+        guard let first = paths.first else { return nil }
+        return paths.count == 1 ? first : "\(first) +\(paths.count - 1) more"
+    }
+
+    /// A count of hunks or lines (#0647): "1 hunk", "3 hunks". `noun` is
+    /// the singular; the plural adds "s".
+    static func count(_ count: Int, _ noun: String) -> String {
+        "\(count) \(noun)\(count == 1 ? "" : "s")"
+    }
+
+    /// A remote branch as `git status` names it (#0647): `origin/main` for
+    /// remote `origin` and ref `refs/heads/main`. A ref outside
+    /// `refs/heads/` is kept whole.
+    static func remoteBranch(_ remote: String, ref: String) -> String {
+        let heads = "refs/heads/"
+        let branch = ref.hasPrefix(heads) ? String(ref.dropFirst(heads.count)) : ref
+        return "\(remote)/\(branch)"
+    }
+
+    /// Fetch's label when it fetches every remote (`git fetch --all`).
+    static let allRemotes = "all remotes"
 }

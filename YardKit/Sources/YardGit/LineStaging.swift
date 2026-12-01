@@ -186,7 +186,9 @@ public func stageLines(
     git: GitProcess = GitProcess()
 ) throws {
     guard !lines.isEmpty else { return }
-    try JournalCheckpoint.around(operation: "stage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "stage", at: path,
+        label: JournalLabel.count(Set(lines).count, "line"), git: git) { git in
         let files = try listHunks(at: path, area: .unstaged, git: git)
         let patch = try selectLinePatch(
             hunkID: hunkID, lines: Set(lines), from: files, area: .unstaged, direction: .forward)
@@ -207,7 +209,9 @@ public func unstageLines(
     git: GitProcess = GitProcess()
 ) throws {
     guard !lines.isEmpty else { return }
-    try JournalCheckpoint.around(operation: "unstage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "unstage", at: path,
+        label: JournalLabel.count(Set(lines).count, "line"), git: git) { git in
         let files = try listHunks(at: path, area: .staged, git: git)
         let patch = try selectLinePatch(
             hunkID: hunkID, lines: Set(lines), from: files, area: .staged, direction: .reverse)
