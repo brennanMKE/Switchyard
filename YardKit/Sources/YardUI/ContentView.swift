@@ -698,11 +698,19 @@ public struct ContentView: View {
     /// back to the map with its selection and scroll position intact. While
     /// Commit shows, the map is also disabled, so a key meant for the Commit
     /// view (Space, the arrows) cannot reach the hidden map.
+    ///
+    /// #0630: Blame and File History cover them too, full width, and take
+    /// precedence over Quick View (`MapCover`). The map is disabled under
+    /// the inspector, so Esc reaches the inspector's Map button
+    /// (`.cancelAction`) rather than the hidden map's bubble handler.
     private func contentArea(summary: RepositorySummary) -> some View {
         let shown = QuickViewRules.shown(
             isOpen: isQuickViewOpen, selection: selectedCommit, history: history,
             repositoryPath: repositoryPath)
         let showsMap = contentMode == .map
+        let cover = MapCover.resolve(
+            inspectorOpen: fileInspector != nil && repositoryPath != nil, quickViewShown: shown != nil)
+        let mapVisible = showsMap && cover == .none
         return ZStack {
             HSplitView {
                 historyPane(summary: summary)
@@ -710,13 +718,23 @@ public struct ContentView: View {
                 detailPane(summary: summary)
                     .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
             }
-            .opacity(showsMap && shown == nil ? 1 : 0)
-            .allowsHitTesting(showsMap && shown == nil)
-            .accessibilityHidden(!showsMap || shown != nil)
-            .disabled(!showsMap)
+            .opacity(mapVisible ? 1 : 0)
+            .allowsHitTesting(mapVisible)
+            .accessibilityHidden(!mapVisible)
+            .disabled(!showsMap || cover == .fileInspector)
             .overlay {
-                if showsMap, let shown {
-                    CommitQuickView(target: shown.target, entry: shown.entry, onClose: { isQuickViewOpen = false })
+                if showsMap {
+                    switch cover {
+                    case .fileInspector:
+                        fileInspectorView()
+                    case .quickView:
+                        if let shown {
+                            CommitQuickView(
+                                target: shown.target, entry: shown.entry, onClose: { isQuickViewOpen = false })
+                        }
+                    case .none:
+                        EmptyView()
+                    }
                 }
             }
             if !showsMap, let repositoryPath {
@@ -737,9 +755,32 @@ public struct ContentView: View {
     /// #0618: the file inspector shows in the Detail pane, which only the
     /// map mode shows -- so opening it from the Commit view or the File menu
     /// returns to the map.
+    ///
+    /// #0630: it covers the content area full width, so an open Quick View
+    /// is closed under it -- Esc on the inspector returns to the map itself.
     private func inspect(_ target: FileInspectorTarget) {
         fileInspector = target
+        isQuickViewOpen = false
         contentMode = .map
+    }
+
+    /// #0517's file inspector. #0630: shown by `contentArea` over the map,
+    /// full width, not in the Detail pane. Not `Binding($fileInspector)`:
+    /// that binding force-unwraps, and the closing view reads it once more
+    /// after close sets `nil` (SIGTRAP in `BindingOperations.ForceUnwrapping`,
+    /// measured in the VM). The getter falls back to the value it was built
+    /// with.
+    @ViewBuilder
+    private func fileInspectorView() -> some View {
+        if let repositoryPath, let inspector = fileInspector {
+            FileInspectorView(
+                target: Binding(
+                    get: { fileInspector ?? inspector },
+                    set: { fileInspector = $0 }),
+                repositoryPath: repositoryPath, revision: workingTreeRevision,
+                onOpenCommit: { openFromInspector(oid: $0, subject: $1) },
+                onClose: { fileInspector = nil })
+        }
     }
 
     /// #0443's Changes view. #0618: the Detail pane shows it in Map mode
@@ -908,22 +949,10 @@ public struct ContentView: View {
     /// working-tree status list unchanged.
     private func detailPane(summary: RepositorySummary) -> some View {
         Group {
-            // #0517: the file inspector (guide §11 decision 39), over
-            // whatever is selected — closing it shows that selection again.
-            // Not `Binding($fileInspector)`: that binding force-unwraps, and
-            // the closing view reads it once more after close sets `nil`
-            // (SIGTRAP in `BindingOperations.ForceUnwrapping`, measured in
-            // the VM). The getter falls back to the value this branch saw.
-            if let repositoryPath, let inspector = fileInspector {
-                FileInspectorView(
-                    target: Binding(
-                        get: { fileInspector ?? inspector },
-                        set: { fileInspector = $0 }),
-                    repositoryPath: repositoryPath, revision: workingTreeRevision,
-                    onOpenCommit: { openFromInspector(oid: $0, subject: $1) },
-                    onClose: { fileInspector = nil })
+            // #0630: the file inspector is no longer here -- `contentArea`
+            // shows it full width over the map and this pane.
             // #0496: a selected stash, while the list still holds it.
-            } else if let selectedStash,
+            if let selectedStash,
                let item = sidebar?.stashes.first(where: { $0.oid == selectedStash }) {
                 StashDetailView(
                     item: item,
@@ -948,7 +977,7 @@ public struct ContentView: View {
                     files: selectedCommitDiff,
                     diffError: selectedCommitDiffError,
                     onShowChanges: { openChanges(for: entry.oid) },
-                    onInspect: { fileInspector = $0 }
+                    onInspect: { inspect($0) }
                 )
             } else if let repositoryPath, contentMode == .map {
                 // #0443: guide §11 decision 30 — with no commit selected
@@ -1023,14 +1052,17 @@ public struct ContentView: View {
     }
 
     /// #0517: a commit clicked in the file inspector (guide §11 decision
-    /// 39). One History has loaded is selected there and scrolled to, and
-    /// the inspector stays; an older one opens its changes window.
+    /// 39). One History has loaded is selected there and scrolled to; an
+    /// older one opens its changes window. #0630: the inspector covers the
+    /// map, so selecting closes it -- the map shows the commit, with its
+    /// bubble and the Detail pane beside it.
     private func openFromInspector(oid: String, subject: String) {
         guard let repositoryPath else { return }
         switch FileInspectorLink.resolve(
             oid: oid, subject: subject, repositoryPath: repositoryPath,
             loaded: Set(history.map(\.oid))) {
         case let .selectInHistory(oid):
+            fileInspector = nil
             selectedRef = nil
             selectedStash = nil
             selectedResolution = nil

@@ -113,6 +113,25 @@ public nonisolated enum FileInspectorLink: Equatable, Sendable {
     }
 }
 
+/// #0630 (guide §11 decision 50): what covers the map in Map mode. The file
+/// inspector (Blame / File History) and Quick View are modes of the content
+/// area, not of the Detail pane; the inspector wins, because it is opened on
+/// purpose from a menu, and Esc on it returns to the map rather than to a
+/// Quick View the user had left behind it.
+public nonisolated enum MapCover: Equatable, Sendable {
+    /// The map and the Detail pane show.
+    case none
+    /// Blame or File History, full width.
+    case fileInspector
+    /// The selected commit's Quick View (#0608), full width.
+    case quickView
+
+    public static func resolve(inspectorOpen: Bool, quickViewShown: Bool) -> MapCover {
+        if inspectorOpen { return .fileInspector }
+        return quickViewShown ? .quickView : .none
+    }
+}
+
 /// One line of the blame view, with its gutter text worked out off the main
 /// actor.
 public nonisolated struct BlameRow: Identifiable, Equatable, Sendable {

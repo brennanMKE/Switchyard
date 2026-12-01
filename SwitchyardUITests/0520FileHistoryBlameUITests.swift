@@ -1,12 +1,12 @@
 import XCTest
 
-/// #0520: a file's history and blame in the Detail pane (guide §11 decision
-/// 39). The Changes view's Show History lists the commits that changed
-/// notes.txt, the one before its rename included; Blame shows each line's
-/// commit and the uncommitted line; clicking a line's commit selects it in
-/// History with the inspector still open, and closing the inspector shows
-/// that commit. From the commit's changed files, Blame reads the file at
-/// that commit.
+/// #0520: a file's history and blame (guide §11 decision 39). The Changes
+/// view's Show History lists the commits that changed notes.txt, the one
+/// before its rename included; Blame shows each line's commit and the
+/// uncommitted line; clicking a line's commit returns to the map with it
+/// selected (#0630: the inspector covers the map, so it closes), and the
+/// Detail pane shows that commit. From the commit's changed files, Blame
+/// reads the file at that commit.
 final class Spike0520FileHistoryBlameUITests: XCTestCase {
     @MainActor
     func testShowHistoryBlameAndSelectACommit() {
@@ -47,15 +47,15 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         blame.lifetime = .keepAlways
         add(blame)
 
-        // Line 1 is the first commit's. Clicking it selects that commit in
-        // History and leaves the inspector open; closing it shows the commit.
+        // Line 1 is the first commit's. Clicking it returns to the map
+        // (#0630) with that commit selected, and the Detail pane shows it.
         firstLink.click()
         let node = app.historyRows(containing: UITestBlameFixture.firstSubject).firstMatch
         XCTAssertTrue(node.waitForExistence(timeout: 30), "no History row for the first commit")
         let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: node)
         wait(for: [selected], timeout: 30)
-        XCTAssertTrue(path.exists, "clicking a commit closed the inspector")
-        app.buttons["file-inspector-close"].click()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: path)
+        wait(for: [closed], timeout: 30)
         let headline = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             UITestBlameFixture.firstSubject, UITestBlameFixture.firstSubject)).firstMatch
