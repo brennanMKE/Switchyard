@@ -679,6 +679,8 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-11-30 | — | MCP-on-CLI proposal doc, Opus (measured) | 134,143 | — |
 | 2026-11-30 | #0609 | planning pass, Opus (prototype, VM spike, 2 mutations) (measured) | 162,766 | — |
 | 2026-12-01 | #0609 | round 1, Opus low implementation, 356 s wall, passed pending review (measured) | 74,429 | — |
+| 2026-12-01 | #0606 | planning pass, Opus (prototype, Light+Dark VM spike, 3 mutations, split #0641) (measured) | 239,102 | — |
+| 2026-12-01 | #0606 | round 1, Opus low implementation, 358 s wall, passed pending review (measured) | 72,005 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
