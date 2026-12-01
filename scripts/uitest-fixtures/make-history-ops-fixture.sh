@@ -14,6 +14,7 @@
 #   <dir>/squash  <dir>/fixup  <dir>/swap  <dir>/delete
 #   <dir>/edit-message  <dir>/split                              -> on stack
 #   <dir>/bubble-fixup  <dir>/key-fixup                          -> on stack (#0615)
+#   <dir>/repeat-fixup-menu  <dir>/repeat-fixup-key              -> on stack (#0616)
 #
 # Every commit is dated three days ago plus a minute per commit, so the
 # topological order (and the branch map's lane order) is identical on every
@@ -113,7 +114,8 @@ for spec in merge-ff:main merge-true:main merge-conflict:main cherry-pick:main \
             revert:main set-tip:main refs:main \
             rebase:rebase-topic rebase-conflict:clash-topic \
             squash:stack fixup:stack swap:stack delete:stack edit-message:stack split:stack \
-            bubble-fixup:stack key-fixup:stack; do
+            bubble-fixup:stack key-fixup:stack \
+            repeat-fixup-menu:stack repeat-fixup-key:stack; do
   name="${spec%%:*}"
   branch="${spec#*:}"
   cp -R base "$name"
