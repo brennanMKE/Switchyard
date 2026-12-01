@@ -121,6 +121,26 @@ public nonisolated enum JournalMenu {
             || JournalUndo.remoteChangeOperations.contains(operation)
     }
 
+    /// #0613: why Undo is disabled, or nil when it is enabled — the
+    /// toolbar button's help text. Nothing to undo first, then a step that
+    /// can never be undone (#0459, #0530), then another operation running.
+    public static func undoDisabledReason(operation: String?, hasStep: Bool, busy: Bool) -> String? {
+        guard hasStep else { return "Nothing to undo" }
+        if operation == JournalUndo.pushOperation {
+            return "A push can’t be undone: the remote already has the commits"
+        }
+        if let operation, JournalUndo.remoteChangeOperations.contains(operation) {
+            return "A remote rename or removal can’t be undone: the journal doesn’t record remote settings"
+        }
+        return busy ? "Another operation is running" : nil
+    }
+
+    /// #0613: why Redo is disabled, or nil when it is enabled.
+    public static func redoDisabledReason(hasStep: Bool, busy: Bool) -> String? {
+        guard hasStep else { return "Nothing to redo" }
+        return busy ? "Another operation is running" : nil
+    }
+
     /// #0448: whether Undo (or, with `redo`, Redo) belongs to text editing
     /// rather than the journal — true only while an `NSText` view (a field
     /// editor, a `TextEditor`) is the key window's first responder.
@@ -144,20 +164,64 @@ public struct JournalMenuTarget {
 
     public let undoTitle: String
     public let redoTitle: String
-    public let undoEnabled: Bool
-    public let redoEnabled: Bool
+    /// #0613: why each step is disabled, nil when it is enabled — the
+    /// toolbar buttons' help text. Enabled is exactly "no reason".
+    public let undoDisabledReason: String?
+    public let redoDisabledReason: String?
     public let perform: (Kind) -> Void
+
+    public var undoEnabled: Bool { undoDisabledReason == nil }
+    public var redoEnabled: Bool { redoDisabledReason == nil }
 
     public init(
         undoTitle: String, redoTitle: String,
-        undoEnabled: Bool, redoEnabled: Bool,
+        undoDisabledReason: String?, redoDisabledReason: String?,
         perform: @escaping (Kind) -> Void
     ) {
         self.undoTitle = undoTitle
         self.redoTitle = redoTitle
-        self.undoEnabled = undoEnabled
-        self.redoEnabled = redoEnabled
+        self.undoDisabledReason = undoDisabledReason
+        self.redoDisabledReason = redoDisabledReason
         self.perform = perform
+    }
+}
+
+/// #0613 (guide §11 decision 50): the toolbar's Undo/Redo pair, labelled
+/// with the step each would take ("Undo Fixup", "Redo Commit") and disabled
+/// with the reason as help text. It reads the same `JournalMenuTarget` the
+/// Edit menu does, so the toolbar and ⌘Z / ⇧⌘Z can never disagree; the
+/// shortcuts stay on the menu items, not here.
+public struct JournalToolbarButtons: View {
+    let target: JournalMenuTarget?
+
+    public init(target: JournalMenuTarget?) {
+        self.target = target
+    }
+
+    public var body: some View {
+        Button {
+            target?.perform(.undo)
+        } label: {
+            Label(target?.undoTitle ?? "Undo", systemImage: "arrow.uturn.backward")
+        }
+        .help(Self.help(title: target?.undoTitle, reason: target?.undoDisabledReason, open: target != nil))
+        .disabled(!(target?.undoEnabled ?? false))
+        .accessibilityIdentifier("toolbar-undo")
+
+        Button {
+            target?.perform(.redo)
+        } label: {
+            Label(target?.redoTitle ?? "Redo", systemImage: "arrow.uturn.forward")
+        }
+        .help(Self.help(title: target?.redoTitle, reason: target?.redoDisabledReason, open: target != nil))
+        .disabled(!(target?.redoEnabled ?? false))
+        .accessibilityIdentifier("toolbar-redo")
+    }
+
+    /// The help text: the reason when disabled, the title when enabled.
+    public nonisolated static func help(title: String?, reason: String?, open: Bool) -> String {
+        guard open else { return "No repository is open." }
+        return reason ?? title ?? ""
     }
 }
 
