@@ -33,6 +33,10 @@ struct BranchMapView: View {
     let menuStates: ((String) -> [CommitActionState])?
     let perform: ((CommitAction, String) -> Void)?
     let onOpenChanges: ((String) -> Void)?
+    /// #0608: whether the selected commit's Quick View covers the map; `nil`
+    /// when the caller offers none. The map keeps keyboard focus while it is
+    /// open, so ↑/↓ (and ←/→) still move the selection it shows.
+    let quickView: Binding<Bool>?
     /// Scrolls the map to centre this commit when it changes.
     let focusRequest: HistoryScrollRequest?
     /// #0427: a click on a "⋯ N" fold, with its `Fold.key`.
@@ -46,6 +50,8 @@ struct BranchMapView: View {
     @State private var scrollTracker = BranchMapScrollTracker()
     /// #0606: Esc hid the bubble; a new selection shows it again.
     @State private var isBubbleDismissed = false
+    /// #0608: the map takes focus back when Quick View opens or closes.
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         let content = BranchMapGeometry.contentSize(layout)
@@ -104,9 +110,29 @@ struct BranchMapView: View {
             scroll(to: node, content: content)
         }
         .focusable()
+        .focused($isFocused)
         .focusEffectDisabled()
-        // #0606: Esc hides the bubble and keeps the selection.
+        // #0608: Quick View opened by Space or the bubble, or closed by
+        // Esc or its Map button -- either way the map holds the keys.
+        .onChange(of: quickView?.wrappedValue) { _, _ in
+            isFocused = true
+        }
+        // #0608: Space shows the selected commit's Quick View, and again
+        // returns to the map. `.down` only, so holding Space does not flicker.
+        .onKeyPress(.space, phases: .down) { press in
+            guard let quickView, BranchMapKeys.togglesQuickView(press.modifiers),
+                  quickView.wrappedValue || selection != nil
+            else { return .ignored }
+            quickView.wrappedValue.toggle()
+            return .handled
+        }
+        // #0606: Esc hides the bubble and keeps the selection. #0608: with
+        // Quick View open, Esc returns to the map first.
         .onKeyPress(.escape) {
+            if let quickView, quickView.wrappedValue {
+                quickView.wrappedValue = false
+                return .handled
+            }
             guard selection != nil, !isBubbleDismissed else { return .ignored }
             isBubbleDismissed = true
             return .handled
@@ -163,13 +189,13 @@ struct BranchMapView: View {
     /// Commit menu renders. None when the map was given no actions.
     private func bubbleItems(for oid: String) -> [BranchMapBubbleActions.Item] {
         guard let menuStates, perform != nil else { return [] }
-        return BranchMapBubbleActions.items(menuStates(oid), quickView: onOpenChanges != nil)
+        return BranchMapBubbleActions.items(menuStates(oid), quickView: quickView != nil)
     }
 
     private func runBubbleAction(_ kind: BranchMapBubbleActions.Kind, on oid: String) {
         switch kind {
         case .commit(let action): perform?(action, oid)
-        case .quickView: onOpenChanges?(oid)
+        case .quickView: quickView?.wrappedValue = true
         }
     }
 
@@ -431,6 +457,12 @@ public nonisolated enum BranchMapKeys {
     /// #0615: F fixes up only with no ⌘, ⌥, ⌃ or ⇧. ⌥⌘F is the Commit
     /// menu's own key equivalent and ⇧F is not a shortcut.
     public static func firesFixup(_ modifiers: EventModifiers) -> Bool {
+        modifiers.isDisjoint(with: [.command, .option, .control, .shift])
+    }
+
+    /// #0608: Space opens and closes Quick View only with no ⌘, ⌥, ⌃ or ⇧,
+    /// so ⌃Space (input sources) and ⌘Space (Spotlight) are never taken.
+    public static func togglesQuickView(_ modifiers: EventModifiers) -> Bool {
         modifiers.isDisjoint(with: [.command, .option, .control, .shift])
     }
 }

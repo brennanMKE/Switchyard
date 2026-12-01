@@ -54,6 +54,8 @@ public struct CommitHistoryView: View {
     private let scrollRequest: HistoryScrollRequest?
     /// #0406: double-clicking a row opens that commit's changes window.
     private let onOpenChanges: ((String) -> Void)?
+    /// #0608: the selected commit's Quick View is open; `nil` offers none.
+    private let quickView: Binding<Bool>?
     /// #0402: the filter field's text; non-matching rows dim.
     private let highlightQuery: String
     /// #0402: which match the previous/next buttons are on.
@@ -92,6 +94,7 @@ public struct CommitHistoryView: View {
         perform: ((CommitAction, String) -> Void)? = nil,
         scrollRequest: HistoryScrollRequest? = nil,
         onOpenChanges: ((String) -> Void)? = nil,
+        quickView: Binding<Bool>? = nil,
         highlightQuery: String = "",
         selection: Binding<String?>
     ) {
@@ -108,6 +111,7 @@ public struct CommitHistoryView: View {
         self.perform = perform
         self.scrollRequest = scrollRequest
         self.onOpenChanges = onOpenChanges
+        self.quickView = quickView
         self.highlightQuery = highlightQuery
         self._selection = selection
     }
@@ -161,6 +165,7 @@ public struct CommitHistoryView: View {
                 menuStates: menuStates,
                 perform: perform,
                 onOpenChanges: onOpenChanges,
+                quickView: quickView,
                 focusRequest: focusRequest,
                 onExpandFold: { expandedFolds.insert($0) },
                 dimmedLanes: layout.dimmedLanes(mergedBranches: mergedBranches),
