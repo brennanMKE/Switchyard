@@ -175,6 +175,13 @@ public struct JournalMenuTarget {
     public let undoDisabledReason: String?
     public let redoDisabledReason: String?
     public let perform: (Kind) -> Void
+    /// #0623: the toolbar Undo button's list — this worktree's undoable
+    /// steps, newest first (`JournalUndoList.rows`) — whether its rows can
+    /// be chosen now (false while any operation runs), and the multi-step
+    /// undo a row runs.
+    public let undoRows: [JournalUndoRow]
+    public let undoRowsEnabled: Bool
+    public let performUndoSteps: (Int) -> Void
 
     public var undoEnabled: Bool { undoDisabledReason == nil }
     public var redoEnabled: Bool { redoDisabledReason == nil }
@@ -182,13 +189,99 @@ public struct JournalMenuTarget {
     public init(
         undoTitle: String, redoTitle: String,
         undoDisabledReason: String?, redoDisabledReason: String?,
+        undoRows: [JournalUndoRow] = [], undoRowsEnabled: Bool = false,
+        performUndoSteps: @escaping (Int) -> Void = { _ in },
         perform: @escaping (Kind) -> Void
     ) {
         self.undoTitle = undoTitle
         self.redoTitle = redoTitle
         self.undoDisabledReason = undoDisabledReason
         self.redoDisabledReason = redoDisabledReason
+        self.undoRows = undoRows
+        self.undoRowsEnabled = undoRowsEnabled
+        self.performUndoSteps = performUndoSteps
         self.perform = perform
+    }
+}
+
+/// #0623 (guide §11 decision 50): one row of the toolbar Undo button's
+/// list — an entry undo would restore, and how many steps reach it.
+public nonisolated struct JournalUndoRow: Sendable, Equatable, Identifiable {
+    /// The journal entry the row's last step restores.
+    public let id: JournalEntryID
+    /// How many undo steps reach it: 1 for the newest row.
+    public let steps: Int
+    /// The entry's `operation` string, display only (#0034 decision 7).
+    public let operation: String
+    /// The entry's `label`, else its `command`; nil when it has neither.
+    public let subject: String?
+    public let timestamp: Date
+    /// The agent that ran it, or "you" when no agent was recorded.
+    public let actor: String
+    /// A push or a remote rename/removal: undo stops here (#0459, #0530).
+    public let blocked: Bool
+
+    public init(id: JournalEntryID, steps: Int, operation: String, subject: String?,
+                timestamp: Date, actor: String, blocked: Bool) {
+        self.id = id
+        self.steps = steps
+        self.operation = operation
+        self.subject = subject
+        self.timestamp = timestamp
+        self.actor = actor
+        self.blocked = blocked
+    }
+}
+
+/// #0623: the pure pieces of the toolbar Undo button's list.
+public nonisolated enum JournalUndoList {
+    /// Rows shown at most. The list is for the last few steps; older ones
+    /// stay reachable one ⌘Z at a time.
+    public static let defaultLimit = 10
+    /// The actor shown for an entry no agent wrote.
+    public static let you = "you"
+
+    /// This worktree's undoable entries, newest first: exactly the entries
+    /// repeated undo restores, in that order — the `.history` items (normal
+    /// entries of this worktree below the cursor; at present, all of them),
+    /// newest first, so row N is N steps. Stops after the first push or
+    /// remote rename/removal, which is shown `blocked`: `JournalUndo`
+    /// refuses to walk past it, so nothing older can be reached.
+    public static func rows(in listing: JournalList.Listing?, limit: Int = defaultLimit) -> [JournalUndoRow] {
+        guard let listing else { return [] }
+        var rows: [JournalUndoRow] = []
+        for item in listing.items.reversed() where item.position == .history {
+            guard rows.count < limit, let metadata = item.metadata else { break }
+            let blocked = JournalMenu.undoBlocked(operation: metadata.operation)
+            rows.append(JournalUndoRow(
+                id: item.entry.id, steps: rows.count + 1, operation: metadata.operation,
+                subject: metadata.label ?? metadata.command, timestamp: metadata.timestamp,
+                actor: metadata.agent?.name ?? you, blocked: blocked))
+            if blocked { break }
+        }
+        return rows
+    }
+
+    /// "just now" under a minute, then "N min", "N h", "N d". A timestamp
+    /// in the future (a clock step) reads "just now".
+    public static func age(of date: Date, now: Date) -> String {
+        let seconds = Int(now.timeIntervalSince(date))
+        if seconds < 60 { return "just now" }
+        if seconds < 3600 { return "\(seconds / 60) min" }
+        if seconds < 86400 { return "\(seconds / 3600) h" }
+        return "\(seconds / 86400) d"
+    }
+
+    /// The menu item: `Fixup “subject” · 6 min · you`, then what choosing
+    /// it does — nothing more for the newest row (it is the Undo button's
+    /// own step), " — Undo N steps" for an older one, and " — Undo stops
+    /// here" for a push.
+    public static func title(of row: JournalUndoRow, now: Date) -> String {
+        let name = JournalMenuTitles.name(of: row.operation) ?? row.operation
+        let subject = row.subject.map { " “\($0)”" } ?? ""
+        let base = "\(name)\(subject) · \(age(of: row.timestamp, now: now)) · \(row.actor)"
+        if row.blocked { return base + " — Undo stops here" }
+        return row.steps > 1 ? base + " — Undo \(row.steps) steps" : base
     }
 }
 
@@ -213,6 +306,28 @@ public struct JournalToolbarButtons: View {
         .help(Self.help(title: target?.undoTitle, reason: target?.undoDisabledReason, open: target != nil))
         .disabled(!(target?.undoEnabled ?? false))
         .accessibilityIdentifier("toolbar-undo")
+
+        // #0623: the list beside Undo — this worktree's journal, newest
+        // first. Choosing an older row undoes back to it in one walk.
+        Menu {
+            Section("Recent operations · this worktree") {
+                let rows = target?.undoRows ?? []
+                if rows.isEmpty { Text("Nothing to undo") }
+                let now = Date()
+                ForEach(rows) { row in
+                    Button(JournalUndoList.title(of: row, now: now)) {
+                        target?.performUndoSteps(row.steps)
+                    }
+                    .disabled(row.blocked || !(target?.undoRowsEnabled ?? false))
+                }
+            }
+        } label: {
+            Label("Recent Operations", systemImage: "clock.arrow.circlepath")
+        }
+        .labelStyle(.iconOnly)
+        .help(target == nil ? "No repository is open." : "Recent operations in this worktree")
+        .disabled(target == nil)
+        .accessibilityIdentifier("toolbar-undo-list")
 
         Button {
             target?.perform(.redo)
