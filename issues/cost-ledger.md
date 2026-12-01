@@ -672,6 +672,13 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-10-06 | #0601 | planning pass, Opus (#0601-#0603, decision 48, prototype + VM spike red/green) (O, measured) | 201,996 | — |
 | 2026-10-06 | #0604 | planning pass, Opus (decision 49, prototype, 5 VM runs, 2 mutations) (O, measured) | 166,122 | — |
 | 2026-10-06 | #0604 | round 1, Sonnet implementation, 446 s wall, passed pending review (S, measured) | 85,084 | — |
+| 2026-11-30 | — | VM screenshot tour of Switchyard on Batty, Sonnet→Opus low (measured) | 139,033 | — |
+| 2026-11-30 | — | GitUp screenshot tour in VM, Opus low (measured) | 149,594 | — |
+| 2026-11-30 | — | design review rev 1, Fable (measured) | 139,591 | — |
+| 2026-11-30 | — | design review rev 2 vs GitUp, Fable (measured) | 225,059 | — |
+| 2026-11-30 | — | MCP-on-CLI proposal doc, Opus (measured) | 134,143 | — |
+| 2026-11-30 | #0609 | planning pass, Opus (prototype, VM spike, 2 mutations) (measured) | 162,766 | — |
+| 2026-12-01 | #0609 | round 1, Opus low implementation, 356 s wall, passed pending review (measured) | 74,429 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
