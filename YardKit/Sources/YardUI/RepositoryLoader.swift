@@ -327,6 +327,17 @@ public func undoJournal(at path: String, steps: Int = 1) async throws -> [Journa
     return try JournalUndo.undo(steps: steps, in: context)
 }
 
+/// #0624: what undoing from `firstStep` back to `finalStep`'s entry would
+/// change at `path` — read-only; the "Undo X will…" popover's contents.
+/// `@concurrent` for the same reason as `undoJournal`: it blocks in git.
+@concurrent
+public func loadUndoPreview(
+    at path: String, firstStep: JournalEntryID, finalStep: JournalEntryID
+) async throws -> JournalUndoPreview {
+    let context = try await WorktreeContext.resolve(path: path)
+    return try JournalUndoPreview.preview(firstStep: firstStep, finalStep: finalStep, in: context)
+}
+
 /// Redoes one journal step at `path` (#0393) — Edit ▸ Redo. The same shape
 /// as `undoJournal` above; `redo` walks the chain back toward present.
 ///

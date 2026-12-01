@@ -1213,6 +1213,9 @@ public struct ContentView: View {
             undoRows: JournalUndoList.rows(in: journalListing),
             undoRowsEnabled: !busy,
             performUndoSteps: { runJournal(.undo, steps: $0) },
+            loadUndoPreview: { [repositoryPath] first, final in
+                try await loadUndoPreview(at: repositoryPath ?? "", firstStep: first, finalStep: final)
+            },
             perform: { runJournal($0) })
     }
 
