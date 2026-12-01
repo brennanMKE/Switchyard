@@ -250,6 +250,11 @@ public struct ContentView: View {
     /// informational alert. Nil for the ordinary, clean case.
     @State private var journalNotice: String?
 
+    /// #0614: what the window's last commit action or journal step did, for
+    /// the status line — pinned to the journal state it left, so it shows
+    /// only until anything else moves the chain (`StatusLine.message`).
+    @State private var statusNote: StatusLineNote?
+
     /// #0216's transport pane model, injected by the app target from its own
     /// `AgentRegistrar`/`AppXPCServer` state. `nil` when nothing is injected
     /// (tests, previews) and the pane is not rendered at all.
@@ -762,9 +767,13 @@ public struct ContentView: View {
     /// rendered them, so a refresh between render and click cannot act on a
     /// state that has already moved.
     private func statusLine(summary: RepositorySummary) -> some View {
-        StatusLineView(
+        // #0614: "what happened · Undo", or "Undid … · Redo ⇧⌘Z"; the link
+        // runs the same traversal Edit ▸ Undo / Redo does.
+        let message = StatusLine.message(note: statusNote, listing: journalListing)
+        return StatusLineView(
             whereAmI: summary.whereAmI,
-            message: StatusLine.lastOperation(in: journalListing),
+            message: message,
+            onMessageLink: { runJournal(message?.link == .redo ? .redo : .undo) },
             onResolveConflicts: { beginResolve() },
             onContinue: {
                 guard let kind = ConflictHandoff.continuableKind(for: summary.whereAmI)
@@ -969,6 +978,7 @@ public struct ContentView: View {
         journalListing = nil
         journalFailure = nil
         journalNotice = nil
+        statusNote = nil
         do {
             // #0554: the six reads run at once (#0553). Only the summary's
             // failure is an error: a repository whose log cannot be read (an
@@ -1191,6 +1201,9 @@ public struct ContentView: View {
     private func run(_ request: CommitActionRequest, _ action: CommitAction, fromIndex index: Int) {
         guard let repositoryPath else { return }
         runningAction = action
+        // #0614: worded now — the rewrite replaces the oids it names.
+        let done = StatusLine.done(
+            request, head: summary?.whereAmI.rawHead ?? "", history: history)
         Task {
             defer { runningAction = nil }
             var succeeded = true
@@ -1205,6 +1218,7 @@ public struct ContentView: View {
                     ? RewriteSelection.oid(after: action, from: index, rows: rows, newHead: newHead)
                     : selectedCommit
             }
+            if succeeded { noteStatus(StatusLineMessage(text: done, link: .undo)) }
         }
     }
 
@@ -1234,6 +1248,9 @@ public struct ContentView: View {
         let index = chainIndex(of: arguments.commit) ?? 0
         runningAction = .split
         defer { runningAction = nil }
+        let done = StatusLine.done(
+            .split(commit: arguments.commit, hunkID: arguments.hunkID, first: nil, second: nil),
+            head: summary?.whereAmI.rawHead ?? "", history: history)
         do {
             try await performCommitAction(
                 .split(
@@ -1244,6 +1261,7 @@ public struct ContentView: View {
                 RewriteSelection.oid(
                     after: .split, from: index, rows: rows, newHead: newHead)
             }
+            noteStatus(StatusLineMessage(text: done, link: .undo))
         } catch {
             actionFailure = CommitActionFailure.make(for: .split, error: error)
             await refreshAfterMutation { _, _ in selectedCommit }
@@ -1264,6 +1282,10 @@ public struct ContentView: View {
               runningRemoteAction == nil, !journalRunning
         else { return }
         journalRunning = true
+        // #0614: the step's name, read before the traversal moves the chain.
+        let operation = kind == .undo
+            ? JournalMenu.undoOperation(in: journalListing)
+            : JournalMenu.redoOperation(in: journalListing)
         Task {
             defer { journalRunning = false }
             do {
@@ -1284,6 +1306,9 @@ public struct ContentView: View {
                     }
                     return newHead.isEmpty ? nil : newHead
                 }
+                noteStatus(kind == .undo
+                    ? StatusLine.undid(operation: operation)
+                    : StatusLine.redid(operation: operation))
             } catch {
                 journalFailure = CommitActionFailure(
                     title: kind == .undo ? "Couldn’t Undo" : "Couldn’t Redo",
@@ -1294,6 +1319,13 @@ public struct ContentView: View {
                 journalListing = try? await loadJournalListing(at: repositoryPath)
             }
         }
+    }
+
+    /// #0614: pins `message` to the journal state the refresh just read —
+    /// the state the action left. No listing (the read failed), no note:
+    /// the line falls back to what the journal names.
+    private func noteStatus(_ message: StatusLineMessage) {
+        statusNote = journalListing.map { StatusLineNote(message: message, state: $0.state) }
     }
 
     // MARK: - #0443: the Changes view
