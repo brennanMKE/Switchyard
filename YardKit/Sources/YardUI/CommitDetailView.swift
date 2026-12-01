@@ -58,11 +58,14 @@ public struct CommitDetailView: View {
             // rendering `message` verbatim shows the subject twice) and
             // WITHOUT the trailer block (surfaced separately below — the raw
             // message's trailer paragraph would duplicate it).
+            let bodyText = Self.bodyText(
+                message: entry.message, subject: entry.subject, trailers: entry.trailers)
             if !bodyText.isEmpty {
                 Text(bodyText)
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                    .accessibilityIdentifier("commit-detail-body")
             }
 
             HStack(spacing: 8) {
@@ -72,9 +75,13 @@ public struct CommitDetailView: View {
                 Text(entry.author)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(signatureLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                // #0636: an unsigned commit says nothing about signatures.
+                if let signature = Self.signatureLabel(entry.signatureStatus) {
+                    Text(signature)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("commit-detail-signature")
+                }
             }
 
             if !entry.refs.isEmpty {
@@ -101,6 +108,7 @@ public struct CommitDetailView: View {
                 Text(trailer.description)
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
+                    .accessibilityIdentifier("commit-detail-trailer")
             }
         }
     }
@@ -109,31 +117,35 @@ public struct CommitDetailView: View {
     /// the subject is the headline above and the trailers are surfaced as
     /// data below — rendering either twice is the noise a reviewer reads
     /// past. The trailer block is the message's final paragraph when every
-    /// line of it also appears in `entry.trailers`.
-    private var bodyText: String {
-        var text = entry.message
-        if text.hasPrefix(entry.subject) {
-            text = String(text.dropFirst(entry.subject.count))
+    /// line of it also appears in `trailers`. #0636: a message that is only
+    /// a subject and trailers has no paragraph break left once the subject
+    /// is dropped, so the whole remainder is that final paragraph.
+    public nonisolated static func bodyText(message: String, subject: String,
+                                            trailers: [Trailer]) -> String {
+        var text = message
+        if text.hasPrefix(subject) {
+            text = String(text.dropFirst(subject.count))
         }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !entry.trailers.isEmpty,
-              let trailerStart = text.range(of: "\n\n", options: .backwards) else {
+        guard !trailers.isEmpty else { return text }
+        let trailerStart = text.range(of: "\n\n", options: .backwards)
+        let tail = trailerStart.map { String(text[$0.upperBound...]) } ?? text
+        let tailLines = tail.split(separator: "\n")
+        let trailerLines = trailers.map(\.description)
+        guard !tailLines.isEmpty, tailLines.allSatisfy({ line in
+            trailerLines.contains { $0.contains(String(line)) }
+        }) else {
             return text
         }
-        let tail = String(text[trailerStart.upperBound...])
-        let tailLines = tail.split(separator: "\n")
-        let trailerLines = entry.trailers.map { $0.description }
-        if !tailLines.isEmpty && tailLines.allSatisfy({ line in
-            trailerLines.contains { $0.contains(String(line)) }
-        }) {
-            text = String(text[..<(trailerStart.lowerBound)])
-        }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kept = trailerStart.map { String(text[..<$0.lowerBound]) } ?? ""
+        return kept.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var signatureLabel: String {
-        switch entry.signatureStatus {
-        case .noSig: "No signature"
+    /// #0636: the signature row's text, or `nil` for an unsigned commit —
+    /// the row appears only when there is a signature to describe.
+    public nonisolated static func signatureLabel(_ status: SignatureStatus) -> String? {
+        switch status {
+        case .noSig: nil
         case .good: "Good signature"
         case .goodUntrusted: "Good signature (untrusted)"
         case .bad: "Bad signature"
