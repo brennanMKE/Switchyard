@@ -39,3 +39,9 @@ func badgeIsTheCount() {
     #expect(ContentMode.badgeText(changedFiles: 1) == "1")
     #expect(ContentMode.badgeText(changedFiles: 12) == "12")
 }
+
+@Test("#0619: the Changes view stacks beside the map and sits side by side in the Commit view")
+func changesLayoutPerMode() {
+    #expect(ContentMode.map.changesLayout == .stacked)
+    #expect(ContentMode.commit.changesLayout == .sideBySide)
+}

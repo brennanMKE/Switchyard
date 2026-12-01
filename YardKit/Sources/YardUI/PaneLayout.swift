@@ -32,4 +32,15 @@ public nonisolated enum PaneLayout {
     /// raised the pane minimums so a typical branch name and a commit's
     /// chips are readable, which raised this sum to 840.
     public static let windowMinWidth: CGFloat = sidebarMinWidth + historyMinWidth + detailMinWidth
+
+    /// #0619: the Commit view's file-list column -- its minimum, the width
+    /// it opens at, and its maximum, so a wide window goes to the diff.
+    public static let commitFileListMinWidth: CGFloat = 240
+    public static let commitFileListIdealWidth: CGFloat = 300
+    public static let commitFileListMaxWidth: CGFloat = 420
+
+    /// #0619: the Commit view's diff minimum. With the file list's minimum
+    /// it must fit the content area's minimum (`historyMinWidth +
+    /// detailMinWidth`), which the Commit view replaces.
+    public static let commitDiffMinWidth: CGFloat = 360
 }
