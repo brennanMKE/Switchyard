@@ -85,6 +85,7 @@ class Spike0606CommitBubbleSupport: XCTestCase {
 
     /// Mean Rec. 709 luminance (0 black … 1 white) of `rect`, in screen
     /// points, inside a screenshot of the window whose frame is `window`.
+    @MainActor
     func meanLuminance(of shot: XCUIScreenshot, window: CGRect, rect: CGRect) -> Double {
         guard let image = shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return -1 }
         let scale = CGFloat(image.width) / window.width
