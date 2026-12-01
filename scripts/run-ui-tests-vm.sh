@@ -66,7 +66,13 @@ GUEST_COMPOSER_FIXTURE="/Users/$GUEST_USER/uitest-composer-repo"
 GUEST_HISTORY_FIXTURE="/Users/$GUEST_USER/uitest-history"
 GUEST_FIXUP_FIXTURE="/Users/$GUEST_USER/uitest-fixup-repo"
 GUEST_MERGE_FIXTURE="/Users/$GUEST_USER/uitest-merge"
-RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+# #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
+# results land; every other caller gets a fresh one.
+RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
+# #0638: a repository to tour (scripts/screenshot-tour-vm.sh sets it). When
+# set, it is cloned onto the export and every guest builds the tour fixture.
+TOUR_REPO="${UITEST_TOUR_REPO:-}"
+GUEST_TOUR_DIR="/Users/$GUEST_USER/tour"
 # Optional spike filter: pass an issue number (e.g. `0383`) to run just that
 # spike's clone; with no argument all four run, each in its own clone.
 SPIKE_FILTER="${1:-}"
@@ -319,6 +325,15 @@ if [[ -d "$REPO/build/uitest-overlay" ]] && [[ -n "$(ls -A "$REPO/build/uitest-o
   rsync -a "$REPO/build/uitest-overlay/" "$EXPORT/src/"
 fi
 
+# #0638: the tour repository, cloned without a checkout (the guest checks it
+# out with every filter off — it has no git-lfs) and without hardlinks, so
+# nothing on the export shares an inode with the live repository.
+if [[ -n "$TOUR_REPO" ]]; then
+  [[ -d "$TOUR_REPO" ]] || fail "UITEST_TOUR_REPO '$TOUR_REPO' is not a directory"
+  log "Cloning the tour repository $TOUR_REPO onto the export"
+  git clone -q --no-local --no-checkout "$TOUR_REPO" "$EXPORT/tour/${TOUR_REPO:t}"
+fi
+
 # --- Per-spike clones and runs ---------------------------------------------
 #
 # Measured round 2, #0395, in the guest (five suite runs plus a four-launch
@@ -418,6 +433,10 @@ tart exec "$CLONE" /bin/zsh -lc \
   # #0591: the history-operation fixture — main plus seven branches, one
   # repository copy per history spike class.
   tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-history-ops-fixture.sh $GUEST_HISTORY_FIXTURE"
+  # #0638: the tour repository, when this run exported one.
+  if [[ -n "$TOUR_REPO" ]]; then
+    tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
+  fi
   local actual_branch
   actual_branch="$(tart exec "$CLONE" /bin/zsh -lc "git -C $GUEST_FIXTURE symbolic-ref --short HEAD" | tr -d '[:space:]')"
   [[ "$actual_branch" == "$GUEST_FIXTURE_BRANCH" ]] \
@@ -636,6 +655,14 @@ run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
 run_spike_if_selected 0610 Spike0610StatusLineDarkUITests dark map
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataLightUITests light
 run_spike_if_selected 0636 Spike0636CommitDetailMetadataDarkUITests dark
+
+# #0638: the screenshot tour runs only when asked for by name — through
+# scripts/screenshot-tour-vm.sh, which exports the repository it tours.
+if [[ "$SPIKE_FILTER" == tour ]]; then
+  [[ -n "$TOUR_REPO" ]] || fail "the tour needs UITEST_TOUR_REPO — run scripts/screenshot-tour-vm.sh"
+  run_spike 0638 tour-light SmokeUITests Spike0638TourLightUITests
+  run_spike 0638 tour-dark SmokeUITests Spike0638TourDarkUITests
+fi
 
 print ""
 if (( TEST_RC == 0 )); then
