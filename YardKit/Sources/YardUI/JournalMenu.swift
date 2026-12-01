@@ -182,6 +182,10 @@ public struct JournalMenuTarget {
     public let undoRows: [JournalUndoRow]
     public let undoRowsEnabled: Bool
     public let performUndoSteps: (Int) -> Void
+    /// #0624: reads what undoing from the first step back to the final
+    /// step's entry would change — the "Undo X will…" popover's contents.
+    public let loadUndoPreview: (_ firstStep: JournalEntryID, _ finalStep: JournalEntryID)
+        async throws -> JournalUndoPreview
 
     public var undoEnabled: Bool { undoDisabledReason == nil }
     public var redoEnabled: Bool { redoDisabledReason == nil }
@@ -191,6 +195,8 @@ public struct JournalMenuTarget {
         undoDisabledReason: String?, redoDisabledReason: String?,
         undoRows: [JournalUndoRow] = [], undoRowsEnabled: Bool = false,
         performUndoSteps: @escaping (Int) -> Void = { _ in },
+        loadUndoPreview: @escaping (JournalEntryID, JournalEntryID) async throws -> JournalUndoPreview
+            = { _, _ in throw CancellationError() },
         perform: @escaping (Kind) -> Void
     ) {
         self.undoTitle = undoTitle
@@ -200,6 +206,7 @@ public struct JournalMenuTarget {
         self.undoRows = undoRows
         self.undoRowsEnabled = undoRowsEnabled
         self.performUndoSteps = performUndoSteps
+        self.loadUndoPreview = loadUndoPreview
         self.perform = perform
     }
 }
@@ -292,6 +299,8 @@ public nonisolated enum JournalUndoList {
 /// shortcuts stay on the menu items, not here.
 public struct JournalToolbarButtons: View {
     let target: JournalMenuTarget?
+    /// #0624: the row whose "Undo X will…" popover is showing.
+    @State private var previewing: JournalUndoRow?
 
     public init(target: JournalMenuTarget?) {
         self.target = target
@@ -309,14 +318,16 @@ public struct JournalToolbarButtons: View {
 
         // #0623: the list beside Undo — this worktree's journal, newest
         // first. Choosing an older row undoes back to it in one walk.
+        // #0624: choosing a row first shows what that undo will do, in a
+        // popover under this button; its Undo button runs the walk.
+        let rows = target?.undoRows ?? []
         Menu {
             Section("Recent operations · this worktree") {
-                let rows = target?.undoRows ?? []
                 if rows.isEmpty { Text("Nothing to undo") }
                 let now = Date()
                 ForEach(rows) { row in
                     Button(JournalUndoList.title(of: row, now: now)) {
-                        target?.performUndoSteps(row.steps)
+                        previewing = row
                     }
                     .disabled(row.blocked || !(target?.undoRowsEnabled ?? false))
                 }
@@ -328,6 +339,21 @@ public struct JournalToolbarButtons: View {
         .help(target == nil ? "No repository is open." : "Recent operations in this worktree")
         .disabled(target == nil)
         .accessibilityIdentifier("toolbar-undo-list")
+        .popover(item: $previewing, arrowEdge: .bottom) { row in
+            UndoPreviewPopover(
+                row: row,
+                firstStep: rows.first?.id ?? row.id,
+                boundary: rows.last { $0.blocked },
+                load: { first, final in
+                    guard let target else { throw CancellationError() }
+                    return try await target.loadUndoPreview(first, final)
+                },
+                confirm: {
+                    previewing = nil
+                    target?.performUndoSteps(row.steps)
+                },
+                cancel: { previewing = nil })
+        }
 
         Button {
             target?.perform(.redo)
