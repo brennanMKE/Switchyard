@@ -846,6 +846,8 @@ search room), #0632 (polish), #0637 (Light and Dark).
 - [ ] The VM screenshot tour (#0638) runs in Light and Dark for every screen, and the result is
       reviewed side by side with GitUp's.
 - [ ] Every history action's VM spike asserts real git state after the action and after Undo.
+- [ ] At milestone end, `scripts/ui-test.sh` (every spike), `map` and `history` pass in Light and
+      Dark on `main` (Brennan, 2026-12-01: UI automation runs at milestone end, fast tests per issue).
 
 **The `switchyard` skill ships continuously from M1**, regenerated whenever the command surface changes.
 It is not a milestone of its own. See [Section 8](#8-the-agent-skill-and-why-there-is-no-mcp-server).
