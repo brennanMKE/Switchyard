@@ -154,6 +154,8 @@ struct SwitchyardApp: App {
             JournalCommands()
             // #0519: File ▸ Show File History… and Blame File….
             FileInspectorCommands()
+            // #0618: View ▸ Map (⌘1) and View ▸ Commit (⌘2).
+            ContentModeCommands()
         }
 
         // #0406: one window per commit's changes. Equal targets focus the
