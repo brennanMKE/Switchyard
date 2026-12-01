@@ -3,9 +3,12 @@
 // #0606 (umbrella #0605, guide §11 decision 50): selecting a commit on the
 // map shows a bubble beside its node -- subject, short id, author, local and
 // remote refs -- that never covers the node, follows the selection, and
-// hides on Esc. Run once in Light and once in Dark (`-AppleInterfaceStyle
-// Dark`): a second launch in one session opens no window (UITestSupport's
-// launch-count quirk), so each appearance is its own class and its own run.
+// hides on Esc. Run once in Light and once in Dark: a second launch in one
+// session opens no window (UITestSupport's launch-count quirk), so each
+// appearance is its own class and its own run. Dark is set guest-wide with
+// `defaults write -g AppleInterfaceStyle Dark` before the launch -- passing
+// `-AppleInterfaceStyle Dark` as a launch argument opened no window at all
+// (measured twice in the VM, 2026-11-30). The guest is a disposable clone.
 
 import AppKit
 import XCTest
@@ -17,11 +20,9 @@ class Spike0606CommitBubbleSupport: XCTestCase {
     func checkBubble(dark: Bool) {
         let repo = GitRepo(path: UITestFixture.repositoryPath)
         let tipOid = repo.oid(UITestFixture.branch)
+        if dark { setGuestAppearance(dark: true) }
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
-            + (dark ? ["-AppleInterfaceStyle", "Dark"] : [])
-        app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        app.launchWithFixtureRepository()
 
         let subject = app.staticTexts["map-bubble-subject"]
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitForExistence(timeout: 30),
@@ -73,6 +74,21 @@ class Spike0606CommitBubbleSupport: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@", UITestFixture.thirdSubject, UITestFixture.thirdSubject))
             .firstMatch.exists, "Esc dropped the selection along with the bubble")
+    }
+
+    /// Sets the guest's system appearance for apps launched after this.
+    func setGuestAppearance(dark: Bool) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        process.arguments = dark ? ["write", "-g", "AppleInterfaceStyle", "Dark"]
+                                 : ["delete", "-g", "AppleInterfaceStyle"]
+        try? process.run()
+        process.waitUntilExit()
+    }
+
+    override func tearDown() {
+        setGuestAppearance(dark: false)
+        super.tearDown()
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.
