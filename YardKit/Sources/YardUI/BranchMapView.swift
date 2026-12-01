@@ -54,6 +54,9 @@ struct BranchMapView: View {
         let foldsByRow = BranchMapGeometry.foldsByRow(layout)
         let nodeRowByOid = Dictionary(
             layout.nodes.map { ($0.oid, $0) }, uniquingKeysWith: { first, _ in first })
+        // #0611: computed once per update, not once per stroke.
+        let colors = BranchMapLaneStyle.colors(layout)
+        let dashed = BranchMapLaneStyle.dashedLanes(layout, localOids: localOids)
 
         ScrollView([.horizontal, .vertical]) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -61,10 +64,12 @@ struct BranchMapView: View {
                     ForEach(0..<layout.rowCount, id: \.self) { row in
                         strip(
                             row: row, width: content.width, edges: edgesByRow[row], nodes: nodesByRow[row],
-                            folds: foldsByRow[row])
+                            folds: foldsByRow[row], style: LaneStyle(colors: colors, dashed: dashed))
                     }
                 } header: {
-                    BranchMapHeader(layout: layout, width: content.width, dimmedLanes: dimmedLanes)
+                    BranchMapHeader(
+                        layout: layout, width: content.width, dimmedLanes: dimmedLanes, colors: colors,
+                        dashedLanes: dashed)
                 }
             }
             .frame(width: content.width, alignment: .leading)
@@ -82,6 +87,12 @@ struct BranchMapView: View {
                         items: bubbleItems(for: selection),
                         onAction: { runBubbleAction($0, on: selection) })
                 }
+            }
+        }
+        // #0611: the legend stays in the corner while the map scrolls.
+        .overlay(alignment: .topTrailing) {
+            if !dashed.isEmpty {
+                BranchMapLegend().padding(.top, 4).padding(.trailing, 16)
             }
         }
         // A 2-D scroll view otherwise opens centred; the map reads from
@@ -183,20 +194,22 @@ struct BranchMapView: View {
         withAnimation { position.scrollTo(point: offset) }
     }
 
-    private func strip(row: Int, width: CGFloat, edges: [Int], nodes: [Int], folds: [Int]) -> some View {
+    private func strip(
+        row: Int, width: CGFloat, edges: [Int], nodes: [Int], folds: [Int], style: LaneStyle
+    ) -> some View {
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 context.translateBy(x: 0, y: -CGFloat(row) * BranchMapGeometry.rowHeight)
                 for index in edges {
-                    draw(edge: layout.edges[index], in: context)
+                    draw(edge: layout.edges[index], in: context, style: style)
                 }
                 if row == 0 {
                     for header in layout.headers where header.isStub {
-                        drawStubMarker(header, in: context)
+                        drawStubMarker(header, in: context, style: style)
                     }
                 }
                 for index in nodes {
-                    draw(node: layout.nodes[index], in: context)
+                    draw(node: layout.nodes[index], in: context, style: style)
                 }
             }
             .frame(width: width, height: BranchMapGeometry.rowHeight)
@@ -205,7 +218,7 @@ struct BranchMapView: View {
                 nodeTarget(layout.nodes[index])
             }
             ForEach(folds, id: \.self) { index in
-                foldTarget(layout.folds[index])
+                foldTarget(layout.folds[index], style: style)
             }
         }
         .frame(width: width, height: BranchMapGeometry.rowHeight, alignment: .topLeading)
@@ -216,41 +229,42 @@ struct BranchMapView: View {
     /// #0430: a merged lane's opacity -- faint, but still readable.
     static let mergedOpacity: Double = 0.35
 
-    private func laneColor(_ lane: Int) -> Color {
-        guard lane < layout.headers.count, let chip = layout.headers[lane].chips.first else { return .secondary }
-        // #0429: a context lane -- hidden by the recency filter, drawn only
-        // so a shown lane can connect -- is grey.
-        if layout.headers[lane].isContext { return .gray }
-        return BranchColor.color(for: chip)
+    /// #0611: each lane's colour (`BranchMapLaneStyle.colors` -- #0429's
+    /// context lanes grey, adjacent lanes never alike) and the remote-only
+    /// lanes, computed once per update and handed to every strip.
+    struct LaneStyle {
+        let colors: [Color]
+        let dashed: Set<Int>
+
+        func color(_ lane: Int) -> Color { lane < colors.count ? colors[lane] : .secondary }
     }
 
-    private func draw(edge: BranchMapLayout.Edge, in context: GraphicsContext) {
+    private func draw(edge: BranchMapLayout.Edge, in context: GraphicsContext, style: LaneStyle) {
         var context = context
         if dimmedLanes.contains(edge.from.lane) { context.opacity = Self.mergedOpacity }
         let points = BranchMapGeometry.polyline(edge)
         var path = Path()
         path.addLines(points)
-        let color = laneColor(edge.from.lane)
-        // #0368, re-keyed by #0426: a lane whose tip no local branch reaches
-        // (a remote-only lane) draws dashed, its vertical and its connector.
-        let dashed = edge.from.lane < layout.headers.count
-            && localOids.map { !$0.contains(layout.headers[edge.from.lane].tipOid) } ?? false
+        let color = style.color(edge.from.lane)
+        // #0368, re-keyed by #0426: a remote-only lane draws dashed, its
+        // vertical and its connector.
+        let dashed = style.dashed.contains(edge.from.lane)
         context.stroke(
             path, with: .color(color),
             style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: dashed ? [4, 3] : []))
     }
 
-    private func drawStubMarker(_ header: BranchMapLayout.Header, in context: GraphicsContext) {
+    private func drawStubMarker(_ header: BranchMapLayout.Header, in context: GraphicsContext, style: LaneStyle) {
         let center = BranchMapGeometry.point(BranchMapLayout.Point(lane: header.lane, row: 0))
         let radius: CGFloat = 3.5
         var context = context
         if dimmedLanes.contains(header.lane) { context.opacity = Self.mergedOpacity }
         let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
                                           width: radius * 2, height: radius * 2))
-        context.fill(ring, with: .color(laneColor(header.lane)))
+        context.fill(ring, with: .color(style.color(header.lane)))
     }
 
-    private func draw(node: BranchMapLayout.Node, in context: GraphicsContext) {
+    private func draw(node: BranchMapLayout.Node, in context: GraphicsContext, style: LaneStyle) {
         var context = context
         if let matches, !matches.contains(node.oid) {
             context.opacity = 0.25
@@ -262,7 +276,7 @@ struct BranchMapView: View {
         let radius = BranchMapGeometry.nodeRadius
         let dot = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
                                          width: radius * 2, height: radius * 2))
-        let color = laneColor(node.lane)
+        let color = style.color(node.lane)
         if (entriesByOid[node.oid]?.parents.count ?? 0) > 1 {
             var clearing = context
             clearing.blendMode = .clear
@@ -325,14 +339,14 @@ struct BranchMapView: View {
 extension BranchMapView {
     /// #0427: a "⋯ N" capsule over the lane's line; a click opens the fold.
     /// One button-like accessibility element, "Folded N commits".
-    fileprivate func foldTarget(_ fold: BranchMapLayout.Fold) -> some View {
+    fileprivate func foldTarget(_ fold: BranchMapLayout.Fold, style: LaneStyle) -> some View {
         let key = fold.key
         return Text("⋯ \(fold.count)")
             .font(.caption2.monospacedDigit())
             .padding(.horizontal, 5)
             .frame(height: 16)
             .background(Capsule().fill(.background))
-            .overlay(Capsule().strokeBorder(laneColor(fold.lane), lineWidth: 1.5))
+            .overlay(Capsule().strokeBorder(style.color(fold.lane), lineWidth: 1.5))
             .fixedSize()
             .opacity(dimmedLanes.contains(fold.lane) ? Self.mergedOpacity : 1)
             .contentShape(Capsule())
@@ -369,52 +383,6 @@ private struct BranchMapNodeMenu: View {
     }
 }
 
-/// The pinned row of slanted branch labels, one per labelled lane, each
-/// starting at its lane's centre and rising to the right.
-struct BranchMapHeader: View {
-    let layout: BranchMapLayout
-    let width: CGFloat
-    let dimmedLanes: Set<Int>
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            ForEach(layout.headers, id: \.lane) { header in
-                BranchMapLabel(header: header, isMerged: dimmedLanes.contains(header.lane))
-                    .rotationEffect(.degrees(-45), anchor: .bottomLeading)
-                    .padding(.leading, BranchMapGeometry.x(lane: header.lane) - 2)
-                    .padding(.bottom, 4)
-            }
-        }
-        .frame(width: width, height: BranchMapGeometry.headerHeight, alignment: .bottomLeading)
-        .background(.background)
-    }
-}
-
-private struct BranchMapLabel: View {
-    let header: BranchMapLayout.Header
-    /// #0430: faint, and "(merged)" to VoiceOver.
-    let isMerged: Bool
-
-    var body: some View {
-        let isHead = header.chips.first?.isHead == true
-        Text(BranchMapLabels.title(header.chips))
-            .font(.caption.weight(isHead ? .bold : .regular))
-            .italic(header.isRemoteOnly)
-            .foregroundStyle(header.isContext ? .secondary : .primary)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.bottom, 2)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(header.isContext ? .gray : header.chips.first.map { BranchColor.color(for: $0) } ?? .secondary)
-                    .frame(height: 1.5)
-            }
-            .opacity(isMerged ? 0.45 : 1)
-            .help(header.chips.map(\.name).joined(separator: ", ") + (isMerged ? " (merged)" : ""))
-            .accessibilityLabel(BranchMapLabels.accessibilityLabel(header.chips, isMerged: isMerged))
-    }
-}
-
 /// #0557: which arrow presses step the map's selection through its lane.
 public nonisolated enum BranchMapKeys {
     /// True for an arrow with no ⌘, ⌥, ⌃ or ⇧. An arrow key always carries
@@ -436,11 +404,59 @@ public nonisolated enum BranchMapKeys {
 }
 
 public nonisolated enum BranchMapLabels {
-    /// A lane's slanted label: its first two ref names, then "+N" for the
-    /// rest (#0409: fold, never truncate a name).
+    /// #0611: one ref as a lane label prints it -- `leading` and `trailing`
+    /// in the secondary colour around `name`.
+    public struct Part: Equatable, Sendable {
+        public let leading: String
+        public let name: String
+        public let trailing: String
+
+        public init(leading: String = "", name: String, trailing: String = "") {
+            self.leading = leading
+            self.name = name
+            self.trailing = trailing
+        }
+
+        public var text: String { leading + name + trailing }
+    }
+
+    /// #0611: a lane label's parts, each ref name once. A remote-tracking
+    /// branch whose branch is a local branch on the same lane (#0426's
+    /// fold: `origin/main` at or behind `main`) adds only its remote to that
+    /// branch's part -- "main · origin". Any other remote-tracking branch
+    /// prints whole, its remote dimmed: "origin/" + "issue/0806". The first
+    /// `limit` parts print; `more` counts the rest (#0409: fold, never
+    /// truncate a name).
+    public static func parts(_ chips: [RefChip], limit: Int = 2) -> (parts: [Part], more: Int) {
+        let locals = Set(chips.filter { $0.kind == .localBranch }.map(\.name))
+        var remotesOf: [String: [String]] = [:]
+        var all: [(name: String, leading: String)] = []
+        for chip in chips {
+            if chip.kind == .remoteBranch, let slash = chip.name.firstIndex(of: "/") {
+                let remote = String(chip.name[..<slash])
+                let branch = String(chip.name[chip.name.index(after: slash)...])
+                if locals.contains(branch) {
+                    remotesOf[branch, default: []].append(remote)
+                } else {
+                    all.append((branch, remote + "/"))
+                }
+            } else {
+                all.append((chip.name, ""))
+            }
+        }
+        let parts = all.map { entry in
+            Part(leading: entry.leading, name: entry.name,
+                 trailing: entry.leading.isEmpty
+                    ? remotesOf[entry.name].map { " · " + $0.joined(separator: ", ") } ?? "" : "")
+        }
+        return (Array(parts.prefix(limit)), max(parts.count - limit, 0))
+    }
+
+    /// A lane label's text: its parts, then "+N" for the rest.
     public static func title(_ chips: [RefChip], limit: Int = 2) -> String {
-        let names = chips.prefix(limit).map(\.name).joined(separator: ", ")
-        return chips.count > limit ? "\(names) +\(chips.count - limit)" : names
+        let (parts, more) = parts(chips, limit: limit)
+        let names = parts.map(\.text).joined(separator: ", ")
+        return more > 0 ? "\(names) +\(more)" : names
     }
 
     /// What VoiceOver says for a lane label -- every name, and never just a
