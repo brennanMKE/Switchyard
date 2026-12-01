@@ -71,7 +71,10 @@ public struct Fixup: Equatable, Sendable {
         }
 
         // 3. Everything past this point is one checkpoint for the pair.
-        return try JournalCheckpoint.around(operation: "fixup", at: path, git: git) { git in
+        let label = JournalLabel.subject(
+            ofCommit: target, at: path, git: git, extraEnvironment: extraEnvironment)
+        return try JournalCheckpoint.around(
+            operation: "fixup", at: path, label: label, git: git) { git in
             try performFixup(
                 target: target,
                 signing: signing,
@@ -402,7 +405,10 @@ extension Fixup {
 
         // 5. Everything past this point is one checkpoint for the pair,
         //    exactly as #0039's `run(target:…)`.
-        return try JournalCheckpoint.around(operation: "fixup", at: path, git: git) { git in
+        let label = JournalLabel.subject(
+            ofCommit: sourceOid, at: path, git: git, extraEnvironment: extraEnvironment)
+        return try JournalCheckpoint.around(
+            operation: "fixup", at: path, label: label, git: git) { git in
             try performFixupExisting(
                 target: target,
                 signing: signing,

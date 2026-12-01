@@ -59,7 +59,10 @@ extension Rewrite {
             workingDirectory: path, extraEnvironment: extraEnvironment
         ).lines.map { $0.split(separator: " ").map(String.init) }
 
-        return try JournalCheckpoint.around(operation: "fixup", at: path, git: git) { scoped in
+        let label = JournalLabel.subject(
+            ofCommit: commitOid, at: path, git: git, extraEnvironment: extraEnvironment)
+        return try JournalCheckpoint.around(
+            operation: "fixup", at: path, label: label, git: git) { scoped in
             let inEffect = try CommitCreate.signingInEffect(
                 signing, in: path, git: scoped, extraEnvironment: extraEnvironment)
             let grandParents = try parentOids(of: parent, at: path, git: scoped,

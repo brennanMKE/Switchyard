@@ -124,7 +124,9 @@ public enum Squash {
             ["cat-file", "commit", parent],
             workingDirectory: path, extraEnvironment: extraEnvironment
         ).text).authorEnvironment
-        return try JournalCheckpoint.around(operation: "squash", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "squash", at: path,
+            label: JournalLabel.subject(ofMessage: message), git: git) { scoped in
             let inEffect = try CommitCreate.signingInEffect(
                 signing, in: path, git: scoped, extraEnvironment: extraEnvironment)
             var arguments = ["commit-tree", tree]

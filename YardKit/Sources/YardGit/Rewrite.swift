@@ -220,7 +220,10 @@ public struct Rewrite: Equatable, Sendable {
         }
         try refuseTipTargetOffAnyBranch(targetOid, at: path, git: git,
                                         extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: "set-tip", at: path, git: git) { scoped in
+        let label = JournalLabel.subject(
+            ofCommit: targetOid, at: path, git: git, extraEnvironment: extraEnvironment)
+        return try JournalCheckpoint.around(
+            operation: "set-tip", at: path, label: label, git: git) { scoped in
             try moveRef(refName: head.refName, from: head.tip, to: targetOid,
                         at: path, git: scoped, extraEnvironment: extraEnvironment)
             return Result(head: targetOid)
@@ -824,7 +827,15 @@ private extension Rewrite {
         extraEnvironment: [String: String]
     ) throws -> Result {
         let plan = try walk(request, at: path, git: git, extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: plan.operation, at: path, git: git) { scoped in
+        let label: String? = switch request {
+        case let .reword(commit, _), let .drop(commit), let .reorder(commit, _, _):
+            JournalLabel.subject(
+                ofCommit: commit, at: path, git: git, extraEnvironment: extraEnvironment)
+        case let .rebaseOnto(base):
+            base
+        }
+        return try JournalCheckpoint.around(
+            operation: plan.operation, at: path, label: label, git: git) { scoped in
             try perform(
                 plan,
                 signing: signing,

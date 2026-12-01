@@ -217,7 +217,9 @@ public struct Split: Equatable, Sendable {
 
         // 9. Everything past this point is one checkpoint for the whole
         //    rewrite — both halves, the replay, and the ref move.
-        return try JournalCheckpoint.around(operation: "split", at: path, git: git) { scoped in
+        let label = JournalLabel.subject(ofMessage: originalMessage)
+        return try JournalCheckpoint.around(
+            operation: "split", at: path, label: label, git: git) { scoped in
             try perform(
                 commitOid: commitOid,
                 chosen: chosen,

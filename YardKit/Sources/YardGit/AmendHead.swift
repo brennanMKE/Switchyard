@@ -150,7 +150,9 @@ extension AmendHead {
         if let refusal = try target(at: path, git: git, extraEnvironment: extraEnvironment).refusal {
             throw refusal
         }
-        return try JournalCheckpoint.around(operation: "amend", at: path, git: git) { git in
+        return try JournalCheckpoint.around(
+            operation: "amend", at: path,
+            label: JournalLabel.subject(ofMessage: message), git: git) { git in
             try CommitCreate.run(
                 message: message,
                 signing: signing,
