@@ -92,6 +92,14 @@ public struct RepositorySidebarView: View {
     /// #0532: a remote row's menu and the Remotes header's Add Remote…
     /// (guide §11 decision 41). `nil` hides the items (previews, tests).
     private let onRemoteCommand: ((RemoteMenuCommand) -> Void)?
+    /// #0618: the content area's mode, owned by `ContentView`; `nil` hides
+    /// the Map and Commit rows (previews, tests).
+    private let contentMode: ContentMode?
+    /// #0618: the Commit row's badge count -- the working tree's changed
+    /// files.
+    private let changedFileCount: Int
+    /// #0618: a click on the Map or Commit row.
+    private let onSelectContentMode: ((ContentMode) -> Void)?
 
     /// #0371: the ref sections' initial expansion state. Branches opens so
     /// the current branch is visible without a click; Remotes and Tags start
@@ -147,7 +155,10 @@ public struct RepositorySidebarView: View {
         refContext: RefActionContext? = nil,
         onRefAction: ((RefAction) -> Void)? = nil,
         onDeleteRef: ((RefDeleteConfirmation) -> Void)? = nil,
-        onRemoteCommand: ((RemoteMenuCommand) -> Void)? = nil
+        onRemoteCommand: ((RemoteMenuCommand) -> Void)? = nil,
+        contentMode: ContentMode? = nil,
+        changedFileCount: Int = 0,
+        onSelectContentMode: ((ContentMode) -> Void)? = nil
     ) {
         self.summary = summary
         self._selectedResolution = selectedResolution
@@ -163,6 +174,9 @@ public struct RepositorySidebarView: View {
         self.onRefAction = onRefAction
         self.onDeleteRef = onDeleteRef
         self.onRemoteCommand = onRemoteCommand
+        self.contentMode = contentMode
+        self.changedFileCount = changedFileCount
+        self.onSelectContentMode = onSelectContentMode
     }
 
     // `nonisolated`: inert String constants, read by the `nonisolated`
@@ -458,6 +472,18 @@ public struct RepositorySidebarView: View {
 
     public var body: some View {
         List {
+            // #0618 (guide §11 decision 50): Map and Commit choose the
+            // content area. Shown while filtering too -- they are where the
+            // window is, not refs the filter narrows.
+            if let contentMode, let onSelectContentMode {
+                Section {
+                    ForEach(ContentMode.allCases, id: \.self) { mode in
+                        contentModeRow(mode, isSelected: mode == contentMode, select: onSelectContentMode)
+                    }
+                } header: {
+                    SidebarHeading("Views")
+                }
+            }
             // #0378: while filtering only the three ref sections show, so
             // the detached-HEAD banner hides with the other non-ref
             // sections and comes back when the field clears.
@@ -823,6 +849,45 @@ public struct RepositorySidebarView: View {
             Button("Drop…") { onDropStash?(item) }
                 .disabled(isBusy)
         }
+    }
+
+    /// #0618: a Map or Commit row -- a plain button, as `rerereRow` is, with
+    /// the selected row drawn the way a selected ref row is. The Commit row
+    /// carries the changed-file count as a badge in #0634's capsule style;
+    /// the badge sits beside the button so UI tests can read it.
+    private func contentModeRow(
+        _ mode: ContentMode, isSelected: Bool, select: @escaping (ContentMode) -> Void
+    ) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                select(mode)
+            } label: {
+                Label(mode.title, systemImage: mode.systemImage)
+                    .fontWeight(isSelected ? .semibold : .regular)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("\(mode.title) (⌘\(mode.shortcutKey))")
+            .accessibilityIdentifier(mode.accessibilityIdentifier)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            if mode == .commit, let badge = ContentMode.badgeText(changedFiles: changedFileCount) {
+                Text(badge)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(.quaternary, in: Capsule())
+                    .help("Changed files: \(changedFileCount)")
+                    .accessibilityIdentifier("sidebar-commit-badge")
+            }
+        }
+        .listRowBackground(
+            isSelected
+                ? RoundedRectangle(cornerRadius: 5).fill(Color.accentColor.opacity(0.25))
+                : nil)
     }
 
     /// A recorded rerere resolution row (#0065): the attributed path when
