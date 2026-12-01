@@ -838,7 +838,9 @@ search room), #0632 (polish), #0637 (Light and Dark).
 
 **Exit criteria:**
 
-- [ ] #0605 through #0640 are resolved, plus any children they are split into.
+- [ ] #0605 through #0640 are resolved (#0627 is `wontfix` by Brennan's answer), plus any children
+      they are split into. Brennan, 2026-11-30: *"We will focus on implementing this milestone"* —
+      progress is tracked; the two-clean-reviews ritual is not run.
 - [ ] On Batty, the selected commit can be read (bubble, Quick View), fixed up, and undone without
       leaving the map, and the status line names each step.
 - [ ] The VM screenshot tour (#0638) runs in Light and Dark for every screen, and the result is
@@ -2508,6 +2510,9 @@ a feature at any milestone on the grounds that GitUp had it.
       button on the selected commit's bubble and a preview; Undo/Redo gain a toolbar pair named
       after the operation, a journal list and an "Undo X will…" preview. The engine is unchanged
       except where #0622 finds undo can lose later edits.
+    - **Answers, 2026-11-30:** bare **F** fixes up the selected commit, as GitUp does (#0615); no
+      warning before rewriting pushed commits — undo is the safety net (#0627 wontfix); undo never
+      overwrites working-copy changes made after the operation (#0622).
     - **Light and Dark.** Every colour is semantic or a named palette entry with light and dark
       values; each M10 VM spike captures both appearances.
     - **Rejected:** a history-first commit list as the default (demotes the map, which is what makes
