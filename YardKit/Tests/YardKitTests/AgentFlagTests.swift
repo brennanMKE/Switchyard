@@ -175,3 +175,11 @@ private struct CapturingAppListener {
         return AppConnection(connection: connection)
     }
 }
+
+@Test func aNameMustStartWithALetterOrDigit() {
+    #expect(AgentFlag.isValidName("claude-code"))
+    #expect(AgentFlag.isValidName("9lives"))
+    #expect(!AgentFlag.isValidName("--"))
+    #expect(!AgentFlag.isValidName("-x"))
+    #expect(!AgentFlag.isValidName(".hidden"))
+}

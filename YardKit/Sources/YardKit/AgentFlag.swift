@@ -52,6 +52,9 @@ public nonisolated enum AgentFlag {
     /// True when `name` satisfies the name rule.
     public static func isValidName(_ name: String) -> Bool {
         !name.isEmpty && name.count <= 64
+            // The first character is a letter or digit, so `--agent -- -x`
+            // cannot swallow the `--` separator as a name (#0646 review).
+            && name.unicodeScalars.first.map { $0.isASCII && CharacterSet.alphanumerics.contains($0) } == true
             && name.unicodeScalars.allSatisfy { scalar in
                 scalar.isASCII
                     && (CharacterSet.alphanumerics.contains(scalar) || "-_.".unicodeScalars.contains(scalar))
