@@ -18,7 +18,7 @@ log="build/logs/build-$stamp.log"
 unsigned=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet)
 
 set +e
-{
+(
   xcodebuild build -project Switchyard.xcodeproj -scheme Switchyard \
     -destination 'platform=macOS' $unsigned
   app=$?
@@ -28,7 +28,7 @@ set +e
     exit $?
   fi
   exit $app
-} > "$log" 2>&1
+) > "$log" 2>&1
 rc=$?
 set -e
 
