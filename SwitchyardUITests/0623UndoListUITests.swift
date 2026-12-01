@@ -4,7 +4,8 @@
 // toolbar's Undo button. Two Fixup with Parent steps on the fixture's
 // "stack", then the list names both, newest first, and choosing the second
 // row ("— Undo 2 steps") restores git's state from before the first fold in
-// one walk; Redo then reads "Redo Fixup". Light and Dark are separate
+// one walk once the #0624 preview's Undo 2 Steps is clicked; Redo then
+// reads "Redo Fixup". Light and Dark are separate
 // classes: a second launch in one session opens no window (#0606).
 
 import XCTest
@@ -47,6 +48,14 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         XCTAssertTrue(older.isEnabled, "the “Undo 2 steps” row is disabled")
         app.keepScreenshot("0623-undo-list-\(dark ? "dark" : "light")", in: self)
         older.click()
+        // #0624: a row opens "Undo 2 Steps will…"; its Undo button runs the walk.
+        let confirm = app.buttons["undo-preview-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "choosing the row opened no preview")
+        XCTAssertEqual(confirm.label, "Undo 2 Steps")
+        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true"), object: confirm)], timeout: 30) == .completed,
+                      "the preview's Undo 2 Steps never enabled")
+        confirm.click()
 
         // One walk back past both folds: git is exactly as it started.
         repo.assertRestored(to: before, "Undo 2 steps from the list did not restore stack")
