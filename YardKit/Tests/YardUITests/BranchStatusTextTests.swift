@@ -48,10 +48,11 @@ func noDefaultUpstreamGoneStillSaysMerged() {
     #expect(text(row(upstream: "refs/remotes/origin/topic", upstreamGone: true)) == "merged")
 }
 
-@Test("default resolves, content pass pending: unknown is still shown")
-func measurableButPendingStillSaysUnknown() {
+@Test("default resolves, content pass pending: unknown is never shown (#0634)")
+func measurableButPendingLeavesUnknownOut() {
     let pending = row(ahead: 2, behind: 0, defaultAhead: 2, defaultBehind: 0)
-    #expect(text(pending) == "↑2 vs main · unknown")
+    #expect(text(pending) == "↑2 vs main")
+    #expect(text(pending, content: ["refs/heads/topic": .unknown]) == "↑2 vs main")
 }
 
 @Test("default resolves and the tip is reachable: merged by ancestry")

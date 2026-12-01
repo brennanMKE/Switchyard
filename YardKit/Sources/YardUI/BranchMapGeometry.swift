@@ -114,3 +114,21 @@ public nonisolated enum BranchMapGeometry {
         return CGPoint(x: x, y: y)
     }
 }
+
+/// #0607: where ← and → move the map's selection. Pure, so `swift test`
+/// pins it; `BranchMapView`'s key handler calls it.
+public nonisolated enum BranchMapNavigation {
+    /// The commit ← (`step` -1) or → (`step` +1) selects from `current`:
+    /// in the nearest lane on that side that has a commit on the map,
+    /// the commit whose row is nearest `current`'s; on a tie, the upper
+    /// (newer) one. `nil` at the edge -- no lane on that side has a commit.
+    public static func neighbour(
+        of current: BranchMapLayout.Node, step: Int, in nodes: [BranchMapLayout.Node]
+    ) -> BranchMapLayout.Node? {
+        let beyond = nodes.filter { step < 0 ? $0.lane < current.lane : $0.lane > current.lane }
+        let lane = step < 0 ? beyond.map(\.lane).max() : beyond.map(\.lane).min()
+        guard let lane else { return nil }
+        return beyond.filter { $0.lane == lane }
+            .min { (abs($0.row - current.row), $0.row) < (abs($1.row - current.row), $1.row) }
+    }
+}
