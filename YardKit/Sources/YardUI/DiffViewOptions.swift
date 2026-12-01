@@ -86,6 +86,7 @@ struct DiffOptionsBar: View {
     @Binding var options: DiffViewOptions
     var stagingNote = false
     @AppStorage(FileDiffView.highlightsWordChangesKey) private var highlightsWordChanges = true
+    @AppStorage(FileDiffView.wrapsLinesKey) private var wrapsLines = true
 
     var body: some View {
         HStack(spacing: 8) {
@@ -109,6 +110,7 @@ struct DiffOptionsBar: View {
             Menu {
                 Toggle("Ignore Whitespace", isOn: $options.ignoresWhitespace)
                 Toggle("Highlight Changed Words", isOn: $highlightsWordChanges)
+                Toggle("Wrap Lines", isOn: $wrapsLines)
                 Divider()
                 Picker("Context", selection: $options.context) {
                     ForEach(DiffContext.allCases) { Text($0.title).tag($0) }
@@ -119,7 +121,7 @@ struct DiffOptionsBar: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help("Ignore whitespace, highlight changed words, choose the context")
+            .help("Ignore whitespace, highlight changed words, wrap lines, choose the context")
             .accessibilityIdentifier("diff-options")
         }
         .padding(.horizontal, 8)

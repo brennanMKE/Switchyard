@@ -27,6 +27,12 @@ public struct FileDiffView: View {
 
     /// The `UserDefaults` key for Highlight Changed Words.
     public nonisolated static let highlightsWordChangesKey = "diffHighlightsWordChanges"
+    /// #0635: Wrap Lines. App-wide like Highlight Changed Words, on by
+    /// default; off draws each line on one row and scrolls the hunk sideways.
+    @AppStorage(FileDiffView.wrapsLinesKey) private var wrapsLines = true
+
+    /// The `UserDefaults` key for Wrap Lines (#0635).
+    public nonisolated static let wrapsLinesKey = "diffWrapsLines"
 
     /// One per-hunk button: its title, whether it is enabled, and what it
     /// does with the hunk it sits on.
@@ -76,9 +82,13 @@ public struct FileDiffView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
+                // #0635: one gutter width for the whole file, so the
+                // numbers line up from hunk to hunk.
+                let digits = DiffLineNumbers.digits(in: file.hunks)
                 ForEach(file.hunks, id: \.id) { hunk in
                     HunkView(hunk: hunk, action: hunkAction, discard: discardAction,
-                             selection: lineSelection, highlightsWords: highlightsWordChanges)
+                             selection: lineSelection, highlightsWords: highlightsWordChanges,
+                             digits: digits, wraps: wrapsLines)
                 }
             }
         }
@@ -93,6 +103,13 @@ private struct HunkView: View {
     let selection: Binding<DiffLineSelection>?
     /// #0537: draw the words that changed inside paired lines.
     let highlightsWords: Bool
+    /// #0635: the gutter's width in digits, the same for every hunk of the file.
+    let digits: Int
+    /// #0635: Wrap Lines. Off, the lines scroll sideways inside the hunk.
+    let wraps: Bool
+    /// #0635: the hunk's visible width, the least the unwrapped lines span
+    /// so their tint reaches the edge.
+    @State private var viewport: CGFloat = 0
     /// #0480: where each line sits, for mapping a drag to a line. A class,
     /// so `onGeometryChange` writing it invalidates nothing: only the drag
     /// gesture reads it, never `body`.
@@ -106,6 +123,7 @@ private struct HunkView: View {
     var body: some View {
         // #0537: per hunk, when drawn — measured at most 0.84 ms for a hunk.
         let words = highlightsWords ? IntralineDiff.changes(in: hunk) : [:]
+        let numbers = DiffLineNumbers.of(hunk)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(hunk.header)
@@ -119,23 +137,42 @@ private struct HunkView: View {
                 if let action { button(action) }
             }
             .padding(.vertical, 2)
+            if wraps {
+                lines(words: words, numbers: numbers)
+            } else {
+                // #0635: unwrapped, each line is one row and the hunk
+                // scrolls sideways; the header and its buttons stay put.
+                ScrollView(.horizontal) {
+                    lines(words: words, numbers: numbers)
+                        .frame(minWidth: viewport, alignment: .leading)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewport = $0 }
+            }
+        }
+        .simultaneousGesture(drag, isEnabled: selection != nil)
+        .coordinateSpace(.named(space))
+        .padding(.bottom, 8)
+    }
+
+    /// The body lines, each with its old and new numbers (#0635).
+    private func lines(words: [Int: [Range<String.Index>]], numbers: [DiffLineNumbers]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(hunk.body.enumerated()), id: \.offset) { offset, line in
                 if let selection {
                     DiffLineView(line: line, isSelected: selection.wrappedValue.isSelected(offset, in: hunk),
-                                 changes: words[offset] ?? [])
+                                 changes: words[offset] ?? [], numbers: numbers[offset], digits: digits,
+                                 wraps: wraps)
                         .contentShape(Rectangle())
                         .onGeometryChange(for: CGRect.self) { [space] proxy in proxy.frame(in: .named(space)) } action: {
                             frames.rows[offset] = $0
                         }
                         .gesture(clicks(offset, selection))
                 } else {
-                    DiffLineView(line: line, isSelected: false, changes: words[offset] ?? [])
+                    DiffLineView(line: line, isSelected: false, changes: words[offset] ?? [],
+                                 numbers: numbers[offset], digits: digits, wraps: wraps)
                 }
             }
         }
-        .simultaneousGesture(drag, isEnabled: selection != nil)
-        .coordinateSpace(.named(space))
-        .padding(.bottom, 8)
     }
 
     /// A header button, titled for the selected lines when this hunk has any.
@@ -200,6 +237,15 @@ struct DiffLineView: View {
     /// #0537: the words that changed (`IntralineDiff`), drawn on a stronger
     /// tint of the line's own; empty for none.
     var changes: [Range<String.Index>] = []
+    /// #0635: the line's number in the old file and in the new one.
+    var numbers = DiffLineNumbers()
+    /// #0635: the gutter's width in digits; 0 draws no gutter.
+    var digits = 0
+    /// #0635: Wrap Lines; off keeps the line on one row.
+    var wraps = true
+
+    /// #0635: every diff line and its gutter: 12 pt monospaced.
+    static let font = Font.system(size: 12, design: .monospaced)
 
     private var marker: Unicode.Scalar? { Self.marker(of: line) }
 
@@ -241,13 +287,89 @@ struct DiffLineView: View {
     }
 
     var body: some View {
-        Text(Self.attributed(line, changes: isSelected ? [] : changes, tint: wordTint))
-            .font(.system(.caption, design: .monospaced))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .background(backgroundTint)
-            .foregroundStyle(marker == "\\" ? .secondary : .primary)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if digits > 0 {
+                let label = numbers.accessibilityLabel
+                Text(numbers.gutter(digits: digits))
+                    .font(Self.font)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(label ?? "")
+                    .accessibilityIdentifier("diff-line-numbers")
+                    .accessibilityHidden(label == nil)
+            }
+            Text(Self.attributed(line, changes: isSelected ? [] : changes, tint: wordTint))
+                .font(Self.font)
+                .lineLimit(wraps ? nil : 1)
+                .fixedSize(horizontal: !wraps, vertical: false)
+                .foregroundStyle(marker == "\\" ? .secondary : .primary)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+        .background(backgroundTint)
+    }
+}
+
+/// #0635: a body line's number in the old file and in the new one — both
+/// for context, old only for `-`, new only for `+`, neither for `\`.
+nonisolated struct DiffLineNumbers: Equatable, Sendable {
+    var old: Int?
+    var new: Int?
+
+    init(old: Int? = nil, new: Int? = nil) {
+        self.old = old
+        self.new = new
+    }
+
+    /// One per line of `hunk.body`, counted from the header's starts. A
+    /// combined (`@@@`) hunk's lines carry one marker per parent, so they
+    /// get none.
+    static func of(_ hunk: Hunk) -> [DiffLineNumbers] {
+        if hunk.header.hasPrefix("@@@") { return hunk.body.map { _ in DiffLineNumbers() } }
+        var old = hunk.oldStart
+        var new = hunk.newStart
+        return hunk.body.map { line in
+            switch line.unicodeScalars.first {
+            case "-":
+                defer { old += 1 }
+                return DiffLineNumbers(old: old)
+            case "+":
+                defer { new += 1 }
+                return DiffLineNumbers(new: new)
+            case "\\":
+                return DiffLineNumbers()
+            default:
+                defer { old += 1; new += 1 }
+                return DiffLineNumbers(old: old, new: new)
+            }
+        }
+    }
+
+    /// The widest number any of `hunks` can show, in digits: the gutter's
+    /// column width for the file.
+    static func digits(in hunks: [Hunk]) -> Int {
+        let largest = hunks.map { max($0.oldStart + $0.oldCount, $0.newStart + $0.newCount) }.max() ?? 0
+        return String(max(largest, 1)).count
+    }
+
+    /// The gutter: old, then new, each right-aligned in `digits` columns,
+    /// a blank column where the line has no number.
+    func gutter(digits: Int) -> String {
+        func column(_ number: Int?) -> String {
+            let text = number.map(String.init) ?? ""
+            return String(repeating: " ", count: max(digits - text.count, 0)) + text
+        }
+        return column(old) + " " + column(new)
+    }
+
+    /// What VoiceOver reads for the gutter; `nil` when the line has no number.
+    var accessibilityLabel: String? {
+        switch (old, new) {
+        case let (old?, new?): "old line \(old), new line \(new)"
+        case let (old?, nil): "old line \(old)"
+        case let (nil, new?): "new line \(new)"
+        case (nil, nil): nil
+        }
     }
 }
 
