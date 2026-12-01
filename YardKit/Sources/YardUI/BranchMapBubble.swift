@@ -6,9 +6,10 @@
 // bubble prints and `BranchMapBubbleLayout` where it sits; both are pure,
 // so `swift test` pins them. `BranchMapCommitBubble` draws it.
 //
-// #0615 adds Fixup / Squash / Edit Message / Quick View buttons: they go in
-// the `actions` slot, and that issue removes `.allowsHitTesting(false)` from
-// the overlay in `BranchMapView` so the buttons take clicks.
+// #0615 (umbrella #0612): Fixup / Squash / Edit Message / Quick View
+// buttons in the `actions` slot, enabled by the same `CommitActionRules` as
+// the Commit menu. `BranchMapBubbleActions` says what each button reads and
+// whether it is enabled; the overlay takes clicks only while it is shown.
 
 import SwiftUI
 import YardGit
@@ -159,25 +160,137 @@ final class BranchMapScrollTracker {
     var visibleRect: CGRect = .zero
 }
 
+/// #0615: the bubble's buttons -- what each reads, whether it is enabled,
+/// and its tooltip. Pure, so `swift test` pins it; the rules are
+/// `CommitActionRules`, the same ones the Commit menu renders.
+public nonisolated enum BranchMapBubbleActions {
+    public enum Kind: Equatable, Sendable {
+        /// A history action, run through the same `perform` as the menus.
+        case commit(CommitAction)
+        /// Opens the commit's changes (today the Show Changes window, as a
+        /// node's double-click does; #0608 moves it into the main window).
+        case quickView
+    }
+
+    public struct Item: Equatable, Sendable {
+        public let kind: Kind
+        public let title: String
+        public let isEnabled: Bool
+        /// The tooltip: the menu title and its shortcut, or why it is
+        /// disabled.
+        public let help: String
+        /// The button's accessibility identifier.
+        public let identifier: String
+    }
+
+    /// The history actions on the bubble, left to right.
+    public static let commitActions: [CommitAction] = [.fixupIntoParent, .squashIntoParent, .editMessage]
+
+    /// The bubble's buttons for one commit's `states` (from
+    /// `CommitActionRules.states`). Quick View is included only when the
+    /// map can open a commit's changes.
+    public static func items(_ states: [CommitActionState], quickView: Bool) -> [Item] {
+        let byAction = Dictionary(states.map { ($0.action, $0) }, uniquingKeysWith: { first, _ in first })
+        var items = commitActions.map { action in
+            // A state the rules did not return is treated as disabled.
+            let reason: String? = if let state = byAction[action] { state.disabledReason } else { "Select a commit first" }
+            return Item(
+                kind: .commit(action), title: shortTitle(action), isEnabled: reason == nil,
+                help: help(action, disabledReason: reason), identifier: "map-bubble-\(action.rawValue)")
+        }
+        if quickView {
+            items.append(Item(
+                kind: .quickView, title: "Quick View", isEnabled: true,
+                help: "Show this commit’s changes (double-click the commit)",
+                identifier: "map-bubble-quickView"))
+        }
+        return items
+    }
+
+    /// The button's title: the menu title without "with Parent" or the
+    /// ellipsis, so four fit the bubble's width on one line.
+    public static func shortTitle(_ action: CommitAction) -> String {
+        switch action {
+        case .fixupIntoParent: "Fixup"
+        case .squashIntoParent: "Squash"
+        case .editMessage: "Edit Message"
+        default: action.title
+        }
+    }
+
+    /// "Fixup with Parent (F or ⌥⌘F)" when enabled; "Fixup with Parent —
+    /// <reason>" when not.
+    public static func help(_ action: CommitAction, disabledReason: String?) -> String {
+        let title = action.title
+        if let disabledReason { return "\(title) — \(disabledReason)" }
+        var keys = action.shortcut.map(shortcutText) ?? ""
+        if action == .fixupIntoParent { keys = "F or " + keys }
+        return keys.isEmpty ? title : "\(title) (\(keys))"
+    }
+
+    /// A shortcut as the menu bar prints it: ⌃⌥⇧⌘ then the key, uppercased.
+    public static func shortcutText(_ shortcut: KeyboardShortcut) -> String {
+        var text = ""
+        if shortcut.modifiers.contains(.control) { text += "⌃" }
+        if shortcut.modifiers.contains(.option) { text += "⌥" }
+        if shortcut.modifiers.contains(.shift) { text += "⇧" }
+        if shortcut.modifiers.contains(.command) { text += "⌘" }
+        return text + String(shortcut.key.character).uppercased()
+    }
+}
+
+/// #0615: the bubble's row of buttons. Borderless, caption-sized, so the
+/// four fit the bubble's 240-pt inner width; the accent colour reads in
+/// Light and Dark.
+struct BranchMapBubbleButtons: View {
+    let items: [BranchMapBubbleActions.Item]
+    let onAction: (BranchMapBubbleActions.Kind) -> Void
+
+    var body: some View {
+        Divider()
+        HStack(spacing: 10) {
+            ForEach(items, id: \.identifier) { item in
+                Button(item.title) { onAction(item.kind) }
+                    .disabled(!item.isEnabled)
+                    .help(item.help)
+                    .accessibilityIdentifier(item.identifier)
+                    .fixedSize()
+            }
+        }
+        .buttonStyle(.borderless)
+        .font(.caption)
+        .controlSize(.small)
+    }
+}
+
 /// The bubble placed beside its node. Reads the tracker, so it alone
 /// follows the scroll; hidden (and silent to VoiceOver) while its node is
-/// out of view.
+/// out of view. #0615: it takes clicks only while shown, so its buttons
+/// work and a hidden bubble never swallows a click meant for a node.
 struct BranchMapBubbleOverlay: View {
     let content: BranchMapBubbleContent
     /// The node's centre in content coordinates.
     let node: CGPoint
     let tracker: BranchMapScrollTracker
+    /// #0615: the buttons; empty draws none.
+    var items: [BranchMapBubbleActions.Item] = []
+    var onAction: (BranchMapBubbleActions.Kind) -> Void = { _ in }
 
     @State private var size: CGSize = .zero
 
     var body: some View {
         let placement = BranchMapBubbleLayout.placement(
             node: node, size: size, visible: tracker.visibleRect)
-        BranchMapCommitBubble(content: content)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGSize.self, of: { $0.size }) { size = $0 }
-            .offset(x: placement?.origin.x ?? 0, y: placement?.origin.y ?? 0)
-            .opacity(placement == nil ? 0 : 1)
-            .accessibilityHidden(placement == nil)
+        BranchMapCommitBubble(content: content) {
+            if !items.isEmpty {
+                BranchMapBubbleButtons(items: items, onAction: onAction)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size = $0 }
+        .offset(x: placement?.origin.x ?? 0, y: placement?.origin.y ?? 0)
+        .opacity(placement == nil ? 0 : 1)
+        .allowsHitTesting(placement != nil)
+        .accessibilityHidden(placement == nil)
     }
 }
