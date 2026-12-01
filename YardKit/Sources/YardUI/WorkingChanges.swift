@@ -328,6 +328,20 @@ nonisolated extension WorkingChanges {
     /// and unstaged rows can always be stashed; untracked-only changes need
     /// the sheet's Include untracked files, which is on by default, so they
     /// enable the button too. `Stash.push` refuses the rest.
+    /// #0628: why Fix Up into Earlier Commits… is disabled, or `nil`. It
+    /// rewrites history with a rebase, so an operation in progress refuses
+    /// it, as it refuses Amend; `Absorb.run` refuses conflicts and an empty
+    /// index itself, and the button says so first.
+    public func absorbBlockedReason(whereAmI: WhereAmI) -> String? {
+        if !conflicted.isEmpty { return "Resolve the conflicted files first" }
+        if whereAmI.isMidMerge { return "Finish or abort the merge first" }
+        if whereAmI.isMidRebase { return "Finish or abort the rebase first" }
+        if whereAmI.isMidCherryPick { return "Finish or abort the cherry-pick first" }
+        if whereAmI.isMidRevert { return "Finish or abort the revert first" }
+        if staged.isEmpty { return "Stage the changes to fold into earlier commits" }
+        return nil
+    }
+
     public var stashBlockedReason: String? {
         if !conflicted.isEmpty { return "Resolve the conflicted files first" }
         if staged.isEmpty && unstaged.isEmpty { return "There are no changes to stash" }
@@ -382,6 +396,9 @@ public nonisolated enum WorkingChange: Equatable, Sendable {
     /// #0494: Stash Changes… (guide §11 decision 36). `message` is `nil`
     /// or blank for git's own "WIP on <branch>" name.
     case stash(message: String?, includeUntracked: Bool)
+    /// #0628: Fix Up into Earlier Commits… — `Absorb.run` on the staged
+    /// changes (guide §11 decision 50).
+    case absorb
 
     /// #0479: what a diff hunk's Stage Hunk / Unstage Hunk button sends:
     /// the whole hunk when none of its lines are selected, else the
@@ -404,6 +421,7 @@ public nonisolated enum WorkingChange: Equatable, Sendable {
         case .amend: "Amending…"
         case .discardFiles, .discardHunk, .discardLines: "Discarding…"
         case .stash: "Stashing…"
+        case .absorb: "Fixing up…"
         }
     }
 
@@ -419,6 +437,7 @@ public nonisolated enum WorkingChange: Equatable, Sendable {
         case .amend: "Couldn’t Amend"
         case .discardFiles, .discardHunk, .discardLines: "Couldn’t Discard"
         case .stash: "Couldn’t Stash Changes"
+        case .absorb: "Couldn’t Fix Up"
         }
         var message = String(describing: error)
         if case let .exited(_, stderr, _) = error as? GitProcess.Failure {
@@ -489,5 +508,7 @@ public func performWorkingChange(_ change: WorkingChange, at path: String) async
         try DiscardChanges.discardLines(hunkID: hunkID, lines: lines, at: path)
     case let .stash(message, includeUntracked):
         try Stash.push(message: message, includeUntracked: includeUntracked, at: path)
+    case .absorb:
+        _ = try Absorb.run(at: path)
     }
 }

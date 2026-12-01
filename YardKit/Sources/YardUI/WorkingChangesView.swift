@@ -52,6 +52,8 @@ public struct WorkingChangesView: View {
     @State private var lineSelection = DiffLineSelection()
     /// #0494: whether the Stash Changes sheet is up.
     @State private var showingStashSheet = false
+    /// #0628: whether the Fix Up into Earlier Commits… sheet is up.
+    @State private var showingAbsorbSheet = false
     /// #0539: Ignore Whitespace and Context (guide §11 decision 42). Not
     /// persisted: anything but the standard options turns hunk and line
     /// actions off, and that must not outlive the look it was for.
@@ -144,6 +146,17 @@ public struct WorkingChangesView: View {
                     perform(change)
                 },
                 onCancel: { showingStashSheet = false })
+        }
+        // #0628: Fix Up into Earlier Commits… (guide §11 decision 50). The
+        // sheet shows the dry run's plan and goes away before absorb runs.
+        .sheet(isPresented: $showingAbsorbSheet) {
+            AbsorbPreviewSheet(
+                repositoryPath: repositoryPath,
+                onConfirm: { change in
+                    showingAbsorbSheet = false
+                    perform(change)
+                },
+                onCancel: { showingAbsorbSheet = false })
         }
         // #0572: a Stage or Unstage that moved the selected file keeps it
         // selected, on the side it moved to, so its diff stays on screen.
@@ -381,6 +394,14 @@ public struct WorkingChangesView: View {
                 recentMessagesMenu
                 coAuthorMenu
                 Spacer()
+                // #0628: moves with the commit area into the Commit view (#0619).
+                let absorbBlocked = changes.absorbBlockedReason(whereAmI: whereAmI)
+                Button("Fix Up into Earlier Commits…") { showingAbsorbSheet = true }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .disabled(absorbBlocked != nil || isBusy)
+                    .help(absorbBlocked ?? "Fold each staged hunk into the commit that last touched its lines")
+                    .accessibilityIdentifier("absorb-staged")
                 Button("Stash Changes…") { showingStashSheet = true }
                     .buttonStyle(.borderless)
                     .controlSize(.small)
