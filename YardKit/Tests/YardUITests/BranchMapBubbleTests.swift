@@ -92,3 +92,25 @@ private func nodeBox(_ node: CGPoint) -> CGRect {
         #expect(BranchMapBubbleLayout.placement(node: node, size: bubble, visible: visible) == nil)
     }
 }
+
+// MARK: - #0610 round 2: the visible rect
+
+/// Measured in the VM on `main` at 7c8839ef: after the status line moved
+/// under the map, the scroll geometry's last report was a zero-height rect,
+/// `(0, 0, 360, 0)`, while the map was ~540 pt tall -- so the tip at
+/// (24, 132) was "not in the visible rows" and its bubble never showed.
+@Test func aZeroHeightScrollRectDoesNotHideTheBubbleOnceTheFrameHasASize() throws {
+    let scrolled = CGRect(x: 0, y: 0, width: 360, height: 0)
+    let tip = CGPoint(x: 24, y: 132)
+    let rect = BranchMapBubbleLayout.visibleRect(scrolled: scrolled, viewport: CGSize(width: 360, height: 540))
+    #expect(rect == CGRect(x: 0, y: 0, width: 360, height: 540))
+    #expect(BranchMapBubbleLayout.placement(node: tip, size: bubble, visible: rect) != nil)
+    // The bug's input, unrepaired, hides it.
+    #expect(BranchMapBubbleLayout.placement(node: tip, size: bubble, visible: scrolled) == nil)
+}
+
+@Test func theVisibleRectKeepsTheScrollPosition() {
+    let rect = BranchMapBubbleLayout.visibleRect(
+        scrolled: CGRect(x: 100, y: 50, width: 600, height: 0), viewport: CGSize(width: 600, height: 400))
+    #expect(rect == visible)
+}
