@@ -42,7 +42,6 @@ struct BranchMapView: View {
     @Binding var selection: String?
 
     @State private var position = ScrollPosition()
-    @State private var viewport: CGSize = .zero
     /// #0606: the visible rect, read only by the bubble.
     @State private var scrollTracker = BranchMapScrollTracker()
     /// #0606: Esc hid the bubble; a new selection shows it again.
@@ -89,9 +88,6 @@ struct BranchMapView: View {
         // `HEAD`'s lane at the top left (measured in the VM, 2026-09-23).
         .defaultScrollAnchor(.topLeading)
         .scrollPosition($position)
-        .onScrollGeometryChange(for: CGSize.self, of: { $0.containerSize }) { _, size in
-            viewport = size
-        }
         .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in
             scrollTracker.scrolledRect = rect
         }
@@ -146,6 +142,21 @@ struct BranchMapView: View {
             scroll(to: next, content: content)
             return .handled
         }
+        // #0607: left and right move to the nearest commit, by row, in the
+        // next lane on that side; at the edge nothing happens. Modified
+        // arrows pass through to the menu bar, as above.
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            guard BranchMapKeys.stepsLane(press.modifiers), let selection, let current = nodeRowByOid[selection] else {
+                return .ignored
+            }
+            let step = press.key == .leftArrow ? -1 : 1
+            guard let next = BranchMapNavigation.neighbour(of: current, step: step, in: layout.nodes) else {
+                return .handled
+            }
+            self.selection = next.oid
+            scroll(to: next, content: content)
+            return .handled
+        }
     }
 
     /// #0615: the bubble's buttons for `oid`, from the same rules the
@@ -163,8 +174,12 @@ struct BranchMapView: View {
     }
 
     private func scroll(to node: BranchMapLayout.Node, content: CGSize) {
+        // #0607: the viewport size from layout, as the bubble uses; #0610
+        // round 2 found the scroll geometry's size first reported at zero
+        // height and never re-reported.
         let offset = BranchMapGeometry.scrollOffset(
-            centering: BranchMapGeometry.point(node.point), viewport: viewport, content: content)
+            centering: BranchMapGeometry.point(node.point), viewport: scrollTracker.viewportSize,
+            content: content)
         withAnimation { position.scrollTo(point: offset) }
     }
 
