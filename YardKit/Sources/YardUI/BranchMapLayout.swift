@@ -32,7 +32,9 @@
 // - Folding (#0427): a run of three or more commits in a lane that no
 //   child forks from folds into one row -- a lane's tip, its last commit
 //   (unless it is a root) and every fork point never fold. A fold whose
-//   first commit is in `expandedFolds` shows its commits instead.
+//   first commit is in `expandedFolds` shows its commits instead. A
+//   commit in `unfolded` (#0609: the selection's neighbours, the current
+//   branch above its upstream) never folds either.
 // - Recency (#0429): with `shownTips`, only lanes whose tip is in it show,
 //   plus the root lane and `HEAD`'s lane always. A hidden lane that a shown
 //   lane needs in order to connect to the root shows too, as context. A
@@ -177,9 +179,11 @@ public nonisolated struct BranchMapLayout: Equatable, Sendable {
     /// row's first-parent chain as one unlabelled lane. `expandedFolds`
     /// holds the `Fold.key`s the user opened. `shownTips` (#0429) is the
     /// recency filter's answer, tip oids; `nil` shows every lane.
+    /// `unfolded` (#0609) holds commits that never fold -- what
+    /// `unfoldedCommits(rows:selected:headOid:upstream:refs:)` returns.
     public static func make(
         rows: [GraphRow], refs: RefSnapshot?, defaultBranch: String? = nil, expandedFolds: Set<String> = [],
-        shownTips: Set<String>? = nil
+        shownTips: Set<String>? = nil, unfolded: Set<String> = []
     ) -> BranchMapLayout {
         let byOid = Dictionary(rows.map { ($0.oid, $0) }, uniquingKeysWith: { first, _ in first })
         let topoIndex = Dictionary(
@@ -286,6 +290,7 @@ public nonisolated struct BranchMapLayout: Equatable, Sendable {
             var kept: Set<Int> = [0]
             kept.formUnion(children[order].map { forkIndex[$0] })
             if parent[order] != nil { kept.insert(count - 1) }
+            for (index, oid) in commits[order].enumerated() where unfolded.contains(oid) { kept.insert(index) }
             var rows = Array(repeating: 0, count: count)
             var previous = -1
             var index = 0
@@ -393,6 +398,38 @@ public nonisolated struct BranchMapLayout: Equatable, Sendable {
             }
             return String(row.ref.dropFirst(heads.count))
         })
+    }
+
+    /// #0609: the commits the map must never fold. The selected commit, its
+    /// first parent and every commit whose first parent it is -- so a fixup
+    /// target is on screen -- and, when `upstream` (`WhereAmI.upstream`,
+    /// e.g. `origin/main`) names a ref in `refs` whose tip is in `rows`,
+    /// `headOid`'s first-parent chain down to the first commit that tip
+    /// reaches: the current branch's commits above its upstream. An
+    /// upstream outside the loaded rows pins nothing, so a stale upstream
+    /// cannot unfold the whole history.
+    public static func unfoldedCommits(
+        rows: [GraphRow], selected: String?, headOid: String?, upstream: String?, refs: RefSnapshot?
+    ) -> Set<String> {
+        let byOid = Dictionary(rows.map { ($0.oid, $0) }, uniquingKeysWith: { first, _ in first })
+        var result: Set<String> = []
+        if let selected, let row = byOid[selected] {
+            result.insert(selected)
+            if let parent = row.parents.first { result.insert(parent) }
+            for child in rows where child.parents.first == selected { result.insert(child.oid) }
+        }
+        let upstreamOid = upstream.flatMap { name in
+            refs?.refs.first { $0.name == "refs/remotes/" + name || $0.name == "refs/heads/" + name }?.oid
+        }
+        if let headOid, let upstreamOid, byOid[upstreamOid] != nil {
+            let pushed = reachable(from: upstreamOid, byOid: byOid)
+            var next: String? = headOid
+            while let oid = next, let row = byOid[oid], !pushed.contains(oid) {
+                result.insert(oid)
+                next = row.parents.first
+            }
+        }
+        return result
     }
 
     private struct Group {
