@@ -36,6 +36,12 @@
 // (via `.constant`, which never writes the binding), and an empty result
 // set shows `ContentUnavailableView.search`. Clearing the field restores
 // the stored expansion -- filtering never mutates it.
+//
+// #0634: a branch row's trailing status is compact badges (↑2, ↓3,
+// merged) instead of a sentence; the sentence, baseline included, is the
+// row's hover text. "unknown" is never shown. Every section title uses one
+// heading style (`SidebarHeading`), and Tags lists the newest five then a
+// "Show N more" row.
 
 import SwiftUI
 import YardGit
@@ -102,6 +108,9 @@ public struct RepositorySidebarView: View {
     @State private var branchesExpanded = RepositorySidebarView.branchesStartExpanded
     @State private var remotesExpanded = RepositorySidebarView.remotesStartExpanded
     @State private var tagsExpanded = RepositorySidebarView.tagsStartExpanded
+    /// #0634: whether Tags lists every tag or only the first
+    /// `tagsShownCollapsed`. Per window, not persisted, like the expansion.
+    @State private var showAllTags = false
 
     /// #0372: the per-branch ahead/behind + upstream state behind the local
     /// branch rows' trailing status -- the one-process `for-each-ref` read
@@ -252,6 +261,10 @@ public struct RepositorySidebarView: View {
     /// merged answer shows nothing. `nonisolated` on purpose, like
     /// `helpText` above: pure text over inert value data, so tests and
     /// callers off the main actor can use it.
+    ///
+    /// #0634: this sentence is now the row's hover text only (the row shows
+    /// `branchBadges`), and *unknown* is never part of it -- a pending or
+    /// conflicting merged answer is simply left out.
     public nonisolated static func branchStatusText(
         for entry: RefSnapshot.Entry,
         report: BranchStatus.Report?,
@@ -261,10 +274,67 @@ public struct RepositorySidebarView: View {
         var parts: [String] = []
         if let aheadBehind = aheadBehindText(for: row) { parts.append(aheadBehind) }
         let merged = BranchStatus.mergedState(for: row, content: content ?? [:])
-        if merged != .unknown || row.defaultAhead != nil {
+        if merged != .unknown {
             parts.append(mergedText(merged))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// #0634: one compact badge on a local branch row.
+    public nonisolated enum BranchBadge: Hashable, Sendable {
+        case ahead(Int)
+        case behind(Int)
+        case merged
+
+        /// The badge's text: "↑2", "↓3", "merged".
+        public var text: String {
+            switch self {
+            case let .ahead(count): "↑\(count)"
+            case let .behind(count): "↓\(count)"
+            case .merged: "merged"
+            }
+        }
+    }
+
+    /// #0634: a local branch row's badges, in order ahead, behind, merged.
+    /// A zero count has no badge (in sync shows nothing), and only a
+    /// *merged* answer has one -- not merged is the ordinary state and
+    /// unknown is never shown. The baseline the counts are against is in
+    /// the hover text (`branchStatusText`). Empty when the status read has
+    /// not landed or has no row for this ref.
+    public nonisolated static func branchBadges(
+        for entry: RefSnapshot.Entry,
+        report: BranchStatus.Report?,
+        content: [String: BranchStatus.MergedState]?
+    ) -> [BranchBadge] {
+        guard let report, let row = report.row(forBranchNamed: entry.name) else { return [] }
+        var badges: [BranchBadge] = []
+        if let ahead = row.ahead, ahead > 0 { badges.append(.ahead(ahead)) }
+        if let behind = row.behind, behind > 0 { badges.append(.behind(behind)) }
+        if case .merged = BranchStatus.mergedState(for: row, content: content ?? [:]) {
+            badges.append(.merged)
+        }
+        return badges
+    }
+
+    /// #0634: how many tags the Tags section lists before "Show N more".
+    public nonisolated static let tagsShownCollapsed = 5
+
+    /// #0634: the tags the Tags section lists, and how many it hides behind
+    /// "Show N more". Every tag shows when `showAll` is set or while the
+    /// filter is significant (a match is never hidden).
+    public nonisolated static func visibleTags(
+        _ tags: [RefSnapshot.Entry], showAll: Bool
+    ) -> (shown: [RefSnapshot.Entry], hidden: Int) {
+        guard !showAll, tags.count > tagsShownCollapsed else { return (tags, 0) }
+        return (Array(tags.prefix(tagsShownCollapsed)), tags.count - tagsShownCollapsed)
+    }
+
+    /// #0634: tag order -- newest version first. Names compare numerically
+    /// (`v1.10.0` after `v1.9.0`), descending, so the five shown before
+    /// "Show N more" are the latest releases. `nonisolated` on purpose.
+    public nonisolated static func sortedTags(_ entries: [RefSnapshot.Entry]) -> [RefSnapshot.Entry] {
+        entries.sorted { $0.name.compare($1.name, options: .numeric) == .orderedDescending }
     }
 
     /// #0372: the A3 numbers with the baseline named -- decision 27 requires
@@ -365,9 +435,7 @@ public struct RepositorySidebarView: View {
 
     private var tags: [RefSnapshot.Entry] {
         Self.filtered(
-            summary.refs.refs
-                .filter { $0.name.hasPrefix(Self.tagsPrefix) }
-                .sorted { $0.name < $1.name },
+            Self.sortedTags(summary.refs.refs.filter { $0.name.hasPrefix(Self.tagsPrefix) }),
             prefix: Self.tagsPrefix,
             query: refFilter
         )
@@ -394,9 +462,11 @@ public struct RepositorySidebarView: View {
             // the detached-HEAD banner hides with the other non-ref
             // sections and comes back when the field clears.
             if !isFiltering && isDetached {
-                Section("HEAD") {
+                Section {
                     Label("Detached HEAD", systemImage: "arrow.triangle.branch")
                         .foregroundStyle(.secondary)
+                } header: {
+                    SidebarHeading("HEAD")
                 }
             }
             if !branches.isEmpty {
@@ -415,7 +485,7 @@ public struct RepositorySidebarView: View {
                                 .contextMenu { branchMenu(entry) }
                         }
                     } label: {
-                        Text("Branches")
+                        SidebarHeading("Branches")
                     }
                 }
             }
@@ -442,7 +512,7 @@ public struct RepositorySidebarView: View {
                                 .contextMenu { addRemoteItem }
                         }
                     } label: {
-                        Text("Remotes")
+                        SidebarHeading("Remotes")
                             .contextMenu { addRemoteItem }
                     }
                 }
@@ -452,12 +522,20 @@ public struct RepositorySidebarView: View {
                     DisclosureGroup(
                         isExpanded: isFiltering ? .constant(true) : $tagsExpanded
                     ) {
-                        ForEach(tags, id: \.name) { entry in
+                        let visible = Self.visibleTags(tags, showAll: showAllTags || isFiltering)
+                        ForEach(visible.shown, id: \.name) { entry in
                             refRow(entry, prefix: Self.tagsPrefix, systemImage: "tag")
                                 .contextMenu { tagMenu(entry) }
                         }
+                        if visible.hidden > 0 {
+                            Button("Show \(visible.hidden) more") { showAllTags = true }
+                                .buttonStyle(.link)
+                        } else if showAllTags && !isFiltering && tags.count > Self.tagsShownCollapsed {
+                            Button("Show fewer") { showAllTags = false }
+                                .buttonStyle(.link)
+                        }
                     } label: {
-                        Text("Tags")
+                        SidebarHeading("Tags")
                     }
                 }
             }
@@ -468,22 +546,26 @@ public struct RepositorySidebarView: View {
                 }
             } else {
                 if !summary.worktrees.isEmpty {
-                    Section("Worktrees") {
+                    Section {
                         ForEach(Array(summary.worktrees.enumerated()), id: \.offset) { _, entry in
                             worktreeRow(entry)
                         }
+                    } header: {
+                        SidebarHeading("Worktrees")
                     }
                 }
                 if !recordedResolutions.isEmpty {
-                    Section("Rerere") {
+                    Section {
                         ForEach(recordedResolutions, id: \.conflictID) { entry in
                             rerereRow(entry)
                         }
+                    } header: {
+                        SidebarHeading("Rerere")
                     }
                 }
                 // #0496: every stash, `stash@{0}` first (guide §11
                 // decision 36).
-                Section("Stashes") {
+                Section {
                     if summary.stashes.isEmpty {
                         Text("No stashes")
                             .foregroundStyle(.secondary)
@@ -491,6 +573,8 @@ public struct RepositorySidebarView: View {
                     ForEach(summary.stashes) { item in
                         stashRow(item)
                     }
+                } header: {
+                    SidebarHeading("Stashes")
                 }
             }
         }
@@ -551,17 +635,17 @@ public struct RepositorySidebarView: View {
         let isCurrent = !isDetached && name == currentBranchName
         let status = Self.branchStatusText(
             for: entry, report: branchStatus, content: contentStates)
-        return HStack(spacing: 8) {
+        let badges = Self.branchBadges(for: entry, report: branchStatus, content: contentStates)
+        return HStack(spacing: 4) {
             Label(name, systemImage: isCurrent ? "checkmark.circle.fill" : "arrow.triangle.branch")
                 .fontWeight(isCurrent ? .semibold : .regular)
                 .lineLimit(1)
                 .layoutPriority(1)
-            if let status {
+            if !badges.isEmpty {
                 Spacer(minLength: 8)
-                Text(status)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                ForEach(badges, id: \.self) { badge in
+                    BranchBadgeView(badge: badge)
+                }
             }
         }
         .help(Self.branchHelpText(for: entry, status: status))
@@ -768,6 +852,41 @@ public struct RepositorySidebarView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// #0634: the one heading style every sidebar section title uses -- the
+/// three collapsible ref sections' disclosure labels and the plain sections'
+/// headers alike, so Branches and Worktrees no longer read as two kinds of
+/// title. Semantic colour only.
+struct SidebarHeading: View {
+    private let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// #0634: one compact badge on a branch row -- caption text on a quaternary
+/// capsule, both semantic, so it reads in Light and Dark.
+struct BranchBadgeView: View {
+    let badge: RepositorySidebarView.BranchBadge
+
+    var body: some View {
+        Text(badge.text)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.quaternary, in: Capsule())
     }
 }
 
