@@ -406,6 +406,12 @@ public struct ContentView: View {
                     Label("Open…", systemImage: "folder")
                 }
             }
+            // #0613: Undo and Redo named after the step (guide §11
+            // decision 50). Title and icon both, so the label reads.
+            ToolbarItemGroup {
+                JournalToolbarButtons(target: journalMenuTarget)
+                    .labelStyle(.titleAndIcon)
+            }
             // #0457: Fetch, Pull and Push (guide §11 decision 32). Each is
             // disabled with its reason as help text, and all three while
             // anything else runs.
@@ -1090,14 +1096,16 @@ public struct ContentView: View {
         let busy = runningAction != nil || journalRunning || runningWorkingChange != nil
             || runningRemote != nil || runningStash != nil || runningRef != nil
             || runningRemoteAction != nil
+        let undoOperation = JournalMenu.undoOperation(in: journalListing)
         return JournalMenuTarget(
-            undoTitle: JournalMenuTitles.undo(
-                operation: JournalMenu.undoOperation(in: journalListing)),
+            undoTitle: JournalMenuTitles.undo(operation: undoOperation),
             redoTitle: JournalMenuTitles.redo(
                 operation: JournalMenu.redoOperation(in: journalListing)),
-            undoEnabled: journalListing?.state.undoTarget != nil && !busy
-                && !JournalMenu.undoBlocked(operation: JournalMenu.undoOperation(in: journalListing)),
-            redoEnabled: journalListing?.state.redoTarget != nil && !busy,
+            undoDisabledReason: JournalMenu.undoDisabledReason(
+                operation: undoOperation,
+                hasStep: journalListing?.state.undoTarget != nil, busy: busy),
+            redoDisabledReason: JournalMenu.redoDisabledReason(
+                hasStep: journalListing?.state.redoTarget != nil, busy: busy),
             perform: { runJournal($0) })
     }
 
