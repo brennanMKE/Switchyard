@@ -204,7 +204,8 @@ public struct Tag: Equatable, Sendable {
         let commitOid = try resolve(commit, at: path, git: git, extraEnvironment: extraEnvironment)
         try refuseIfRefExists(.tag, name, at: path, git: git, extraEnvironment: extraEnvironment)
         try refuseRefClash(.tag, name, at: path, git: git, extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: "tag-create", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "tag-create", at: path, label: name, git: git) { scoped in
             try perform(
                 name: name, commitOid: commitOid, annotated: annotated, message: message,
                 signing: signing, at: path, git: scoped, extraEnvironment: extraEnvironment)
@@ -236,7 +237,8 @@ public struct Tag: Equatable, Sendable {
         let annotated = try git.run(
             ["cat-file", "-t", oid], workingDirectory: path, extraEnvironment: extraEnvironment
         ).lines.first == "tag"
-        return try JournalCheckpoint.around(operation: "tag-delete", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "tag-delete", at: path, label: name, git: git) { scoped in
             try scoped.run(
                 ["tag", "-d", "--", name],
                 workingDirectory: path, extraEnvironment: extraEnvironment)
@@ -417,7 +419,8 @@ public struct Branch: Equatable, Sendable {
         try refuseIfRefExists(.branch, name, at: path, git: git, extraEnvironment: extraEnvironment)
         try refuseRefClash(.branch, name, at: path, git: git, extraEnvironment: extraEnvironment)
         let startOid = try resolve(start ?? "HEAD", at: path, git: git, extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: "branch-create", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "branch-create", at: path, label: name, git: git) { scoped in
             try scoped.run(
                 ["branch", "--", name, startOid],
                 workingDirectory: path, extraEnvironment: extraEnvironment)
@@ -448,7 +451,8 @@ public struct Branch: Equatable, Sendable {
         try refuseRefClash(.branch, new, at: path, git: git, extraEnvironment: extraEnvironment)
         let headFollowed = try headSymref(at: path, git: git, extraEnvironment: extraEnvironment)
             == "refs/heads/\(old)"
-        return try JournalCheckpoint.around(operation: "branch-rename", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "branch-rename", at: path, label: "\(old) → \(new)", git: git) { scoped in
             try scoped.run(
                 ["branch", "-m", "--", old, new],
                 workingDirectory: path, extraEnvironment: extraEnvironment)
@@ -490,7 +494,8 @@ public struct Branch: Equatable, Sendable {
             try refuseUnmerged(name, tip: tip, at: path, git: git,
                                extraEnvironment: extraEnvironment)
         }
-        return try JournalCheckpoint.around(operation: "branch-delete", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "branch-delete", at: path, label: name, git: git) { scoped in
             try scoped.run(
                 ["branch", "-D", "--", name],
                 workingDirectory: path, extraEnvironment: extraEnvironment)
@@ -518,7 +523,8 @@ public struct Branch: Equatable, Sendable {
                                            extraEnvironment: extraEnvironment)
         let upstreamRef = try resolveUpstream(upstream, at: path, git: git,
                                               extraEnvironment: extraEnvironment)
-        return try JournalCheckpoint.around(operation: "branch-upstream", at: path, git: git) { scoped in
+        return try JournalCheckpoint.around(
+            operation: "branch-upstream", at: path, label: name, git: git) { scoped in
             try scoped.run(
                 ["branch", "--set-upstream-to=\(upstreamRef)", "--", name],
                 workingDirectory: path, extraEnvironment: extraEnvironment)

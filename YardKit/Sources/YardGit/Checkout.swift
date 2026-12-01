@@ -109,7 +109,8 @@ public enum Checkout {
         }
         try refuseHeld(name, context: context, at: top, git: git)
         try refuseUnsafe(target: tip, naming: name, at: top, git: git)
-        return try JournalCheckpoint.around(operation: switchOperation, at: path, git: git) { git in
+        return try JournalCheckpoint.around(
+            operation: switchOperation, at: path, label: name, git: git) { git in
             try git.run(["switch", "-q", "--no-guess", name], workingDirectory: top)
             return Result(head: tip, branch: name)
         }
@@ -138,7 +139,8 @@ public enum Checkout {
             throw Refusal.branchExists(local)
         }
         try refuseUnsafe(target: tip, naming: remoteBranch, at: top, git: git)
-        return try JournalCheckpoint.around(operation: trackOperation, at: path, git: git) { git in
+        return try JournalCheckpoint.around(
+            operation: trackOperation, at: path, label: remoteBranch, git: git) { git in
             try git.run(
                 ["switch", "-q", "--create", local, "--track", "refs/remotes/\(remoteBranch)"],
                 workingDirectory: top)
@@ -162,7 +164,9 @@ public enum Checkout {
             throw Refusal.alreadyDetachedAt(oid)
         }
         try refuseUnsafe(target: oid, naming: String(oid.prefix(7)), at: top, git: git)
-        return try JournalCheckpoint.around(operation: detachOperation, at: path, git: git) { git in
+        let label = JournalLabel.subject(ofCommit: oid, at: top, git: git)
+        return try JournalCheckpoint.around(
+            operation: detachOperation, at: path, label: label, git: git) { git in
             try git.run(["switch", "-q", "--detach", oid], workingDirectory: top)
             return Result(head: oid, branch: nil)
         }

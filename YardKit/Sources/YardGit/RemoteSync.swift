@@ -68,7 +68,8 @@ public enum RemoteSync {
     /// config decides, the same as `git fetch` in a terminal.
     public static func fetch(at path: String, git: GitProcess = GitProcess()) async throws {
         let context = try await WorktreeContext.resolve(path: path, git: git)
-        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(
+            operation: "fetch", label: JournalLabel.allRemotes, in: context, git: git)
         try await git.run(["fetch", "--all"], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -98,7 +99,7 @@ public extension RemoteSync {
         guard try await remoteNames(at: path, git: git).contains(name) else {
             throw RemoteConfig.Refusal.unknownRemote(name)
         }
-        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", label: name, in: context, git: git)
         try await git.run(["fetch", "--", name], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -114,7 +115,7 @@ public extension RemoteSync {
         guard try await remoteNames(at: path, git: git).contains(name) else {
             throw RemoteConfig.Refusal.unknownRemote(name)
         }
-        let entry = try JournalCheckpoint.checkpoint(operation: pruneOperation, in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(operation: pruneOperation, label: name, in: context, git: git)
         try await git.run(["remote", "prune", "--", name], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -189,7 +190,9 @@ public extension RemoteSync {
         let context = try await WorktreeContext.resolve(path: path, git: git)
         let remote = try upstreamRemote(at: path, git: git)
 
-        let entry = try JournalCheckpoint.checkpoint(operation: "pull", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(
+            operation: "pull", label: upstreamLabel(remote: remote, at: path, git: git),
+            in: context, git: git)
         try await git.run(["fetch", remote], workingDirectory: path)
         try Task.checkCancellation()
 
@@ -208,6 +211,16 @@ extension RemoteSync {
               try configValue("branch.\(branch).merge", at: path, git: git) != nil
         else { throw Refusal.noUpstream(branch: branch) }
         return remote
+    }
+
+    /// The pull's journal label, `<remote>/<branch>` (#0647) — the
+    /// checked-out branch's upstream as `git status` names it. Display
+    /// text only: falls back to the bare remote rather than throwing.
+    static func upstreamLabel(remote: String, at path: String, git: GitProcess) -> String {
+        guard let branch = try? currentBranch(at: path, git: git),
+              let merge = try? configValue("branch.\(branch).merge", at: path, git: git)
+        else { return remote }
+        return JournalLabel.remoteBranch(remote, ref: merge)
     }
 
     /// `git merge --ff-only @{upstream}` through the synchronous
@@ -257,7 +270,10 @@ public extension RemoteSync {
         let (result, arguments) = try pushPlan(at: path, git: git)
         try await git.run(arguments, workingDirectory: path)
 
-        try JournalCheckpoint.checkpoint(operation: JournalUndo.pushOperation, in: context, git: git)
+        try JournalCheckpoint.checkpoint(
+            operation: JournalUndo.pushOperation,
+            label: JournalLabel.remoteBranch(result.remote, ref: result.remoteRef),
+            in: context, git: git)
         return result
     }
 }
@@ -305,7 +321,8 @@ public extension RemoteSync {
     /// Synchronous twin of `fetch(at:git:) async`.
     static func fetch(at path: String, git: GitProcess = GitProcess()) throws {
         let context = try WorktreeContext.resolve(path: path, git: git)
-        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(
+            operation: "fetch", label: JournalLabel.allRemotes, in: context, git: git)
         try git.run(["fetch", "--all"], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -317,7 +334,7 @@ public extension RemoteSync {
         guard try RemoteConfig.names(at: path, git: git).contains(name) else {
             throw RemoteConfig.Refusal.unknownRemote(name)
         }
-        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(operation: "fetch", label: name, in: context, git: git)
         try git.run(["fetch", "--", name], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -330,7 +347,7 @@ public extension RemoteSync {
         guard try RemoteConfig.names(at: path, git: git).contains(name) else {
             throw RemoteConfig.Refusal.unknownRemote(name)
         }
-        let entry = try JournalCheckpoint.checkpoint(operation: pruneOperation, in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(operation: pruneOperation, label: name, in: context, git: git)
         try git.run(["remote", "prune", "--", name], workingDirectory: path)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
     }
@@ -340,7 +357,9 @@ public extension RemoteSync {
     static func pull(at path: String, git: GitProcess = GitProcess()) throws -> PullResult {
         let context = try WorktreeContext.resolve(path: path, git: git)
         let remote = try upstreamRemote(at: path, git: git)
-        let entry = try JournalCheckpoint.checkpoint(operation: "pull", in: context, git: git)
+        let entry = try JournalCheckpoint.checkpoint(
+            operation: "pull", label: upstreamLabel(remote: remote, at: path, git: git),
+            in: context, git: git)
         try git.run(["fetch", remote], workingDirectory: path)
         let result = try fastForwardToUpstream(at: path, git: git)
         JournalCheckpoint.recordOutcome(of: entry, in: context, git: git)
@@ -354,7 +373,10 @@ public extension RemoteSync {
         let context = try WorktreeContext.resolve(path: path, git: git)
         let (result, arguments) = try pushPlan(at: path, git: git)
         try git.run(arguments, workingDirectory: path)
-        try JournalCheckpoint.checkpoint(operation: JournalUndo.pushOperation, in: context, git: git)
+        try JournalCheckpoint.checkpoint(
+            operation: JournalUndo.pushOperation,
+            label: JournalLabel.remoteBranch(result.remote, ref: result.remoteRef),
+            in: context, git: git)
         return result
     }
 }

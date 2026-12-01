@@ -169,10 +169,12 @@ public enum Stash {
 
         var arguments = ["stash", "push", "-q"]
         if includeUntracked { arguments.append("--include-untracked") }
+        var label: String?
         if let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             arguments += ["-m", message]
+            label = JournalLabel.subject(ofMessage: message)
         }
-        try JournalCheckpoint.around(operation: pushOperation, at: path, git: git) { git in
+        try JournalCheckpoint.around(operation: pushOperation, at: path, label: label, git: git) { git in
             _ = try git.run(arguments, workingDirectory: top)
         }
     }
@@ -215,9 +217,10 @@ public enum Stash {
     public static func drop(oid: String, at path: String, git: GitProcess = GitProcess()) throws {
         let context = try WorktreeContext.resolve(path: path, git: git)
         let top = context.topLevel ?? path
-        let index = try index(of: oid, at: top, git: git)
-        try JournalCheckpoint.around(operation: dropOperation, at: path, git: git) { git in
-            _ = try git.run(["stash", "drop", "-q", "stash@{\(index)}"], workingDirectory: top)
+        let item = try item(of: oid, at: top, git: git)
+        try JournalCheckpoint.around(
+            operation: dropOperation, at: path, label: item.message, git: git) { git in
+            _ = try git.run(["stash", "drop", "-q", item.name], workingDirectory: top)
         }
     }
 
@@ -227,12 +230,13 @@ public enum Stash {
     ) throws -> Outcome {
         let context = try WorktreeContext.resolve(path: path, git: git)
         let top = context.topLevel ?? path
-        let index = try index(of: oid, at: top, git: git)
+        let item = try item(of: oid, at: top, git: git)
         try refuseConflicts(in: gitStatus(at: top, git: git))
         var arguments = ["stash", verb, "-q"]
         if restoreIndex { arguments.append("--index") }
-        arguments.append("stash@{\(index)}")
-        return try JournalCheckpoint.around(operation: operation, at: path, git: git) { git in
+        arguments.append(item.name)
+        return try JournalCheckpoint.around(
+            operation: operation, at: path, label: item.message, git: git) { git in
             let result = try git.capture(arguments, workingDirectory: top)
             guard result.exitCode != 0 else { return .applied }
             // A non-zero exit with unmerged paths is a conflict; the index
@@ -248,11 +252,11 @@ public enum Stash {
         }
     }
 
-    private static func index(of oid: String, at top: String, git: GitProcess) throws -> Int {
+    private static func item(of oid: String, at top: String, git: GitProcess) throws -> Item {
         guard let item = try list(at: top, git: git).first(where: { $0.oid == oid }) else {
             throw Refusal.notFound(oid: oid)
         }
-        return item.index
+        return item
     }
 
     private static func refuseConflicts(in status: WorktreeStatus) throws {

@@ -127,7 +127,8 @@ public enum DiscardChanges {
         let plan = try Self.plan(
             paths, status: try gitStatus(at: path, git: git),
             isRepository: { FileManager.default.fileExists(atPath: top + "/" + $0 + ".git") })
-        try JournalCheckpoint.around(operation: operation, at: path, git: git) { git in
+        try JournalCheckpoint.around(
+            operation: operation, at: path, label: JournalLabel.paths(paths), git: git) { git in
             if !plan.tracked.isEmpty {
                 try git.run(["--literal-pathspecs", "restore", "--worktree", "--"] + plan.tracked,
                             workingDirectory: top)
@@ -160,7 +161,9 @@ public enum DiscardChanges {
         git: GitProcess = GitProcess()
     ) throws {
         guard !ids.isEmpty else { return }
-        try JournalCheckpoint.around(operation: operation, at: path, git: git) { git in
+        try JournalCheckpoint.around(
+            operation: operation, at: path,
+            label: JournalLabel.count(Set(ids).count, "hunk"), git: git) { git in
             let files = try listHunks(at: path, area: .unstaged, git: git)
             let patch = try selectPatch(ids: ids, from: files, area: .unstaged)
             try git.run(["apply", "--reverse"], workingDirectory: path, standardInput: Data(patch.utf8))
@@ -185,7 +188,9 @@ public enum DiscardChanges {
         git: GitProcess = GitProcess()
     ) throws {
         guard !lines.isEmpty else { return }
-        try JournalCheckpoint.around(operation: operation, at: path, git: git) { git in
+        try JournalCheckpoint.around(
+            operation: operation, at: path,
+            label: JournalLabel.count(Set(lines).count, "line"), git: git) { git in
             let files = try listHunks(at: path, area: .unstaged, git: git)
             let patch = try selectLinePatch(
                 hunkID: hunkID, lines: Set(lines), from: files, area: .unstaged, direction: .reverse)

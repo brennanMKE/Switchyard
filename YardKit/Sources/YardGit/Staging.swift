@@ -84,7 +84,9 @@ public func stageHunks(
     at path: String,
     git: GitProcess = GitProcess()
 ) throws {
-    try JournalCheckpoint.around(operation: "stage", at: path, git: git) { git in
+    try JournalCheckpoint.around(
+        operation: "stage", at: path,
+        label: JournalLabel.count(Set(ids).count, "hunk"), git: git) { git in
         try stageHunksWithoutCheckpoint(ids: ids, at: path, git: git)
     }
 }
@@ -143,7 +145,9 @@ public func stagePatch(
     git: GitProcess = GitProcess()
 ) throws {
     guard !patch.isEmpty else { return }
-    try JournalCheckpoint.around(operation: "stage", at: path, git: git) { git in
+    let hunks = patch.split(whereSeparator: \.isNewline).count { $0.hasPrefix("@@ ") }
+    try JournalCheckpoint.around(
+        operation: "stage", at: path, label: JournalLabel.count(hunks, "hunk"), git: git) { git in
         try applyPatchToIndex(patch, at: path, git: git)
     }
 }
