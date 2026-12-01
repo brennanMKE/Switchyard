@@ -714,6 +714,7 @@ same 85/15 assumption gives **$16.00 per million combined tokens**. Rows using i
 | 2026-12-01 | #0610 | round 2, Opus debug+fix of the bubble regression (VM bisect, instrumented build, map+history groups) (measured) | 142,030 | — |
 | 2026-12-01 | #0623 | planning pass, Opus (prototype, Light+Dark VM spike with 2-step undo git asserts, 2 mutations, split #0645/#0646) (measured) | 224,812 | — |
 | 2026-12-01 | #0614 | round 1, Opus low implementation, 880 s wall (measured) | 75,887 | — |
+| 2026-12-01 | #0645 #0646 | planning pass, Opus (both prototyped, suites twice, 3 mutations, split #0647) (measured) | 243,435 | — |
 | | | **Total measured** (tokens include 2026-09-22/23 rows; $ not updated for them) | **47,386,796** | **$437.24** |
 
 ## What this total does and does not cover
