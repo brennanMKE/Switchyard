@@ -11,6 +11,16 @@
 import SwiftUI
 import YardGit
 
+/// #0619: how the Changes view shares the space above the composer.
+/// `nonisolated`: a plain value, read by this target's tests.
+public nonisolated enum WorkingChangesLayout: Sendable {
+    /// The Detail pane beside the map: the file lists over the diff.
+    case stacked
+    /// The Commit view (guide §11 decision 50): the file lists in a left
+    /// column, the selected file's diff right of them at full height.
+    case sideBySide
+}
+
 public struct WorkingChangesView: View {
     private let changes: WorkingChanges
     private let repositoryPath: String
@@ -24,6 +34,8 @@ public struct WorkingChangesView: View {
     /// #0518: Show History and Blame on a file row (guide §11 decision 39).
     /// `nil` offers neither.
     private let onInspect: ((FileInspectorTarget) -> Void)?
+    /// #0619: stacked in the Detail pane, side by side in the Commit view.
+    private let layout: WorkingChangesLayout
 
     /// Which file's diff the lower half shows: a path on one side.
     struct FileSelection: Hashable {
@@ -76,7 +88,8 @@ public struct WorkingChangesView: View {
     public init(
         changes: WorkingChanges, repositoryPath: String, revision: Int, isBusy: Bool,
         whereAmI: WhereAmI, draft: Binding<CommitDraft>, perform: @escaping (WorkingChange) -> Void,
-        onInspect: ((FileInspectorTarget) -> Void)? = nil
+        onInspect: ((FileInspectorTarget) -> Void)? = nil,
+        layout: WorkingChangesLayout = .stacked
     ) {
         self.changes = changes
         self.repositoryPath = repositoryPath
@@ -86,6 +99,7 @@ public struct WorkingChangesView: View {
         self._draft = draft
         self.perform = perform
         self.onInspect = onInspect
+        self.layout = layout
     }
 
     public var body: some View {
@@ -95,15 +109,29 @@ public struct WorkingChangesView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VSplitView {
-                    fileList
-                        .frame(minHeight: 120, maxHeight: .infinity)
-                    diffPane
-                        .frame(minHeight: 120, maxHeight: .infinity)
-                        // #0480: a selection belongs to the file it was made in.
-                        .onChange(of: selection) { lineSelection = DiffLineSelection() }
-                        // #0539: and to the listing it was made in.
-                        .onChange(of: diffOptions) { lineSelection = DiffLineSelection() }
+                switch layout {
+                case .stacked:
+                    VSplitView {
+                        fileColumn
+                            .frame(minHeight: 120, maxHeight: .infinity)
+                        diffColumn
+                            .frame(minHeight: 120, maxHeight: .infinity)
+                    }
+                case .sideBySide:
+                    // #0619: the Commit view gives the diff the window's
+                    // height; the file lists keep a column of their own.
+                    HSplitView {
+                        fileColumn
+                            .frame(
+                                minWidth: PaneLayout.commitFileListMinWidth,
+                                idealWidth: PaneLayout.commitFileListIdealWidth,
+                                maxWidth: PaneLayout.commitFileListMaxWidth,
+                                maxHeight: .infinity)
+                        diffColumn
+                            .frame(
+                                minWidth: PaneLayout.commitDiffMinWidth,
+                                maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             }
             Divider()
@@ -166,6 +194,26 @@ public struct WorkingChangesView: View {
                   staged != selection.staged else { return }
             self.selection = FileSelection(path: selection.path, staged: staged)
         }
+    }
+
+    // MARK: - #0619: the two columns, in either layout
+
+    /// The file lists, as one element the VM spike measures.
+    private var fileColumn: some View {
+        VStack(spacing: 0) { fileList }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("changes-file-list")
+    }
+
+    /// The selected file's diff, as one element the VM spike measures.
+    private var diffColumn: some View {
+        VStack(spacing: 0) { diffPane }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("changes-diff")
+            // #0480: a selection belongs to the file it was made in.
+            .onChange(of: selection) { lineSelection = DiffLineSelection() }
+            // #0539: and to the listing it was made in.
+            .onChange(of: diffOptions) { lineSelection = DiffLineSelection() }
     }
 
     // MARK: - #0443: the file lists
@@ -394,7 +442,7 @@ public struct WorkingChangesView: View {
                 recentMessagesMenu
                 coAuthorMenu
                 Spacer()
-                // #0628: moves with the commit area into the Commit view (#0619).
+                // #0628: part of the composer, so the Commit view (#0619) has it.
                 let absorbBlocked = changes.absorbBlockedReason(whereAmI: whereAmI)
                 Button("Fix Up into Earlier Commits…") { showingAbsorbSheet = true }
                     .buttonStyle(.borderless)

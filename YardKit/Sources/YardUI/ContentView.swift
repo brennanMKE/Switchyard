@@ -754,7 +754,9 @@ public struct ContentView: View {
             whereAmI: summary.whereAmI,
             draft: savedDraft,
             perform: { runWorkingChange($0) },
-            onInspect: { inspect($0) })
+            onInspect: { inspect($0) },
+            // #0619: side by side in the Commit view.
+            layout: contentMode.changesLayout)
     }
 
     /// #0081's real Sidebar content: branches, remotes, tags, worktrees,
