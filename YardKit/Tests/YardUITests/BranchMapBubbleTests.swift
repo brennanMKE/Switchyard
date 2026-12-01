@@ -87,14 +87,51 @@ private func nodeBox(_ node: CGPoint) -> CGRect {
     #expect(!CGRect(origin: placement.origin, size: bubble).intersects(nodeBox(node)))
 }
 
-@Test func withNoRoomEitherSideTheBubbleTakesTheWiderSideAndStillMissesTheNode() throws {
-    let narrow = CGRect(x: 0, y: 0, width: 300, height: 400)
-    for x: CGFloat in [40, 260] {
-        let node = CGPoint(x: x, y: 200)
-        let placement = try #require(BranchMapBubbleLayout.placement(node: node, size: bubble, visible: narrow))
-        #expect(placement.side == (x < 150 ? .trailing : .leading))
-        #expect(!CGRect(origin: placement.origin, size: bubble).intersects(nodeBox(node)))
+// MARK: - #0648: the bubble stays inside the map pane
+
+/// Measured in the VM (`0607-scrolled-dark`, run 20261201-113638-98595):
+/// the map pane is ~371 pt wide, and after 26 × → the map is scrolled
+/// right with "mid commit 3" centred, ~185 pt from either edge. Neither
+/// side holds `gap + width` = 276 pt, and the old fallback put the bubble
+/// right of the node, past the pane into the Detail pane.
+private let scrolledPane = CGRect(x: 700, y: 0, width: 371, height: 500)
+
+@Test func withNoRoomEitherSideTheBubbleGoesUnderTheNodeInsideThePane() throws {
+    let node = CGPoint(x: 885, y: 132)
+    let placement = try #require(BranchMapBubbleLayout.placement(node: node, size: bubble, visible: scrolledPane))
+    #expect(placement.side == .below)
+    // Centred on the node: 885 - 130 = 755, inside [708, 1063 - 260 = 803].
+    #expect(placement.origin == CGPoint(x: 755, y: 148))
+    let frame = CGRect(origin: placement.origin, size: bubble)
+    #expect(scrolledPane.insetBy(dx: BranchMapBubbleLayout.margin, dy: 0).contains(frame))
+    #expect(!frame.intersects(nodeBox(node)))
+}
+
+@Test func inANarrowPaneEveryLaneKeepsTheBubbleInsideThePaneAndOffTheNode() throws {
+    let inner = scrolledPane.insetBy(dx: BranchMapBubbleLayout.margin, dy: 0)
+    for x in stride(from: scrolledPane.minX + 1, to: scrolledPane.maxX, by: 12) {
+        let node = CGPoint(x: x, y: 132)
+        let placement = try #require(BranchMapBubbleLayout.placement(node: node, size: bubble, visible: scrolledPane))
+        let frame = CGRect(origin: placement.origin, size: bubble)
+        #expect(frame.minX >= inner.minX && frame.maxX <= inner.maxX, "node at x \(x): \(frame)")
+        #expect(!frame.intersects(nodeBox(node)), "node at x \(x) is covered")
     }
+}
+
+@Test func withNoRoomBelowTheNodeTheBubbleGoesOverIt() throws {
+    // Rows end at 500 - 8 = 492; 440 + 16 + 80 = 536 passes it.
+    let node = CGPoint(x: 885, y: 440)
+    let placement = try #require(BranchMapBubbleLayout.placement(node: node, size: bubble, visible: scrolledPane))
+    #expect(placement.side == .above)
+    #expect(placement.origin == CGPoint(x: 755, y: 440 - 16 - 80))
+    #expect(!CGRect(origin: placement.origin, size: bubble).intersects(nodeBox(node)))
+}
+
+@Test func aPaneNarrowerThanTheBubbleKeepsItsLeadingEdgeInView() throws {
+    let tiny = CGRect(x: 50, y: 0, width: 200, height: 500)
+    let placement = try #require(BranchMapBubbleLayout.placement(
+        node: CGPoint(x: 220, y: 200), size: bubble, visible: tiny))
+    #expect(placement.origin.x == CGFloat(50 + 8))
 }
 
 @Test func theBubbleIsClampedIntoTheVisibleRowsBelowThePinnedHeader() throws {
