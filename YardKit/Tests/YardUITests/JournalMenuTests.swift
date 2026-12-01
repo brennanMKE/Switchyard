@@ -229,7 +229,7 @@ struct JournalToolbarReasonTests {
                 == "Nothing to undo")
     }
 
-    @Test func theTargetIsEnabledExactlyWhenItHasNoReason() {
+    @MainActor @Test func theTargetIsEnabledExactlyWhenItHasNoReason() {
         let target = JournalMenuTarget(
             undoTitle: "Can’t Undo Push", redoTitle: "Redo",
             undoDisabledReason: JournalMenu.undoDisabledReason(operation: "push", hasStep: true, busy: false),
