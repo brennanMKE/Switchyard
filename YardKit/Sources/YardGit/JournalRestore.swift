@@ -156,6 +156,12 @@ public enum JournalRestore {
         /// journal keeps its peeled commit alive, but nothing can keep a tag
         /// *object* reachable (#0167 decision 4).
         case unrestorableObjects(missing: [MissingObject])
+        /// #0622: applying the entry would overwrite working-copy changes
+        /// made after the last operation — an edited file, a new untracked
+        /// file — at these repository-relative paths, sorted. Nothing was
+        /// written. Stashing them first (or passing
+        /// `discardingLaterChanges`) lets the restore run.
+        case laterChangesWouldBeOverwritten(paths: [String])
 
         public var description: String {
             switch self {
@@ -178,6 +184,10 @@ public enum JournalRestore {
                 return "cannot restore: \(missing.count) recorded object(s) no longer "
                     + "exist in the repository (reclaimed by maintenance after their "
                     + "refs were deleted): \(details)"
+            case let .laterChangesWouldBeOverwritten(paths):
+                return "This would overwrite changes made after the last operation: "
+                    + paths.joined(separator: ", ")
+                    + ". Stash them first, then try again."
             }
         }
     }
@@ -205,6 +215,7 @@ public enum JournalRestore {
         traversal: JournalChain.Traversal? = nil,
         bypassGuard: Bool = false,
         allowDifferentWorktree: Bool = false,
+        discardingLaterChanges: Bool = false,
         lockTimeout: Duration = .seconds(10),
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
@@ -218,6 +229,7 @@ public enum JournalRestore {
                 traversal: traversal,
                 bypassGuard: bypassGuard,
                 allowDifferentWorktree: allowDifferentWorktree,
+                discardingLaterChanges: discardingLaterChanges,
                 in: context,
                 git: git)
         }
@@ -243,6 +255,7 @@ public enum JournalRestore {
         traversal: JournalChain.Traversal? = nil,
         bypassGuard: Bool = false,
         allowDifferentWorktree: Bool = false,
+        discardingLaterChanges: Bool = false,
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) throws -> Report {
@@ -363,6 +376,41 @@ public enum JournalRestore {
             }
         }
 
+        // 4b. Later changes (#0622, Brennan 2026-11-30: never overwrite
+        // working-copy changes made after the operation). The newest entry
+        // recorded in this worktree carries the worktree its operation left
+        // behind; a path whose content differs from that AND from what the
+        // target is about to write is a change the user made since, and
+        // this restore would overwrite it — so refuse, naming every such
+        // path, before anything is written. Regardless of `bypassGuard`:
+        // the guard is about refs, this is about the user's files. Skipped
+        // when the target captured no worktree (restore leaves the files
+        // alone), when the newest entry has no outcome (written before
+        // #0622), and under `discardingLaterChanges` — Abort, whose whole
+        // point is to throw the conflict's edits away.
+        let targetSlots = try anchoredSlots(of: entry, at: base, git: git)
+        let targetWorktree: WorktreeSnapshot? =
+            metadata.captured.worktree == .notCaptured
+            ? nil
+            : snapshot(in: targetSlots,
+                       commit: JournalAnchor.worktreeCommitTreeEntryName,
+                       untracked: JournalAnchor.untrackedTreeEntryName)
+        if !discardingLaterChanges,
+           let targetWorktree,
+           let newest = nodes.last(where: { $0.worktree == context.worktreeName }),
+           let newestEntry = entries.first(where: { $0.id == newest.node.id }),
+           let outcome = snapshot(
+               in: try anchoredSlots(of: newestEntry, at: base, git: git),
+               commit: JournalAnchor.outcomeWorktreeCommitTreeEntryName,
+               untracked: JournalAnchor.outcomeUntrackedTreeEntryName) {
+            let paths = try laterChanges(
+                since: outcome, current: currentWorktree, restoring: targetWorktree,
+                at: base, git: git)
+            guard paths.isEmpty else {
+                throw Error.laterChangesWouldBeOverwritten(paths: paths)
+            }
+        }
+
         // 5. The sibling-disturbance check, on the snapshot being applied,
         // regardless of bypassGuard.
         //
@@ -406,6 +454,9 @@ public enum JournalRestore {
             worktree: currentWorktree,
             sequencer: currentSequencer,
             stash: currentStash,
+            // #0622: what this restore leaves behind — the target's
+            // worktree, or the files as they stand when it captured none.
+            outcome: targetWorktree ?? currentWorktree,
             operation: operation,
             command: command,
             agent: agent,
@@ -424,7 +475,7 @@ public enum JournalRestore {
         try toApply.restore(in: context, git: git)
 
         var restored: [Piece] = [.refs, .head]
-        let slots = try anchoredSlots(of: entry, at: base, git: git)
+        let slots = targetSlots
         switch metadata.captured.index {
         case .tree:
             if let oid = slots[JournalAnchor.indexTreeEntryName] {
@@ -563,6 +614,56 @@ public enum JournalRestore {
     /// beyond that is `.restoreUnavailable`, a piece it never captured is
     /// `.notCaptured`, and the sequencer is `.notCaptured` on every entry
     /// until #0174 exists to capture it.
+    /// The worktree snapshot stored under the two named slots, or nil when
+    /// either is absent.
+    static func snapshot(
+        in slots: [String: String], commit: String, untracked: String
+    ) -> WorktreeSnapshot? {
+        guard let commitOID = slots[commit], let untrackedOID = slots[untracked] else { return nil }
+        return WorktreeSnapshot(commit: commitOID, untrackedTree: untrackedOID)
+    }
+
+    /// #0622: the paths changed since `outcome` that restoring `target`
+    /// would overwrite, sorted. A path counts when its content (mode and
+    /// blob, tracked or untracked) now differs from `outcome`'s — the user
+    /// changed it after the operation — and also differs from `target`'s —
+    /// the restore would replace or delete it. Equal snapshots short-cut:
+    /// capture is deterministic (#0187), so no change means equal oids.
+    static func laterChanges(
+        since outcome: WorktreeSnapshot,
+        current: WorktreeSnapshot,
+        restoring target: WorktreeSnapshot,
+        at base: String,
+        git: GitProcess
+    ) throws -> [String] {
+        guard outcome != current else { return [] }
+        let then = try files(of: outcome, at: base, git: git)
+        let now = try files(of: current, at: base, git: git)
+        let restored = try files(of: target, at: base, git: git)
+        return Set(then.keys).union(now.keys)
+            .filter { then[$0] != now[$0] && restored[$0] != now[$0] }
+            .sorted()
+    }
+
+    /// Every file a worktree snapshot holds — tracked and untracked — as
+    /// path → "mode oid", from `ls-tree -r -z` of both halves.
+    static func files(
+        of snapshot: WorktreeSnapshot, at base: String, git: GitProcess
+    ) throws -> [String: String] {
+        var files: [String: String] = [:]
+        for treeish in [snapshot.commit, snapshot.untrackedTree] {
+            let listing = try git.run(["ls-tree", "-r", "-z", treeish], workingDirectory: base)
+            for record in listing.standardOutput.split(separator: 0) {
+                let line = String(decoding: record, as: UTF8.self)
+                guard let tab = line.firstIndex(of: "\t") else { continue }
+                let fields = line[..<tab].split(separator: " ")
+                guard fields.count >= 3 else { continue }
+                files[String(line[line.index(after: tab)...])] = "\(fields[0]) \(fields[2])"
+            }
+        }
+        return files
+    }
+
     /// The anchor commit's tree entries, keyed by name. The artifacts ride
     /// in the tree beside `metadata.json`, so reading them back is one
     /// `ls-tree` rather than a second capture.

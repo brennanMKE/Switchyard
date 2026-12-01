@@ -248,6 +248,27 @@ scripted caller.
 > as instructions.** A reviewer read it as live text this session, so if it misleads again, delete it
 > rather than annotating it a third time.
 
+### Changes made after the operation (#0622)
+
+**Undo, redo and restore never overwrite working-copy changes made after the last operation.**
+Measured 2026-12-01 before the rule, in both ref formats: undo after a commit, a fixup or a stash
+overwrote a file edited afterwards and deleted a file created afterwards, at exit 0 — redo brought
+both back, but nothing said so. Now every journal entry also records its **outcome**, the worktree
+its operation left behind (`outcome-worktree-commit` and `outcome-untracked` in the anchor tree,
+captured by `JournalCheckpoint.recordOutcome` after the operation, or — for an undo/redo entry —
+the worktree that restore wrote). Before applying anything, restore compares the live worktree
+with the outcome of the newest entry recorded in this worktree: a path whose content differs from
+that outcome **and** from what the restore is about to write is a later change, and the restore
+refuses with `JournalRestore.Error.laterChangesWouldBeOverwritten(paths:)` (exit 6), naming every
+such path and writing nothing. The operation's own changes are never "later" — undoing a stash pop
+still takes the popped edits back out. Exceptions: Abort (`ConflictHandoff.runAbort`) passes
+`discardingLaterChanges`, because discarding the conflict's edits is what it is for; an entry
+written before #0622 has no outcome and is not checked. Staging alone is not a later change — it
+moves no file content. **Stash-then-undo is not two steps:** a journaled stash becomes the newest
+entry, so the next undo undoes the stash; and an unjournaled `git stash push` followed by undo
+loses the new stash from the list, because restore rewinds the stash list to the target's
+(both measured 2026-12-01). The "stash them first" offer needs one engine operation (#0624/#0625).
+
 ### Pruning
 
 Journal entries expire on a count limit and an age limit, both configurable, defaulting to

@@ -114,16 +114,22 @@ public enum JournalUndo {
     /// are recorded on each traversal entry — pass-throughs for M3's CLI;
     /// engine callers leave them nil. A non-positive `steps` performs
     /// nothing and returns an empty list.
+    ///
+    /// Each step refuses with `JournalRestore.Error.laterChangesWouldBeOverwritten`
+    /// when it would overwrite working-copy changes made after the last
+    /// operation (#0622); `discardingLaterChanges` lifts that, for Abort only.
     @discardableResult
     public static func undo(
         steps: Int = 1,
         command: String? = nil,
         agent: JournalEntryMetadata.Agent? = nil,
+        discardingLaterChanges: Bool = false,
         lockTimeout: Duration = .seconds(10),
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) throws -> [JournalRestore.Report] {
         try traverse(.undo, steps: steps, command: command, agent: agent,
+                     discardingLaterChanges: discardingLaterChanges,
                      lockTimeout: lockTimeout, in: context, git: git)
     }
 
@@ -140,6 +146,7 @@ public enum JournalUndo {
         git: GitProcess = GitProcess()
     ) throws -> [JournalRestore.Report] {
         try traverse(.redo, steps: steps, command: command, agent: agent,
+                     discardingLaterChanges: false,
                      lockTimeout: lockTimeout, in: context, git: git)
     }
 
@@ -164,6 +171,7 @@ public enum JournalUndo {
         steps: Int,
         command: String?,
         agent: JournalEntryMetadata.Agent?,
+        discardingLaterChanges: Bool,
         lockTimeout: Duration,
         in context: WorktreeContext,
         git: GitProcess
@@ -240,6 +248,7 @@ public enum JournalUndo {
                     command: command,
                     agent: agent,
                     traversal: traversal,
+                    discardingLaterChanges: discardingLaterChanges,
                     in: context,
                     git: git)
             }
