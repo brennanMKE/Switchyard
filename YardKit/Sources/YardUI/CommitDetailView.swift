@@ -72,6 +72,8 @@ public struct CommitDetailView: View {
                 Text(entry.shortOid)
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.secondary)
+                    // #0625: the spike reads which commit Show in Map selected.
+                    .accessibilityIdentifier("commit-detail-oid")
                 Text(entry.author)
                     .font(.caption)
                     .foregroundStyle(.secondary)
