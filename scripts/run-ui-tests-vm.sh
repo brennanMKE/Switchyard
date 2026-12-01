@@ -658,6 +658,8 @@ run_spike_if_selected 0611 Spike0611MapLabelsLightUITests light map
 run_spike_if_selected 0611 Spike0611MapLabelsDarkUITests dark map
 run_spike_if_selected 0618 Spike0618ContentModeLightUITests light map
 run_spike_if_selected 0618 Spike0618ContentModeDarkUITests dark map
+run_spike_if_selected 0631 Spike0631SearchResultsLightUITests light map
+run_spike_if_selected 0631 Spike0631SearchResultsDarkUITests dark map
 
 print ""
 if (( TEST_RC == 0 )); then
