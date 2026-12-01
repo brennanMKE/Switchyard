@@ -180,17 +180,22 @@ not require is a stall nobody will see until hours later.
 
 ## Implementation is delegated
 
-**Three roles, set 2026-08-16.** No local model, no OpenCode, no Fable.
+**Three roles, set 2026-08-16; implementation moved to low-effort Opus 2026-11-30.** No local
+model, no OpenCode, no Fable, no Sonnet.
 
 | role | model | what it does |
 |---|---|---|
-| **Planning** | Opus 5 | Authors the issue **down to the code**: exact paths, exact signatures, the literal lines to change, measured before-and-after values. Not a description of the work — a colour-by-numbers of it. |
-| **Implementation** | Sonnet | One round, one issue, in its own worktree. Spawned as a Claude Code subagent, never run from the main loop and never in the primary checkout. |
-| **Issue review** | Opus 5 | Re-runs the verification, runs the mutations, reads every new test. This is where the catches happen. |
-| **Milestone review** | Opus 5 | Runs when every issue in a milestone is `resolved`. See below. |
+| **Planning** | Opus (default effort) | Authors the issue **down to the code**: exact paths, exact signatures, the literal lines to change, measured before-and-after values. Not a description of the work — a colour-by-numbers of it. |
+| **Implementation** | **Opus, `effort: low`** | One round, one issue, in its own worktree. Spawned as a Claude Code subagent, never run from the main loop and never in the primary checkout. |
+| **Issue review** | Opus (default effort) | Re-runs the verification, runs the mutations, reads every new test. This is where the catches happen. |
+| **Milestone review** | Opus (default effort) | Runs when every issue in a milestone is `resolved`. See below. |
 
-**Dispatch is a Claude Code subagent with `model: sonnet`, working in `../switchyard-NNNN`.** The
-loop is otherwise unchanged: the subagent absorbs the round's transcript, Opus reviews the diff and
+**Dispatch is a Claude Code subagent with `model: opus` and `effort: low`, working in
+`../switchyard-NNNN`.** Brennan, 2026-11-30: implementation runs on Opus at low effort. The low
+effort is affordable only because the issue carries the code — a planned issue is transcription, not
+design, so the round needs little reasoning; the effort lives in planning and review, which run at
+the default. Never raise a round's effort to rescue a vague issue: re-plan it. The loop is
+otherwise unchanged: the subagent absorbs the round's transcript, Opus reviews the diff and
 the *re-run* verification output, and the branch is squash-merged only after it passes.
 
 **What the orchestrator owes the round, now that no script wraps it.** `dispatch-issue.sh` carried a
@@ -321,9 +326,10 @@ the model, and it held across every round since:
   #0124 spent three rounds designing a `Package.swift` change and never wrote a test. #0129 pasted
   the ten-line manifest edit and it was transcribed byte-identically, first round, zero edits.
 
-Sonnet is a stronger implementer than what produced those numbers, and that is a reason to expect
-fewer rounds — **not** a reason to loosen the standard. The rule stands: **smaller issues, with the
-code in them.** A vague issue wastes a Sonnet round at Sonnet prices.
+Low-effort Opus is a stronger implementer than what produced those numbers, and that is a reason to
+expect fewer rounds — **not** a reason to loosen the standard. Low effort means it will transcribe a
+planned edit faithfully and improvise poorly on an unplanned one. The rule stands: **smaller issues,
+with the code in them.** A vague issue wastes an Opus round at Opus prices.
 
 ### Every existing issue is re-authored before it is dispatched
 
@@ -768,7 +774,7 @@ invocation, and every path lookup goes through it. It exists from M1 for this re
 ~40 spikes) reports `RESULT: TEST SUCCEEDED`. `docs/test-baseline.txt` may lag; trust a fresh run.
 
 - **Milestones are suspended** (see the top of this file). Issues carry milestone `—`. Each feature
-  is an umbrella issue with small children, planned by Opus down to the code, built by Sonnet in
+  is an umbrella issue with small children, planned by Opus down to the code, built by low-effort Opus in
   `../switchyard-NNNN`, reviewed (suite twice, one mutation, VM spikes) and squash-merged.
 - **The app is a working daily git client.** Open paths and window tabs (#0416-#0417); the Option B
   branch map (guide 29); staging, commit, amend, discard, hunk and line staging (guides 30-35);

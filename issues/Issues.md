@@ -196,7 +196,7 @@ free:
 | Phase | Who | Cost |
 |---|---|---|
 | **Authoring** | Opus 5 | hosted |
-| **Implementation** | Sonnet, Claude Code subagent | hosted |
+| **Implementation** | Opus (low effort), Claude Code subagent | hosted |
 | **Review** | Opus 5 | hosted |
 
 | | |
@@ -285,8 +285,8 @@ When status moves to `resolved` or `closed`, add a `**Closed**` row with the dat
 
 ## The implementation workflow: author → dispatch → review → re-dispatch
 
-Implementation is delegated to **Sonnet**, dispatched as a **Claude Code subagent** working in the
-issue's own worktree. Rounds are billed, so a wasted round costs real budget rather than wall time.
+Implementation is delegated to **Opus at low effort** (`model: opus`, `effort: low`; Sonnet until
+2026-11-30), dispatched as a **Claude Code subagent** working in the issue's own worktree. Rounds are billed, so a wasted round costs real budget rather than wall time.
 
 **The local-model experiment ended 2026-08-16.** For nine days implementation ran on Ornith 1.0
 35B-A3B under OpenCode through LM Studio at $0.00 a round, and what it bought was recorded honestly:
@@ -307,14 +307,14 @@ commit is about>`**, always. A broad add is a race with every other agent workin
 
 The same applies to `git commit -a`.
 
-### The four roles, set 2026-08-16
+### The four roles, set 2026-08-16, implementation revised 2026-11-30
 
 | role | model | scope |
 |---|---|---|
-| **Planning** | **Opus 5** | Authors the issue down to the code — exact paths, exact signatures, the literal lines, measured before-and-after values |
-| **Implementation** | **Sonnet**, a Claude Code subagent | One issue, one round, in `../switchyard-NNNN`. Commits to its branch; does not merge and does not set status. |
-| **Issue review** | **Opus 5** | Re-runs verification, runs mutations, reads every new test |
-| **Milestone review** | **Opus 5** | Runs when a milestone's issues are all `resolved`; checks the guide §9 exit criteria, not individual issues |
+| **Planning** | **Opus**, default effort | Authors the issue down to the code — exact paths, exact signatures, the literal lines, measured before-and-after values |
+| **Implementation** | **Opus, `effort: low`**, a Claude Code subagent | One issue, one round, in `../switchyard-NNNN`. Commits to its branch; does not merge and does not set status. |
+| **Issue review** | **Opus**, default effort | Re-runs verification, runs mutations, reads every new test |
+| **Milestone review** | **Opus**, default effort | Runs when a milestone's issues are all `resolved`; checks the guide §9 exit criteria, not individual issues |
 
 Fable is out of the workflow entirely as of 2026-08-09, and the local model as of 2026-08-16. There
 is no `--model` flag and no dispatch script: the orchestrator runs
@@ -343,7 +343,7 @@ reason the workflow is shaped this way.
 1. **Branch and push it empty, immediately**: `git push -u origin issue/NNNN`. A branch that exists
    only locally is invisible, and invisible work looks like no work.
 2. **Author** the issue, or update it with review feedback in a `## Review` section.
-3. **Dispatch**: run `scripts/preflight-issue.sh NNNN`, then spawn a Sonnet subagent pointed at the
+3. **Dispatch**: run `scripts/preflight-issue.sh NNNN`, then spawn a low-effort Opus subagent pointed at the
    worktree. The round works only in `../switchyard-NNNN` and commits to `issue/NNNN` before it
    reports.
 4. **Review** the diff and the pasted verification output — not the model's summary of them.
@@ -367,7 +367,7 @@ git worktree add -b issue/0012 ../switchyard-0012 main
 cd ../switchyard-0012 && git push -u origin issue/0012
 
 scripts/preflight-issue.sh 0012          # the only automated gate; exit 9 means fix the issue
-# then spawn the Sonnet subagent against ../switchyard-0012 (round 1)
+# then spawn the low-effort Opus subagent against ../switchyard-0012 (round 1)
 
 # the round commits its own work; the orchestrator reviews, then merges
 git -C ../switchyard-0012 push
@@ -408,7 +408,9 @@ records — `main`, the branch, and `issues/NNNN.md` — can always be lined up.
 
 ### Loop protection
 
-The model has gotten stuck in loops, so this is enforced by the script rather than by instruction:
+The model has gotten stuck in loops. These guards were enforced by `dispatch-issue.sh`, which is
+retired; **the orchestrator now owes every one of them** (`CLAUDE.md`, "What the orchestrator owes
+the round") — the wall-clock limit becomes "a round with no `Test run with N tests` line failed":
 
 - **Wall-clock timeout**, default 1800s, killed hard. There is no `timeout` binary on this Mac, so
   the script runs a watchdog itself.
@@ -444,7 +446,7 @@ message at all.
 
 It was written for a delegate that could not see `CLAUDE.md` — verified, not assumed: asked to state
 the GitUp licensing rule with only `CLAUDE.md` present, that model answered `UNKNOWN`; with
-`AGENTS.md` present it recited the rule correctly. A Sonnet subagent is not under that constraint,
+`AGENTS.md` present it recited the rule correctly. A hosted subagent is not under that constraint,
 but the property is kept on purpose, because the dispatch prompt names `AGENTS.md` and nothing
 guarantees the round reads anything else.
 
@@ -472,16 +474,29 @@ that a test can settle. Most of M1's read commands qualify once #0006 lands.
 
 ## Resolving an issue: the mechanics
 
-This is the detail behind steps 4–7 of "The loop" above. The roles there apply: Sonnet implements,
+This is the detail behind steps 4–7 of "The loop" above. The roles there apply: low-effort Opus implements,
 the reviewer owns everything below.
 
 ### Orchestrator: pick and dispatch
 
-1. List `issues/*.md` (skip `Issues.md`). Pick the lowest-numbered file whose status is `open` and
-   whose blockers (`Blocked by #NNNN` in its Notes) are resolved.
+1. **Get the queue from a script, never by reading issue files** — reading every `NNNN.md` burns
+   context on files the round will read again anyway:
+
+   ```bash
+   scripts/list-issues-by-milestone --open                          # this project's order, by milestone
+   ~/.claude/skills/issues/scripts/list-issues.py full -n 0 --no-color \
+     | awk '$2=="open" || $2=="in-progress"'                         # every candidate, by number
+   ```
+
+   Filter on the status *column* with `awk`; `grep open` also matches titles. **`in-progress`
+   strays come first** — one with no round running is abandoned work, closer to done than anything
+   `open`; read its `## Notes` / `## Work log` and resume there. Otherwise take the lowest-numbered
+   `open` issue whose blockers (`Blocked by #NNNN`, a `Parent` umbrella's ordering) are resolved,
+   **and whose Planning status says it is ready** — an M10 child filed from the design review is not
+   ready until its Opus planning pass lands.
 2. `git worktree add ../switchyard-NNNN -b issue/NNNN main`, then `preflight-issue.sh NNNN`.
    Never `git switch` in the primary checkout — it stays on `main` permanently.
-3. Spawn a fresh **Sonnet subagent** scoped to that worktree, which returns only the outcome — the
+3. Spawn a fresh **Opus subagent at `effort: low`** scoped to that worktree, which returns only the outcome — the
    diff summary, the verification output, and whether it converged. The subagent exists to absorb
    the round's transcript so it never reaches the reviewing context.
 4. Review, then either land it or re-dispatch with feedback. Move to the next issue when done.
@@ -591,7 +606,7 @@ retry on any signing stop-word.
 # Package tests — the primary suite. Touches no signing assets, so prefer it.
 cd YardKit && swift build && swift test
 
-# App unit tests. UI tests cannot run here — the runner times out enabling automation mode.
+# App unit tests. UI tests never run on the host — see the VM line below.
 xcodebuild -project Switchyard.xcodeproj -scheme Switchyard \
   -destination 'platform=macOS' -only-testing:SwitchyardTests test
 
@@ -600,8 +615,29 @@ xcodebuild build -project Switchyard.xcodeproj -scheme Switchyard \
   -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
 ```
 
-`YardKit/` does not exist until #0006. Until then, verification for an issue is whatever that issue
-names in its Expected behavior — usually a written finding in `docs/`.
+```sh
+# UI tests and every visual check — in a Tart VM, never on the host (CLAUDE.md)
+scripts/run-ui-tests-vm.sh
+```
+
+**Running the scripts — what counts as a pass:**
+
+- **Run in the foreground.** A round that backgrounds `swift test` and waits for a notification ends
+  its turn before the answer arrives (#0163, #0240). Two suites at once go inside one foreground
+  command: `( cd other && swift test > A.log 2>&1 ) & swift test > B.log 2>&1; wait`.
+- **Paste the `Test run with N tests` line**, and every `✘ Test` line, not only the summary (#0528).
+  No such line means the round failed, whatever the exit code — #0157 and #0180 shipped code that did
+  not compile behind an empty capture.
+- **New tests must appear by name in the run output** and the count must rise by that many. A test
+  that compiled but never ran proves nothing; `scripts/check-tests-assert.sh` catches tests that
+  cannot fail.
+- **The VM run must print `RESULT: TEST SUCCEEDED`**; before it, `tart list | grep
+  switchyard-uitest-[0-9p]` must be empty, and a fresh worktree needs `build/` to exist.
+- **Review runs the full suite twice on the merged result** — `git merge main` into the branch, suite
+  twice, squash, then once more on `main`. One green run under seventy parallel suites is a sample,
+  not proof (#0214, #0229).
+- **Never assert wall-clock elapsed time** in a test, and never run `swift test` in a checkout
+  another agent is building in — they share `.build`.
 
 Project-specific verification rules:
 
