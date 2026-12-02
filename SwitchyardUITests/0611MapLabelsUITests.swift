@@ -36,8 +36,14 @@ class Spike0611MapLabelsSupport: XCTestCase {
         XCTAssertLessThanOrEqual(remoteLabel.frame.height, 20, "the label is not one horizontal line")
 
         // Every lane label on its own line, descending left to right.
-        let labels = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lane '"))
-            .allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
+        // #0656: a SwiftUI `Text` on macOS carries its accessibility label
+        // in `value` and leaves `label` empty (the VM found no element whose
+        // `label` begins "Lane "), so match either. Scoped to static texts,
+        // whose values are strings (#0399: string operators over `.any`
+        // throw on numeric values).
+        let laneLabels = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH 'Lane ' OR value BEGINSWITH 'Lane '")).allElementsBoundByIndex
+        let labels = laneLabels.map(\.frame).sorted { $0.minX < $1.minX }
         XCTAssertGreaterThanOrEqual(labels.count, 4, "expected four lane labels, found \(labels)")
         for (left, right) in zip(labels, labels.dropFirst()) {
             XCTAssertGreaterThan(right.minY, left.minY + 8, "labels are not a descending staircase: \(labels)")
@@ -45,9 +51,9 @@ class Spike0611MapLabelsSupport: XCTestCase {
 
         // Each ref name once: origin/switch-main folds into switch-main's
         // label, and no other label names it.
-        let naming = app.staticTexts.matching(NSPredicate(
-            format: "label BEGINSWITH 'Lane ' AND label CONTAINS %@", "origin/switch-main"))
-        XCTAssertEqual(naming.count, 1, "origin/switch-main is named by \(naming.count) lane labels")
+        let names = laneLabels.map { text($0) }
+        let naming = names.filter { $0.contains("origin/switch-main") }
+        XCTAssertEqual(naming.count, 1, "origin/switch-main is named by \(naming.count) lane labels: \(names)")
 
         // The legend, on the window's background in either appearance.
         let legend = window.descendants(matching: .any).matching(identifier: "map-legend").firstMatch
@@ -64,6 +70,13 @@ class Spike0611MapLabelsSupport: XCTestCase {
         } else {
             XCTAssertGreaterThan(luminance, 0.6, "the legend is dark in Light mode (luminance \(luminance))")
         }
+    }
+
+    /// A static text's string: macOS puts it in `value` or `label` (#0656).
+    @MainActor
+    func text(_ element: XCUIElement) -> String {
+        if let value = element.value as? String, !value.isEmpty { return value }
+        return element.label
     }
 
     /// Mean Rec. 709 luminance (0 black … 1 white) of `rect`, in screen
