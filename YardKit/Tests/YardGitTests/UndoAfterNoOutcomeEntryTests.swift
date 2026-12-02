@@ -9,6 +9,7 @@
 // Switchyard's own, with its outcome; and Undo refuses at a push or a remote
 // change before anything is written (decisions 32, 41). These tests pin all
 // three, so a change to either fact cannot silently start overwriting edits.
+// Since #0651 the Terminal commit's own ref move is what refuses first.
 
 import Foundation
 import Testing
@@ -58,7 +59,12 @@ func undoAfterATerminalCommitRefusesToOverwriteLaterEdits(format: FixtureReposit
 
     try repo.writeUntracked(["b.txt": "b\nterminal\nlater\n", "new.txt": "later\n"])
 
-    #expect(throws: JournalRestore.Error.laterChangesWouldBeOverwritten(paths: ["b.txt", "new.txt"])) {
+    // #0651: the Terminal commit moved `main` past the outcome Switchyard's
+    // commit recorded, so the cross-tool guard (step 4) refuses before the
+    // later-changes check (step 4b) runs. Either refusal keeps the edits.
+    #expect(throws: CrossToolGuard.Error.repositoryChanged(divergences: [
+        .init(ref: "refs/heads/main", expected: before, actual: after),
+    ])) {
         try JournalUndo.undo(in: ctx)
     }
     #expect(try repo.revParse("HEAD") == after)
