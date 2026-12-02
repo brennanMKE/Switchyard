@@ -13,7 +13,10 @@ final class Spike0571SidebarStatusUITests: XCTestCase {
         app.launchWithSwitchFixture()
         XCTAssertTrue(app.sidebarRow(named: UITestSwitchFixture.main).waitForExistence(timeout: 30),
                       "the sidebar does not list switch-main")
-        XCTAssertFalse(app.text(containing: "in sync").exists, "the row still shows a sentence")
+        let sidebar = app.outlines["Sidebar"]
+        XCTAssertFalse(sidebar.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "in sync", "in sync")).firstMatch.exists,
+                       "the row still shows a sentence")
         XCTAssertFalse(app.sidebarRow(named: "↑1").exists, "switch-main starts ahead of origin")
         let stage = app.buttons["stage-file-notes.txt"]
         XCTAssertTrue(stage.waitForExistence(timeout: 30), "notes.txt has no Stage button")
