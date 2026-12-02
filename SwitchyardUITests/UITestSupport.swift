@@ -424,13 +424,24 @@ extension XCUIApplication {
     /// itself dismisses it (it opens System Settings ▸ Login Items, measured
     /// in #0432 with this query), and `activate()` brings the app back.
     /// Only activates the app when no banner is up.
+    ///
+    /// #0674: returns only once the banner is gone and the app is frontmost.
+    /// The banner leaves some time after the click (0633 Dark sampled it
+    /// ~0.6 s later), so a window screenshot taken straight after a bare
+    /// click could still show it over the toolbar.
     @MainActor
-    func dismissBackgroundActivityBanner() {
+    func dismissBackgroundActivityBanner(file: StaticString = #filePath, line: UInt = #line) {
         let banner = XCUIApplication(bundleIdentifier: "com.apple.notificationcenterui")
             .groups.matching(NSPredicate(
                 format: "label BEGINSWITH %@", "Login Items, App Background Activity")).firstMatch
-        if banner.exists { banner.click() }
+        if banner.exists {
+            banner.click()
+            XCTAssertTrue(waitUntilDisappears(banner, timeout: 10),
+                          "the App Background Activity banner stayed up after a click", file: file, line: line)
+        }
         activate()
+        XCTAssertTrue(wait(for: .runningForeground, timeout: 10),
+                      "the app is not frontmost after dismissing the banner", file: file, line: line)
     }
 
     /// Clicks `button` until `shows` appears, at most twice, dismissing the
