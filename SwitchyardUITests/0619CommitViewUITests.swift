@@ -38,8 +38,20 @@ class Spike0619CommitViewSupport: XCTestCase {
         // ⌘2: the Commit view, side by side.
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(window.buttons["sidebar-commit"].waitForExistence(timeout: 10))
+
+        // #0657: measure the columns with a file selected. With none, the
+        // diff column holds only the centred "Select a file to see its
+        // changes" and `changes-diff` resolves to that one Text (the VM
+        // measured y 293.5, 185 × 16: the text, centred in a 441-pt column
+        // at y 81), not to the column.
+        let row = app.changesRow(tracked, staged: false)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Commit view does not list tracked.txt")
+        row.click()
+        let added2 = app.staticTexts["+line 02 edited"]
+        XCTAssertTrue(added2.waitForExistence(timeout: 30), "the Commit view's diff does not show line 2's edit")
         let deadline = Date().addingTimeInterval(10)
-        while !(files.exists && diff.exists && files.frame.maxX <= diff.frame.minX + 2), Date() < deadline {
+        while !(files.exists && diff.exists && files.frame.maxX <= diff.frame.minX + 2
+                && abs(diff.frame.minY - files.frame.minY) <= 2), Date() < deadline {
             usleep(200_000)
         }
         XCTAssertLessThanOrEqual(files.frame.maxX, diff.frame.minX + 2,
@@ -58,11 +70,6 @@ class Spike0619CommitViewSupport: XCTestCase {
         XCTAssertGreaterThanOrEqual(absorb.frame.minY, diff.frame.maxY - 1, "Fix Up is not in the composer area")
 
         // Line staging (#0480): select line 2's added line, Stage Lines.
-        let row = app.changesRow(tracked, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Commit view does not list tracked.txt")
-        row.click()
-        let added2 = app.staticTexts["+line 02 edited"]
-        XCTAssertTrue(added2.waitForExistence(timeout: 30), "the Commit view's diff does not show line 2's edit")
         XCTAssertGreaterThanOrEqual(added2.frame.minX, files.frame.maxX - 2, "the diff text is not in the right column")
         let stageHunk = app.buttons.matching(NSPredicate(format: "title == 'Stage Hunk' OR label == 'Stage Hunk'"))
         let stageLines = app.buttons.matching(NSPredicate(format: "title == 'Stage Lines' OR label == 'Stage Lines'"))
