@@ -46,54 +46,64 @@ extension XCUIApplication {
             file: #filePath, line: #line)
     }
 
-    /// Chooses `title` from the menu bar's Commit menu, asserting it exists
-    /// and is enabled — a disabled item names its reason in `.help`, which
-    /// the failure message carries.
+    /// Chooses `title` from the menu bar's Commit menu, once it is enabled
+    /// (see `chooseEnabledMenuItem`). An item that never enables fails
+    /// naming its reason — a disabled item carries it in `.help`, which
+    /// XCTest reads as its value.
+    ///
+    /// #0672: the app disables every Commit-menu item while an operation
+    /// runs and while it reloads after one (`CommitActionRules.reason`,
+    /// "Another operation is still running"), and git shows a fold before
+    /// that reload ends — so back-to-back operations found the item
+    /// disabled, as #0663 found Edit ▸ Undo.
     @MainActor
     func chooseCommitMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        menuBars.menuBarItems["Commit"].click()
-        let item = menuBars.menuItems[title]
-        XCTAssertTrue(item.waitForExistence(timeout: 10),
-                      "the Commit menu has no “\(title)” item", file: file, line: line)
-        XCTAssertTrue(item.isEnabled,
-                      "“\(title)” is disabled for the selected commit: \(item.title) — \(item.value ?? "")",
-                      file: file, line: line)
-        item.click()
+        chooseEnabledMenuItem(menu: "Commit", title, file: file, line: line)
     }
 
     /// Chooses Edit ▸ `title` (e.g. "Undo Merge"), asserting the item exists
-    /// under that exact name — the journal entry's operation title.
-    ///
-    /// #0663: and waits for it to be enabled. The app disables Undo/Redo
-    /// while a traversal runs and while it reloads after one
-    /// (`JournalMenu.undoDisabledReason(busy:)`), and the git ref moves
-    /// before that reload ends — so a spike that clicks as soon as git shows
-    /// the previous step can find the item disabled, and clicking a disabled
-    /// menu item does nothing. A menu validates its items when it opens, so
-    /// a disabled sighting closes the menu and opens it again.
+    /// under that exact name — the journal entry's operation title — and
+    /// waiting for it to be enabled (#0663: the app disables Undo/Redo while
+    /// a traversal runs and while it reloads after one,
+    /// `JournalMenu.undoDisabledReason(busy:)`).
     @MainActor
     func chooseEditMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        chooseEnabledMenuItem(menu: "Edit", title, offeredPrefix: "Undo", file: file, line: line)
+    }
+
+    /// Opens the menu bar's `menu` and clicks `title` once it is enabled,
+    /// for at most 30 s. Clicking a disabled menu item does nothing, and a
+    /// menu validates its items when it opens, so a disabled sighting closes
+    /// the menu (Escape) and opens it again (#0663, #0672). A missing item
+    /// fails at once, listing the items whose titles start with
+    /// `offeredPrefix` so a renamed title is obvious.
+    @MainActor
+    private func chooseEnabledMenuItem(
+        menu: String, _ title: String, offeredPrefix: String? = nil,
+        file: StaticString, line: UInt
+    ) {
         let deadline = Date().addingTimeInterval(30)
         while true {
-            menuBars.menuBarItems["Edit"].click()
+            menuBars.menuBarItems[menu].click()
             let item = menuBars.menuItems[title]
-            let present = item.waitForExistence(timeout: 10)
-            if !present {
-                // Name what the Edit menu does offer, so a renamed title is obvious.
-                let offered = menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Undo'"))
-                    .allElementsBoundByIndex.map(\.title)
+            guard item.waitForExistence(timeout: 10) else {
+                let offered = offeredPrefix.map { prefix in
+                    "; it offers \(menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", prefix)).allElementsBoundByIndex.map(\.title))"
+                } ?? ""
                 typeKey(.escape, modifierFlags: [])
-                XCTFail("the Edit menu offers no “\(title)”; it offers \(offered)", file: file, line: line)
+                XCTFail("the \(menu) menu offers no “\(title)”\(offered)", file: file, line: line)
                 return
             }
             if item.isEnabled {
                 item.click()
                 return
             }
+            let reason = String(describing: item.value ?? "")
             let state = item.debugDescription
             typeKey(.escape, modifierFlags: [])
             if Date() >= deadline {
-                XCTFail("Edit ▸ “\(title)” stayed disabled for 30 s: \(state)", file: file, line: line)
+                XCTFail("\(menu) ▸ “\(title)” stayed disabled for 30 s: \(reason) — \(state)",
+                        file: file, line: line)
                 return
             }
             usleep(500_000)
