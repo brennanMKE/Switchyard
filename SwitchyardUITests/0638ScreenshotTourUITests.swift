@@ -195,6 +195,19 @@ class Spike0638TourSupport: XCTestCase {
         XCTAssertEqual(repo.message(of: "HEAD"), TourFixture.addSubject, "the fixup did not keep the parent's message")
         XCTAssertTrue(app.historyRows(containing: TourFixture.addSubject).firstMatch.waitForExistence(timeout: 30),
                       "the map never showed the folded commit")
+        // #0675: git lands the fold before the app reloads, and the parent's
+        // row was on the map before the fold — the Dark tour captured
+        // "Folding into parent…" over the old tip. Wait for the busy line to
+        // go, the toolbar to offer Undo Fixup, and the old tip's row to leave
+        // the map, so the picture is the state after the fold.
+        XCTAssertTrue(app.waitUntilDisappears(app.text(containing: "Folding into parent…"), timeout: 60),
+                      "“Folding into parent…” never cleared")
+        let undoFixup = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "toolbar-undo", "Undo Fixup")).firstMatch
+        XCTAssertTrue(undoFixup.waitForExistence(timeout: 30), "the toolbar Undo never read “Undo Fixup”")
+        XCTAssertTrue(app.waitUntilDisappears(app.historyRows(containing: TourFixture.tipSubject).firstMatch,
+                                              timeout: 30),
+                      "the map still shows “\(TourFixture.tipSubject)” after the fold")
         capture(.mapAfterFixup, window)
 
         // 11: the toolbar's Undo puts both commits back.
