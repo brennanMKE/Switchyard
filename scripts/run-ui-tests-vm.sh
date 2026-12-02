@@ -662,6 +662,8 @@ run_spike_if_selected 0618 Spike0618ContentModeLightUITests light map
 run_spike_if_selected 0618 Spike0618ContentModeDarkUITests dark map
 run_spike_if_selected 0619 Spike0619CommitViewLightUITests light changes
 run_spike_if_selected 0619 Spike0619CommitViewDarkUITests dark changes
+run_spike_if_selected 0630 Spike0630InspectorFullWidthLightUITests light
+run_spike_if_selected 0630 Spike0630InspectorFullWidthDarkUITests dark
 
 print ""
 if (( TEST_RC == 0 )); then

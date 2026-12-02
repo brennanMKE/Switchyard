@@ -1,11 +1,12 @@
 // FileInspectorView.swift
 //
-// #0517: the Detail pane's file inspector (guide §11 decision 39) — one
-// file's History (the commits that changed it, following renames) or its
-// Blame (each line's commit, author and date). It stays until its close
-// button or another selection replaces it; clicking a commit in it selects
-// that commit in the History pane beside it (`onOpenCommit`), so the two are
-// on screen together. `ContentView` owns the target; this view loads.
+// #0517: the file inspector (guide §11 decision 39) — one file's History
+// (the commits that changed it, following renames) or its Blame (each
+// line's commit, author and date). #0630 (guide §11 decision 50): a mode of
+// the content area, full width over the map like Quick View; its Map button
+// or Esc returns to the map, and clicking a loaded commit in it
+// (`onOpenCommit`) returns to the map with that commit selected.
+// `ContentView` owns the target; this view loads.
 
 import SwiftUI
 import YardGit
@@ -79,13 +80,13 @@ public struct FileInspectorView: View {
             .fixedSize()
             .help(target.blameUnavailable ?? "History or Blame")
             .accessibilityIdentifier("file-inspector-mode")
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(.borderless)
-            .help("Close")
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("file-inspector-close")
+            // #0630: back to the map, as Quick View's Map button does. Esc
+            // is this button's shortcut, so it works wherever focus is in
+            // the inspector (`ContentView` disables the map beneath).
+            Button("Map", systemImage: "chevron.backward", action: onClose)
+                .keyboardShortcut(.cancelAction)
+                .help("Return to the map (Esc)")
+                .accessibilityIdentifier("file-inspector-close")
         }
         .padding(8)
     }
