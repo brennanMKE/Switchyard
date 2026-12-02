@@ -15,18 +15,25 @@ final class Spike0457FetchPullUITests: XCTestCase {
         let fetch = app.remoteButton("fetch")
         XCTAssertTrue(fetch.waitForExistence(timeout: 10), "no Fetch button in the toolbar")
         XCTAssertTrue(fetch.isEnabled, "Fetch is disabled with a remote configured")
-        fetch.click()
+        // #0655: Fetch, Pull and Push sit under the "App Background Activity"
+        // banner (#0432). In the M10 run the Pull click at {875, 41} landed on
+        // the banner: no pull ran (status line "Last: Fetch", Edit ▸ "Undo
+        // Fetch"), so both later assertions failed. Each click dismisses the
+        // banner first and is retried once if it changed nothing.
         XCTAssertTrue(
-            app.text(containing: "1 behind \(UITestRemoteFixture.upstream)").waitForExistence(timeout: 60),
+            app.clickPastBanner(
+                fetch, until: app.text(containing: "1 behind \(UITestRemoteFixture.upstream)"),
+                timeout: 60, name: "fetch", test: self),
             "after Fetch the header does not say 1 behind")
 
         let pull = app.remoteButton("pull")
         XCTAssertTrue(pull.isEnabled, "Pull is disabled on a branch with an upstream")
-        pull.click()
+        XCTAssertTrue(
+            app.clickPastBanner(pull, until: app.text(containing: upToDate), timeout: 30,
+                                name: "pull", test: self),
+            "after Pull the header is not up to date")
         let pulled = app.historyRows(containing: UITestRemoteFixture.remoteSubject).firstMatch
         XCTAssertTrue(pulled.waitForExistence(timeout: 60), "Pull did not bring the remote commit into History")
-        XCTAssertTrue(app.text(containing: upToDate).waitForExistence(timeout: 30),
-                      "after Pull the header is not up to date")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "remote-pulled"
