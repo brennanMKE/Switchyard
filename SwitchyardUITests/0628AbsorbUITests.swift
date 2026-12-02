@@ -46,18 +46,27 @@ class Spike0628AbsorbSupport: XCTestCase {
         let targetRow = app.descendants(matching: .any)
             .matching(identifier: "absorb-target-\(target.prefix(7))").firstMatch
         XCTAssertTrue(targetRow.exists, "the preview does not name “stack one” (\(target.prefix(7)))")
-        XCTAssertTrue(app.staticTexts[HistoryFixture.stackOne].exists, "the preview does not show “stack one”")
+        // The header row is one combined element ("2e9f203, stack one"), so
+        // the subject is in its label or value, not a separate static text.
+        let subject = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@",
+                                  HistoryFixture.stackOne, HistoryFixture.stackOne)
+        XCTAssertTrue(app.descendants(matching: .any).matching(subject).firstMatch.exists,
+                      "the preview does not show “stack one”")
         XCTAssertEqual(repo.oid("stack"), tipBefore, "the preview rewrote the branch")
         XCTAssertEqual(repo.porcelain(), "M  s1.txt", "the preview changed the index")
         app.keepScreenshot(dark ? "0628-preview-dark" : "0628-preview-light", in: self)
 
         let confirm = app.buttons["absorb-confirm"]
-        XCTAssertEqual(confirm.title, "Fix Up 1 Hunk")
+        XCTAssertEqual(confirm.label, "Fix Up 1 Hunk")
         confirm.click()
 
         // Git after the fix-up: same four commits, s1.txt's change inside
         // "stack one", nothing left staged.
-        XCTAssertTrue(repo.wait { repo.oid("stack") != tipBefore && repo.porcelain().isEmpty },
+        // Absorb commits "fixup! stack one" and then rebases; stack moves and
+        // the index empties at the first step, so wait for the subjects too
+        // (#0658: the Dark run read git between the two).
+        XCTAssertTrue(repo.wait { repo.oid("stack") != tipBefore && repo.porcelain().isEmpty
+                                  && repo.subjects("stack") == subjectsBefore },
                       "the fix-up never landed: \(repo.porcelain())")
         XCTAssertEqual(repo.headBranch(), "stack")
         XCTAssertEqual(repo.subjects("stack"), subjectsBefore, "the fix-up added or lost a commit")

@@ -75,7 +75,8 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         XCTAssertTrue(button.waitForExistence(timeout: 30), "the preview offers no Stash & Undo")
         XCTAssertFalse(app.buttons["undo-preview-confirm"].exists, "the preview still offers Undo")
         let warning = app.staticTexts.matching(identifier: "undo-preview-warning").firstMatch
-        XCTAssertFalse(warning.label.contains("Stash them first"), "the warning reads “\(warning.label)”")
+        XCTAssertTrue(text(warning).contains("s4.txt"), "the warning reads “\(text(warning))”")
+        XCTAssertFalse(text(warning).contains("Stash them first"), "the warning reads “\(text(warning))”")
         keepScreen("0650-preview-\(appearance)")
         assertPopoverAppearance(popover, dark: dark)
         button.click()

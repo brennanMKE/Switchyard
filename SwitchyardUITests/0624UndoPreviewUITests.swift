@@ -41,7 +41,7 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
 
         // 1. The preview says what will happen, and Cancel does nothing.
         let popover = openPreview(app, list: list, row: rowTitle)
-        let lines = app.staticTexts.matching(identifier: "undo-preview-line").allElementsBoundByIndex.map(\.label)
+        let lines = app.staticTexts.matching(identifier: "undo-preview-line").allElementsBoundByIndex.map { text($0) }
         for expected in [
             "Move stack \(folded.prefix(7)) → \(oldTip.prefix(7))",
             "Commits that return: 2",
@@ -67,7 +67,7 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         _ = openPreview(app, list: list, row: rowTitle)
         let warning = app.staticTexts.matching(identifier: "undo-preview-warning").firstMatch
         XCTAssertTrue(warning.waitForExistence(timeout: 30), "the preview does not warn about s4.txt")
-        XCTAssertTrue(warning.label.contains("s4.txt"), "the warning reads “\(warning.label)”")
+        XCTAssertTrue(text(warning).contains("s4.txt"), "the warning reads “\(text(warning))”")
         // #0650: Stash & Undo takes Undo's place over a later edit.
         XCTAssertTrue(app.buttons["undo-preview-stash-and-undo"].waitForExistence(timeout: 10),
                       "the preview offers no Stash & Undo over a later edit")
@@ -101,11 +101,21 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         let heading = app.staticTexts.matching(identifier: "undo-preview-heading").firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 10), "choosing the row opened no preview",
                       file: file, line: line)
-        XCTAssertEqual(heading.label, "Undo Fixup will…", file: file, line: line)
+        XCTAssertEqual(text(heading), "Undo Fixup will…", file: file, line: line)
         let loaded = NSPredicate(format: "count > 0")
         let lines = app.staticTexts.matching(identifier: "undo-preview-line")
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: loaded, object: lines)], timeout: 30)
         return app.popovers.firstMatch
+    }
+
+    /// A static text's string. SwiftUI `Text` on macOS carries it in
+    /// `value` and leaves `label` empty (#0658: the VM read every preview
+    /// line as ""), so read `value` first and fall back to `label`.
+    @MainActor
+    func text(_ element: XCUIElement) -> String {
+        guard element.exists else { return "" }
+        if let value = element.value as? String, !value.isEmpty { return value }
+        return element.label
     }
 
     @MainActor
