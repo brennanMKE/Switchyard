@@ -48,7 +48,7 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
                       "the refusal does not name s4.txt in plain words")
         XCTAssertFalse(alertText(alert, contains: "Stash"), "the refusal advises a stash, which would not help")
         XCTAssertEqual(repo.oid("stack"), folded, "the refused undo moved stack")
-        XCTAssertEqual(repo.worktreeFile("s4.txt"), "edited after the fold\n", "the refused undo overwrote s4.txt")
+        XCTAssertEqual(repo.worktreeFile("s4.txt"), "edited after the fold", "the refused undo overwrote s4.txt")
         keepScreen("0625-later-changes-\(appearance)")
         alert.buttons["Show Changes"].click()
         XCTAssertTrue(app.waitUntilDisappears(alert, timeout: 10), "the alert stayed open after Show Changes")
