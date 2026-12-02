@@ -438,18 +438,20 @@ public struct ContentView: View {
             ToolbarItemGroup {
                 ForEach(RemoteOperation.allCases, id: \.self) { operation in
                     let reason = remoteDisabledReason(operation)
+                    // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
+                    let title = ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI)
                     Button {
                         runRemote(operation)
                     } label: {
-                        // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
-                        Label(ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI),
-                              systemImage: operation.systemImage)
+                        Label(title, systemImage: operation.systemImage)
                     }
-                    .help(reason ?? operation.title)
+                    .help(reason ?? title)
                     .disabled(reason != nil || isBusy || journalRunning)
                     .accessibilityIdentifier("toolbar-\(operation.rawValue)")
                 }
-                .labelStyle(.titleAndIcon)
+                // #0653: icon only, so the toolbar fits (`ToolbarLayout`);
+                // the title stays the accessibility label and the help.
+                .toolbarLabelMode(ToolbarLayout.remoteLabel)
             }
             // #0633: Open… moves from first to last; File ▸ Open… (⌘O) is
             // the primary way in.
@@ -459,7 +461,7 @@ public struct ContentView: View {
                 } label: {
                     Label("Open…", systemImage: "folder")
                 }
-                .labelStyle(.titleAndIcon)
+                .toolbarLabelMode(ToolbarLayout.openLabel)
                 .help("Open a repository")
                 .accessibilityIdentifier("toolbar-open")
             }
