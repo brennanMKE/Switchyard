@@ -416,6 +416,43 @@ extension XCUIApplication {
         staticTexts.matching(NSPredicate(
             format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch
     }
+
+    /// #0655 (#0432's trap): macOS posts an "App Background Activity"
+    /// banner over the top right of the guest's screen -- over the
+    /// toolbar's Fetch, Pull and Push -- some seconds after launch, at no
+    /// fixed time, and it stays up and takes clicks. Clicking the banner
+    /// itself dismisses it (it opens System Settings ▸ Login Items, measured
+    /// in #0432 with this query), and `activate()` brings the app back.
+    /// Only activates the app when no banner is up.
+    @MainActor
+    func dismissBackgroundActivityBanner() {
+        let banner = XCUIApplication(bundleIdentifier: "com.apple.notificationcenterui")
+            .groups.matching(NSPredicate(
+                format: "label BEGINSWITH %@", "Login Items, App Background Activity")).firstMatch
+        if banner.exists { banner.click() }
+        activate()
+    }
+
+    /// Clicks `button` until `shows` appears, at most twice, dismissing the
+    /// banner above before each click. A click that changes nothing fails
+    /// both attempts, so nothing is masked; each miss attaches a full-screen
+    /// screenshot `<name>-missed-N`.
+    @MainActor
+    func clickPastBanner(
+        _ button: XCUIElement, until shows: XCUIElement, timeout: TimeInterval,
+        name: String, test: XCTestCase
+    ) -> Bool {
+        for attempt in 1...2 {
+            dismissBackgroundActivityBanner()
+            button.click()
+            if shows.waitForExistence(timeout: timeout) { return true }
+            let missed = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            missed.name = "\(name)-missed-\(attempt)"
+            missed.lifetime = .keepAlways
+            test.add(missed)
+        }
+        return false
+    }
 }
 
 /// #0578: the merge fixture scripts/uitest-fixtures/make-merge-fixture.sh
