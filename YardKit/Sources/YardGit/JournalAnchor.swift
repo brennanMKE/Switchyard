@@ -189,6 +189,14 @@ public enum JournalAnchor {
     /// refused rather than reset. An entry without one is not guarded at the
     /// present — today's behaviour.
     public static let outcomeRefsTreeEntryName = "outcome-refs"
+    /// The stash Stash & Undo made in the restore that wrote this entry
+    /// (#0650, #0652), as a gitlink to the stash commit — the entry's own
+    /// stash list keeps that commit reachable. A later restore of an older
+    /// entry rewinds the stash list to that entry's, and puts back on top
+    /// every such stash recorded by an entry newer than its target that is
+    /// still listed, so a later Undo never takes the user's later changes
+    /// out of the list. Absent on every other entry.
+    public static let laterChangesStashTreeEntryName = "later-changes-stash"
 
     /// What one entry stores. Piece OIDs are produced by the snapshot
     /// primitives (#0027, #0151, #0152) and arrive here opaque; `write`
@@ -460,11 +468,13 @@ public enum JournalAnchor {
     /// `refs` (#0651) is stored as the `outcome-refs` blob. Either half may
     /// be nil, and only the halves given are replaced: a restore attaches
     /// its refs after the apply, when its worktree outcome is already
-    /// written.
+    /// written. `laterChangesStash` (#0652) is stored as the
+    /// `later-changes-stash` gitlink when given.
     @discardableResult
     static func attachOutcome(
         _ outcome: WorktreeSnapshot?,
         refs: RefSnapshot? = nil,
+        laterChangesStash: String? = nil,
         for id: JournalEntryID,
         in context: WorktreeContext,
         namespace: String = refPrefix,
@@ -489,6 +499,10 @@ public enum JournalAnchor {
                 command: "hash-object")
             replaced.insert(outcomeRefsTreeEntryName)
             added += "100644 blob \(blob)\t\(outcomeRefsTreeEntryName)\n"
+        }
+        if let laterChangesStash {
+            replaced.insert(laterChangesStashTreeEntryName)
+            added += "160000 commit \(laterChangesStash)\t\(laterChangesStashTreeEntryName)\n"
         }
         var treeLines = ""
         for line in try git.run(["ls-tree", current], workingDirectory: base).lines {
