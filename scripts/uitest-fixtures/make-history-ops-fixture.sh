@@ -65,6 +65,10 @@ cd "$dir/base"
 git config user.email uitest@example.invalid
 git config user.name 'Switchyard UI Test'
 git config commit.gpgsign false
+# #0668: no background gc/maintenance — a detached auto-maintenance writing
+# .git/objects/pack/.tmp-*.pack made `cp -R base` fail mid-copy in the VM.
+git config gc.auto 0
+git config maintenance.auto false
 
 # commit <subject> <file> <content> — write <file>, stage it, commit with
 # the next minute's date.
