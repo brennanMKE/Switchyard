@@ -615,6 +615,11 @@ returns an exit code, so a log never lands in an agent's context.
   milestone end.
 - **An issue is `resolved` when it is merged and its fast tests pass.** The milestone-end VM run is
   what closes the milestone; a spike that fails there files a new issue.
+- **A milestone-end VM failure is a signal, not just a bug** (Brennan, 2026-12-01). Each one is filed as
+  an issue whose deliverable includes **a fast unit test that fails on the regression** — reproduce it
+  below the UI. If it can't be reproduced without the UI, that is the second signal: the view is too
+  tightly coupled to the action it directs, so the fix first moves that logic into a pure, unit-tested
+  type the view calls, then guards it. The VM spike stays as the end-to-end check, not the only one.
 - **Read the verdict line, not a log.** `scripts/test.sh` exits 2 when no `Test run with` line
   appeared — nothing ran, which is a failure (#0157, #0180). `scripts/ui-test.sh` exits 2 when a
   selector matched no spike (a label word filters nothing yet the raw runner prints SUCCEEDED) and
