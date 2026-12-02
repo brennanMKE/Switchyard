@@ -661,6 +661,13 @@ public struct ContentView: View {
             ),
             presenting: journalFailure
         ) { refusal in
+            // #0650: an undo refused for later changes can stash them and
+            // undo, in one step.
+            if let steps = refusal.stashAndUndoSteps {
+                Button(JournalRefusal.stashAndUndoTitle) {
+                    runJournal(.undo, steps: steps, stashingLaterChanges: true)
+                }
+            }
             if let action = refusal.action {
                 Button(action.title) { followRefusal(action) }
             }
@@ -1275,6 +1282,7 @@ public struct ContentView: View {
             undoRows: JournalUndoList.rows(in: journalListing),
             undoRowsEnabled: !busy,
             performUndoSteps: { runJournal(.undo, steps: $0) },
+            performStashAndUndoSteps: { runJournal(.undo, steps: $0, stashingLaterChanges: true) },
             loadUndoPreview: { [repositoryPath] first, final in
                 try await loadUndoPreview(at: repositoryPath ?? "", firstStep: first, finalStep: final)
             },
@@ -1427,7 +1435,9 @@ public struct ContentView: View {
     /// note; a throw presents the engine's message; the listing is re-read
     /// on every path through `refreshAfterMutation`, so the titles stay
     /// current after the chain moves.
-    private func runJournal(_ kind: JournalMenuTarget.Kind, steps: Int = 1) {
+    private func runJournal(
+        _ kind: JournalMenuTarget.Kind, steps: Int = 1, stashingLaterChanges: Bool = false
+    ) {
         guard let repositoryPath, runningAction == nil, runningWorkingChange == nil,
               runningRemote == nil, runningStash == nil, runningRef == nil,
               runningRemoteAction == nil, !journalRunning
@@ -1440,8 +1450,12 @@ public struct ContentView: View {
         Task {
             defer { journalRunning = false }
             do {
+                // #0650: Stash & Undo names the stash after the operation.
+                let stashMessage = stashingLaterChanges
+                    ? JournalRefusal.stashMessage(operation: operation) : nil
                 let reports = kind == .undo
-                    ? try await undoJournal(at: repositoryPath, steps: steps)
+                    ? try await undoJournal(at: repositoryPath, steps: steps,
+                                            stashingLaterChanges: stashMessage)
                     : try await redoJournal(at: repositoryPath)
                 if let branch = reports.first(where: { $0.detachedFrom != nil })?.detachedFrom
                     ?? reports.flatMap(\.leftAlone).first {
@@ -1458,17 +1472,24 @@ public struct ContentView: View {
                     return newHead.isEmpty ? nil : newHead
                 }
                 noteStatus(kind == .undo
-                    ? StatusLine.undid(operation: operation)
+                    ? StatusLine.undid(operation: operation,
+                                       keptInStash: reports.contains { $0.stashed != nil })
                     : StatusLine.redid(operation: operation))
             } catch {
                 // #0623: a multi-step undo from the list says so in the
                 // title. #0625: a refusal says why in plain words.
-                journalFailure = JournalRefusal.make(
+                let refusal = JournalRefusal.make(
                     for: error, redo: kind == .redo, steps: steps, operation: operation)
                 // The traversal refused, so the chain is where it was — but
                 // the listing is cheap, and re-reading it keeps the titles
                 // honest if the journal moved while the menu was open.
                 journalListing = try? await loadJournalListing(at: repositoryPath)
+                // #0650: the alert's Stash & Undo re-enters `runJournal`,
+                // whose guard refuses while `journalRunning` is set — so it
+                // is cleared before the alert is presented (#0512), not left
+                // to the `defer`.
+                journalRunning = false
+                journalFailure = refusal
             }
         }
     }

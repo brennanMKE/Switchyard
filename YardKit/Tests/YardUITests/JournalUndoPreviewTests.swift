@@ -172,8 +172,8 @@ struct UndoPreviewTextTests {
             of: preview(laterChanges: ["one.txt"], remotes: []),
             boundary: row(3, "push", blocked: true), now: t0.addingTimeInterval(7200))
         #expect(lines.first == UndoPreviewLine(
-            "Undo will be refused: it would overwrite changes made after the last operation: one.txt. "
-                + "Stash them first.", .warning))
+            "Undo would overwrite changes made after the last operation: one.txt. "
+                + "Stash & Undo keeps them in a stash.", .warning))
         #expect(lines.map(\.text).suffix(2) == [
             "Undo stops at Push · 2 h: the remote keeps what it has", "No remotes"])
         #expect(lines.map(\.text).contains("Branches and tags: unchanged"))

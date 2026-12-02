@@ -78,9 +78,12 @@ public nonisolated enum StatusLine {
     }
 
     /// #0614: "Undid Fixup", linking Redo — after an Undo of `operation`.
-    public static func undid(operation: String?) -> StatusLineMessage {
-        StatusLineMessage(
-            text: JournalMenuTitles.name(of: operation).map { "Undid \($0)" } ?? "Undid the last step",
+    /// #0650: after Stash & Undo, `keptInStash` adds where the later
+    /// changes went.
+    public static func undid(operation: String?, keptInStash: Bool = false) -> StatusLineMessage {
+        let undid = JournalMenuTitles.name(of: operation).map { "Undid \($0)" } ?? "Undid the last step"
+        return StatusLineMessage(
+            text: keptInStash ? undid + " · your later changes are in a stash" : undid,
             link: .redo)
     }
 

@@ -118,18 +118,27 @@ public enum JournalUndo {
     /// Each step refuses with `JournalRestore.Error.laterChangesWouldBeOverwritten`
     /// when it would overwrite working-copy changes made after the last
     /// operation (#0622); `discardingLaterChanges` lifts that, for Abort only.
+    ///
+    /// **Stash & Undo (#0650).** With `stashingLaterChanges` (the stash's
+    /// message), those changes are stashed — only their paths — and the
+    /// undo runs, in the same step under the same lock: one traversal entry,
+    /// one Redo to reverse, and the stash stays in the list (`stash@{0}`,
+    /// `Report.stashed`). Nothing is stashed when the step would be refused
+    /// for any other reason, or when there are no later changes.
     @discardableResult
     public static func undo(
         steps: Int = 1,
         command: String? = nil,
         agent: JournalEntryMetadata.Agent? = nil,
         discardingLaterChanges: Bool = false,
+        stashingLaterChanges stashMessage: String? = nil,
         lockTimeout: Duration = .seconds(10),
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) throws -> [JournalRestore.Report] {
         try traverse(.undo, steps: steps, command: command, agent: agent,
                      discardingLaterChanges: discardingLaterChanges,
+                     stashMessage: stashMessage,
                      lockTimeout: lockTimeout, in: context, git: git)
     }
 
@@ -147,6 +156,7 @@ public enum JournalUndo {
     ) throws -> [JournalRestore.Report] {
         try traverse(.redo, steps: steps, command: command, agent: agent,
                      discardingLaterChanges: false,
+                     stashMessage: nil,
                      lockTimeout: lockTimeout, in: context, git: git)
     }
 
@@ -172,6 +182,7 @@ public enum JournalUndo {
         command: String?,
         agent: JournalEntryMetadata.Agent?,
         discardingLaterChanges: Bool,
+        stashMessage: String?,
         lockTimeout: Duration,
         in context: WorktreeContext,
         git: GitProcess
@@ -249,6 +260,7 @@ public enum JournalUndo {
                     agent: agent,
                     traversal: traversal,
                     discardingLaterChanges: discardingLaterChanges,
+                    stashingLaterChanges: stashMessage,
                     in: context,
                     git: git)
             }

@@ -320,11 +320,14 @@ public func loadJournalListing(at path: String) async throws -> JournalList.List
 ///   it — or `GitProcess.Failure` for anything else.
 @concurrent
 @discardableResult
-public func undoJournal(at path: String, steps: Int = 1) async throws -> [JournalRestore.Report] {
+public func undoJournal(
+    at path: String, steps: Int = 1, stashingLaterChanges stashMessage: String? = nil
+) async throws -> [JournalRestore.Report] {
     let context = try await WorktreeContext.resolve(path: path)
     // #0623: the toolbar list's "Undo N steps" is one walk under one lock;
-    // `JournalUndo` plans every step before it writes any.
-    return try JournalUndo.undo(steps: steps, in: context)
+    // `JournalUndo` plans every step before it writes any. #0650: Stash &
+    // Undo passes the stash's message; the engine stashes inside the walk.
+    return try JournalUndo.undo(steps: steps, stashingLaterChanges: stashMessage, in: context)
 }
 
 /// #0624: what undoing from `firstStep` back to `finalStep`'s entry would

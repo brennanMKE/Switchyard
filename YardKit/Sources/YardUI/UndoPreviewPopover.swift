@@ -103,9 +103,12 @@ public nonisolated enum UndoPreviewText {
                              now: Date) -> [UndoPreviewLine] {
         var lines: [UndoPreviewLine] = []
         if !preview.laterChanges.isEmpty {
+            // #0650: the popover's Stash & Undo button is the remedy, so
+            // the line no longer tells the user to stash by hand.
             lines.append(UndoPreviewLine(
-                "Undo will be refused: it would overwrite changes made after the last operation: "
-                    + preview.laterChanges.joined(separator: ", ") + ". Stash them first.",
+                "Undo would overwrite changes made after the last operation: "
+                    + preview.laterChanges.joined(separator: ", ")
+                    + ". Stash & Undo keeps them in a stash.",
                 .warning))
         }
         lines += preview.refMoves.map { UndoPreviewLine(line(for: $0)) }
@@ -152,6 +155,8 @@ struct UndoPreviewPopover: View {
     let boundary: JournalUndoRow?
     let load: (JournalEntryID, JournalEntryID) async throws -> JournalUndoPreview
     let confirm: () -> Void
+    /// #0650: undo with the later changes stashed first.
+    let stashAndConfirm: () -> Void
     let cancel: () -> Void
 
     @State private var preview: JournalUndoPreview?
@@ -184,10 +189,18 @@ struct UndoPreviewPopover: View {
                 Button("Cancel", action: cancel)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("undo-preview-cancel")
-                Button(UndoPreviewText.action(for: row), action: confirm)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canConfirm)
-                    .accessibilityIdentifier("undo-preview-confirm")
+                // #0650: later changes would be overwritten — Stash & Undo
+                // takes the Undo button's place.
+                if let preview, !preview.laterChanges.isEmpty {
+                    Button(JournalRefusal.stashAndUndoTitle, action: stashAndConfirm)
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("undo-preview-stash-and-undo")
+                } else {
+                    Button(UndoPreviewText.action(for: row), action: confirm)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!canConfirm)
+                        .accessibilityIdentifier("undo-preview-confirm")
+                }
             }
             .padding(.top, 4)
         }
