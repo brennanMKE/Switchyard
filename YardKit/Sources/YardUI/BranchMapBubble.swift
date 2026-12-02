@@ -177,7 +177,7 @@ struct BranchMapCommitBubble<Actions: View>: View {
         .frame(width: BranchMapBubbleLayout.width, alignment: .leading)
         .background(.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(nsColor: .separatorColor)))
-        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+        .shadow(color: Color(nsColor: .shadowColor).opacity(0.18), radius: 6, y: 2)
         // #0648: one element with the bubble's frame, so the VM spike can
         // check the whole bubble lies inside the map pane; its texts and
         // buttons stay separate children.

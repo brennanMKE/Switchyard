@@ -95,7 +95,8 @@ struct LaneGutterView: View {
             if row.parents.count > 1 {
                 var clearing = context
                 clearing.blendMode = .clear
-                clearing.fill(dot, with: .color(.black))
+                // #0640: `.clear` erases whatever the shading is, so name no colour.
+                clearing.fill(dot, with: .foreground)
                 context.stroke(dot, with: .color(color), lineWidth: 2)
             } else {
                 context.fill(dot, with: .color(color))

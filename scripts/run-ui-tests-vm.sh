@@ -714,6 +714,8 @@ run_spike_if_selected 0630 Spike0630InspectorFullWidthLightUITests light
 run_spike_if_selected 0630 Spike0630InspectorFullWidthDarkUITests dark
 run_spike_if_selected 0631 Spike0631SearchResultsLightUITests light map
 run_spike_if_selected 0631 Spike0631SearchResultsDarkUITests dark map
+run_spike_if_selected 0640 Spike0640AdaptiveColoursLightUITests light map
+run_spike_if_selected 0640 Spike0640AdaptiveColoursDarkUITests dark map
 
 # #0638: the screenshot tour runs only when asked for by name — through
 # scripts/screenshot-tour-vm.sh, which exports the repository it tours.
