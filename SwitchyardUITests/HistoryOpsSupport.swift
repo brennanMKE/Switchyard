@@ -63,20 +63,41 @@ extension XCUIApplication {
 
     /// Chooses Edit ▸ `title` (e.g. "Undo Merge"), asserting the item exists
     /// under that exact name — the journal entry's operation title.
+    ///
+    /// #0663: and waits for it to be enabled. The app disables Undo/Redo
+    /// while a traversal runs and while it reloads after one
+    /// (`JournalMenu.undoDisabledReason(busy:)`), and the git ref moves
+    /// before that reload ends — so a spike that clicks as soon as git shows
+    /// the previous step can find the item disabled, and clicking a disabled
+    /// menu item does nothing. A menu validates its items when it opens, so
+    /// a disabled sighting closes the menu and opens it again.
     @MainActor
     func chooseEditMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        menuBars.menuBarItems["Edit"].click()
-        let item = menuBars.menuItems[title]
-        let present = item.waitForExistence(timeout: 10)
-        if !present {
-            // Name what the Edit menu does offer, so a renamed title is obvious.
-            let offered = menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Undo'"))
-                .allElementsBoundByIndex.map(\.title)
+        let deadline = Date().addingTimeInterval(30)
+        while true {
+            menuBars.menuBarItems["Edit"].click()
+            let item = menuBars.menuItems[title]
+            let present = item.waitForExistence(timeout: 10)
+            if !present {
+                // Name what the Edit menu does offer, so a renamed title is obvious.
+                let offered = menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Undo'"))
+                    .allElementsBoundByIndex.map(\.title)
+                typeKey(.escape, modifierFlags: [])
+                XCTFail("the Edit menu offers no “\(title)”; it offers \(offered)", file: file, line: line)
+                return
+            }
+            if item.isEnabled {
+                item.click()
+                return
+            }
+            let state = item.debugDescription
             typeKey(.escape, modifierFlags: [])
-            XCTFail("the Edit menu offers no “\(title)”; it offers \(offered)", file: file, line: line)
-            return
+            if Date() >= deadline {
+                XCTFail("Edit ▸ “\(title)” stayed disabled for 30 s: \(state)", file: file, line: line)
+                return
+            }
+            usleep(500_000)
         }
-        item.click()
     }
 
     /// A button in the front window by its exact label or title. Scoped to
