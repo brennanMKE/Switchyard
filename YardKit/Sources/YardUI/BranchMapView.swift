@@ -52,6 +52,9 @@ struct BranchMapView: View {
     @State private var isBubbleDismissed = false
     /// #0608: the map takes focus back when Quick View opens or closes.
     @FocusState private var isFocused: Bool
+    /// #0626: what Fixup would rewrite, while the pointer is over the
+    /// bubble's enabled Fixup button; `nil` otherwise.
+    @State private var fixupPreview: BranchMapFixupPreview.Plan?
 
     var body: some View {
         let content = BranchMapGeometry.contentSize(layout)
@@ -91,7 +94,26 @@ struct BranchMapView: View {
                         node: CGPoint(x: center.x, y: center.y + BranchMapGeometry.headerHeight),
                         tracker: scrollTracker,
                         items: bubbleItems(for: selection),
-                        onAction: { runBubbleAction($0, on: selection) })
+                        onAction: { runBubbleAction($0, on: selection) },
+                        onHover: { previewBubbleAction($0, hovering: $1, on: selection) })
+                }
+            }
+            // #0626: the fixup preview -- a bracket from the selected commit
+            // to its parent, and a ring on every commit that gets a new id.
+            // Drawn only for the selection whose bubble is showing, so a
+            // preview left behind by a vanished button draws nothing.
+            .overlay(alignment: .topLeading) {
+                if let plan = fixupPreview, plan.commit == selection, !isBubbleDismissed,
+                   let marks = BranchMapFixupPreview.marks(
+                       plan, nodes: nodeRowByOid.mapValues(\.point)) {
+                    BranchMapFixupPreviewOverlay(
+                        marks: marks,
+                        label: BranchMapFixupPreview.bracketLabel(
+                            commit: entriesByOid[plan.commit]?.subject ?? plan.commit,
+                            parent: entriesByOid[plan.parent]?.subject ?? plan.parent,
+                            rewrittenCount: plan.rewritten.count),
+                        ringLabel: { "New ID: " + (entriesByOid[$0]?.subject ?? $0) })
+                    .padding(.top, BranchMapGeometry.headerHeight)
                 }
             }
         }
@@ -115,6 +137,7 @@ struct BranchMapView: View {
         }
         .onChange(of: selection) { _, _ in
             isBubbleDismissed = false
+            fixupPreview = nil
         }
         .onChange(of: focusRequest) { _, request in
             guard let request, let node = nodeRowByOid[request.oid] else { return }
@@ -155,6 +178,7 @@ struct BranchMapView: View {
             guard BranchMapKeys.firesFixup(press.modifiers), let selection,
                   bubbleItems(for: selection).contains(where: { $0.kind == .commit(.fixupIntoParent) && $0.isEnabled })
             else { return .ignored }
+            fixupPreview = nil
             perform?(.fixupIntoParent, selection)
             return .handled
         }
@@ -204,10 +228,24 @@ struct BranchMapView: View {
     }
 
     private func runBubbleAction(_ kind: BranchMapBubbleActions.Kind, on oid: String) {
+        // #0626: the commits the preview names are about to be replaced.
+        fixupPreview = nil
         switch kind {
         case .commit(let action): perform?(action, oid)
         case .quickView: quickView?.wrappedValue = true
         }
+    }
+
+    /// #0626: the pointer over the bubble's Fixup button previews the fold;
+    /// leaving it, or a disabled Fixup, clears the preview.
+    private func previewBubbleAction(_ kind: BranchMapBubbleActions.Kind, hovering: Bool, on oid: String) {
+        guard kind == .commit(.fixupIntoParent) else { return }
+        guard hovering, bubbleItems(for: oid).contains(where: { $0.kind == kind && $0.isEnabled }) else {
+            fixupPreview = nil
+            return
+        }
+        fixupPreview = BranchMapFixupPreview.plan(
+            commit: oid, head: headOid, parents: { entriesByOid[$0]?.parents })
     }
 
     private func scroll(to node: BranchMapLayout.Node, content: CGSize) {
