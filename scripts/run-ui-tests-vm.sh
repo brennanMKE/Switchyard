@@ -472,7 +472,7 @@ tart exec "$CLONE" /bin/zsh -lc \
   # here, before the runner starts. A failure is logged, not fatal: the
   # spike's luminance check is what fails the run.
   if [[ "$label" == spike-0649-*-(light|dark) ]]; then
-    tart exec "$CLONE" /bin/zsh -lc "xcrun clang -o /tmp/set-appearance $GUEST_SRC/scripts/uitest-fixtures/set-appearance.c && /tmp/set-appearance ${label##*-}" \
+    tart exec "$CLONE" /bin/zsh -lc "mkdir -p $GUEST_SRC/build && xcrun clang -o $GUEST_SRC/build/set-appearance $GUEST_SRC/scripts/uitest-fixtures/set-appearance.c && $GUEST_SRC/build/set-appearance ${label##*-}" \
       || log "[$label] WARNING: could not switch the guest to ${label##*-} — the spike's luminance check will fail"
   fi
   local actual_branch
