@@ -56,6 +56,11 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         stashAndUndo.click()
         XCTAssertTrue(app.waitUntilDisappears(alert, timeout: 10), "the alert stayed open after Stash & Undo")
         repo.assertRestored(to: before, "Stash & Undo did not restore stack and a clean s4.txt")
+        // #0673: the refs land before the restore rewinds the stash list and
+        // stores this stash back on top (JournalRestore 8d, 8d'), so the
+        // list is read only once the traversal has returned -- the toolbar
+        // Redo is retitled when the listing reloads after it.
+        XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after Stash & Undo")
         XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip", "s4.txt is not the pre-fold file")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 1, "not exactly one stash")
         XCTAssertEqual(repo.git("show", "stash@{0}:s4.txt"), "edited after the fold",
@@ -64,7 +69,6 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
                       "the stash is not named after the fold: \(repo.git("stash", "list"))")
 
         // 2. Redo: the fold is back, the edit stays in the stash.
-        XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after Stash & Undo")
         XCTAssertTrue(
             app.clickPastBanner(redo, until: toolbarButton(app, "toolbar-undo", labelled: "Undo Fixup"),
                                 timeout: 30, name: "redo-fixup", test: self),
@@ -88,6 +92,9 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         assertPopoverAppearance(popover, dark: dark)
         button.click()
         repo.assertRestored(to: before, "the preview's Stash & Undo did not restore stack")
+        // #0673: as in part 1 -- after Redo there was nothing to redo, so
+        // "Redo Fixup" means this traversal has returned.
+        XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after the preview's Stash & Undo")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 2, "not two stashes")
         XCTAssertEqual(repo.git("show", "stash@{0}:s4.txt"), "edited again", "stash@{0} is not the new edit")
         app.dismissBackgroundActivityBanner()
