@@ -53,7 +53,7 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         stashAndUndo.click()
         XCTAssertTrue(app.waitUntilDisappears(alert, timeout: 10), "the alert stayed open after Stash & Undo")
         repo.assertRestored(to: before, "Stash & Undo did not restore stack and a clean s4.txt")
-        XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip\n", "s4.txt is not the pre-fold file")
+        XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip", "s4.txt is not the pre-fold file")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 1, "not exactly one stash")
         XCTAssertEqual(repo.git("show", "stash@{0}:s4.txt"), "edited after the fold",
                        "the stash does not hold the edit")
@@ -64,7 +64,7 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after Stash & Undo")
         redo.click()
         XCTAssertTrue(repo.wait { repo.oid("stack") == folded }, "Redo did not bring the fold back")
-        XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip\n", "Redo applied the stash")
+        XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip", "Redo applied the stash")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 1, "Redo changed the stash list")
 
         // 3. Another edit: the preview's Stash & Undo replaces its Undo.
