@@ -249,8 +249,9 @@ public struct ContentView: View {
     @State private var journalRunning = false
 
     /// #0393: set when a journal traversal throws — presented as the
-    /// failure alert, with the engine's message.
-    @State private var journalFailure: CommitActionFailure?
+    /// failure alert. #0625: in plain words, with Show in Map or Show
+    /// Changes when the refusal names a moved ref or later edits.
+    @State private var journalFailure: JournalRefusal?
 
     /// #0393: the not-clean traversal report's note — a branch a sibling
     /// worktree has checked out was left as it is — presented as an
@@ -628,17 +629,22 @@ public struct ContentView: View {
             Button("OK", role: .cancel) {}
         }
         // #0393: a failed traversal — a lock timeout, a cross-tool refusal —
-        // names the engine's message.
+        // names the engine's message. #0625: a moved ref or later edits in
+        // plain words, with the button that goes to them.
         .alert(
             journalFailure?.title ?? "",
             isPresented: Binding(
                 get: { journalFailure != nil },
                 set: { if !$0 { journalFailure = nil } }
-            )
-        ) {
+            ),
+            presenting: journalFailure
+        ) { refusal in
+            if let action = refusal.action {
+                Button(action.title) { followRefusal(action) }
+            }
             Button("OK", role: .cancel) {}
-        } message: {
-            Text(journalFailure?.message ?? "")
+        } message: { refusal in
+            Text(refusal.message)
         }
     }
 
@@ -1433,16 +1439,41 @@ public struct ContentView: View {
                     ? StatusLine.undid(operation: operation)
                     : StatusLine.redid(operation: operation))
             } catch {
-                journalFailure = CommitActionFailure(
-                    // #0623: a multi-step undo from the list says so.
-                    title: kind == .redo ? "Couldn’t Redo"
-                        : steps > 1 ? "Couldn’t Undo \(steps) Steps" : "Couldn’t Undo",
-                    message: String(describing: error))
+                // #0623: a multi-step undo from the list says so in the
+                // title. #0625: a refusal says why in plain words.
+                journalFailure = JournalRefusal.make(
+                    for: error, redo: kind == .redo, steps: steps, operation: operation)
                 // The traversal refused, so the chain is where it was — but
                 // the listing is cheap, and re-reading it keeps the titles
                 // honest if the journal moved while the menu was open.
                 journalListing = try? await loadJournalListing(at: repositoryPath)
             }
+        }
+    }
+
+    /// #0625: the refusal alert's button. Show in Map re-reads the
+    /// repository first — another tool moved the ref, so the map is stale —
+    /// then selects the ref's tip and scrolls to it, as clicking it in the
+    /// sidebar does. Show Changes opens the Commit view.
+    private func followRefusal(_ action: JournalRefusal.Action) {
+        switch action {
+        case let .showInMap(ref):
+            Task {
+                await refreshAfterMutation { _, _ in nil }
+                let oid = ref == "HEAD"
+                    ? summary?.whereAmI.rawHead
+                    : sidebar?.refs.refs.first(where: { $0.name == ref })?.oid
+                guard let oid, !oid.isEmpty else { return }
+                selectContentMode(.map)
+                selectedRef = ref == "HEAD" ? nil : ref
+                selectedResolution = nil
+                selectedStash = nil
+                fileInspector = nil
+                selectedCommit = oid
+                historyScrollRequest = HistoryScrollRequest(oid: oid)
+            }
+        case .showChanges:
+            selectContentMode(.commit)
         }
     }
 
