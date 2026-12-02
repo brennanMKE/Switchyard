@@ -68,7 +68,10 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         let warning = app.staticTexts.matching(identifier: "undo-preview-warning").firstMatch
         XCTAssertTrue(warning.waitForExistence(timeout: 30), "the preview does not warn about s4.txt")
         XCTAssertTrue(warning.label.contains("s4.txt"), "the warning reads “\(warning.label)”")
-        XCTAssertFalse(app.buttons["undo-preview-confirm"].isEnabled, "Undo is enabled over a later edit")
+        // #0650: Stash & Undo takes Undo's place over a later edit.
+        XCTAssertTrue(app.buttons["undo-preview-stash-and-undo"].waitForExistence(timeout: 10),
+                      "the preview offers no Stash & Undo over a later edit")
+        XCTAssertFalse(app.buttons["undo-preview-confirm"].exists, "Undo is offered over a later edit")
         keepScreen("0624-undo-preview-refused-\(dark ? "dark" : "light")")
         app.buttons["undo-preview-cancel"].click()
         XCTAssertNoThrow(try "tip\n".write(toFile: edited, atomically: true, encoding: .utf8))

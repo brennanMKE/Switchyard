@@ -269,6 +269,20 @@ entry, so the next undo undoes the stash; and an unjournaled `git stash push` fo
 loses the new stash from the list, because restore rewinds the stash list to the target's
 (both measured 2026-12-01). The "stash them first" offer needs one engine operation (#0624/#0625).
 
+**Stash & Undo (#0650) is that operation.** `JournalUndo.undo(stashingLaterChanges: message)`
+runs the same restore; where the check above would refuse, it instead runs `git stash push
+--include-untracked -m <message> -- <the refused paths>` — only those paths, each as a
+`:(literal)` pathspec, so the operation's own uncommitted changes stay for the undo to take back —
+after every other refusal (guard, sibling, missing objects), so a refused undo stashes nothing. It
+then captures the present again, so the pre-restore entry is the operation's outcome *with the
+stash listed*, and after rewinding the stash list to the target's it puts the stash back on top
+with `git stash store` (`Report.stashed`). One traversal entry, one Redo to reverse; Redo returns
+the operation and leaves the edits in the stash. A file both the operation and the user changed
+goes into the stash whole — after undoing a stash pop, the popped content is in both stashes.
+**Known gap (#0652):** a *later* restore of an entry older than the stash — another Undo after a
+Redo, or a deeper Undo — rewinds the list and the stash leaves it (still reachable through the
+journal; Redo brings it back).
+
 ### Pruning
 
 Journal entries expire on a count limit and an age limit, both configurable, defaulting to

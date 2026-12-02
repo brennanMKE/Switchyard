@@ -115,16 +115,23 @@ public enum JournalRestore {
         /// §11 decision 23). Empty in the ordinary case. `HEAD`'s own
         /// equivalent is `detachedFrom`.
         public let leftAlone: [String]
+        /// #0650: the stash commit holding the later changes this restore
+        /// stashed instead of refusing (`stashingLaterChanges`) — listed as
+        /// `stash@{0}` once the restore finished. Nil when nothing was
+        /// stashed, which is the ordinary case.
+        public let stashed: String?
 
         public init(entry: JournalAnchor.Entry, restored: [Piece],
                     notRestored: [Omission], checkpoint: JournalAnchor.Entry,
-                    detachedFrom: String? = nil, leftAlone: [String] = []) {
+                    detachedFrom: String? = nil, leftAlone: [String] = [],
+                    stashed: String? = nil) {
             self.entry = entry
             self.restored = restored
             self.notRestored = notRestored
             self.checkpoint = checkpoint
             self.detachedFrom = detachedFrom
             self.leftAlone = leftAlone
+            self.stashed = stashed
         }
     }
 
@@ -216,6 +223,7 @@ public enum JournalRestore {
         bypassGuard: Bool = false,
         allowDifferentWorktree: Bool = false,
         discardingLaterChanges: Bool = false,
+        stashingLaterChanges stashMessage: String? = nil,
         lockTimeout: Duration = .seconds(10),
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
@@ -230,6 +238,7 @@ public enum JournalRestore {
                 bypassGuard: bypassGuard,
                 allowDifferentWorktree: allowDifferentWorktree,
                 discardingLaterChanges: discardingLaterChanges,
+                stashingLaterChanges: stashMessage,
                 in: context,
                 git: git)
         }
@@ -256,6 +265,7 @@ public enum JournalRestore {
         bypassGuard: Bool = false,
         allowDifferentWorktree: Bool = false,
         discardingLaterChanges: Bool = false,
+        stashingLaterChanges stashMessage: String? = nil,
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) throws -> Report {
@@ -301,11 +311,12 @@ public enum JournalRestore {
         // sequencer together, so the pre-restore entry written at step 7
         // from these same values can never describe less than what undo,
         // redo and explicit restore are about to overwrite (#0200).
-        let current = try RefSnapshot.capture(in: context, git: git)
-        let currentIndex = try IndexSnapshot.capture(in: context, git: git)
-        let currentWorktree = try WorktreeSnapshot.capture(in: context, git: git)
+        // `var`: #0650's step 6b stashes later changes and captures again.
+        var current = try RefSnapshot.capture(in: context, git: git)
+        var currentIndex = try IndexSnapshot.capture(in: context, git: git)
+        var currentWorktree = try WorktreeSnapshot.capture(in: context, git: git)
         let currentSequencer = try SequencerSnapshot.capture(in: context, git: git)
-        let currentStash = try StashSnapshot.capture(in: context, git: git)
+        var currentStash = try StashSnapshot.capture(in: context, git: git)
 
         // Hoisted above `applied`: both the head-detach transformation below
         // and the disturbance check (step 5) need the same worktree listing,
@@ -416,6 +427,9 @@ public enum JournalRestore {
             : snapshot(in: targetSlots,
                        commit: JournalAnchor.worktreeCommitTreeEntryName,
                        untracked: JournalAnchor.untrackedTreeEntryName)
+        // #0650: with `stashingLaterChanges`, the paths are stashed at
+        // step 6b instead — once every other refusal has had its say.
+        var laterPaths: [String] = []
         if !discardingLaterChanges,
            let targetWorktree,
            newestEntry != nil,
@@ -423,11 +437,11 @@ public enum JournalRestore {
                in: newestSlots,
                commit: JournalAnchor.outcomeWorktreeCommitTreeEntryName,
                untracked: JournalAnchor.outcomeUntrackedTreeEntryName) {
-            let paths = try laterChanges(
+            laterPaths = try laterChanges(
                 since: outcome, current: currentWorktree, restoring: targetWorktree,
                 at: base, git: git)
-            guard paths.isEmpty else {
-                throw Error.laterChangesWouldBeOverwritten(paths: paths)
+            guard laterPaths.isEmpty || stashMessage != nil else {
+                throw Error.laterChangesWouldBeOverwritten(paths: laterPaths)
             }
         }
 
@@ -462,6 +476,29 @@ public enum JournalRestore {
         let missing = try missingObjects(in: toApply, at: base, git: git)
         guard missing.isEmpty else {
             throw Error.unrestorableObjects(missing: missing)
+        }
+
+        // 6b. Stash & Undo (#0650): the later changes go into a stash —
+        // only the paths step 4b named, so the operation's own uncommitted
+        // changes stay for the restore to take back — and the present is
+        // captured again, so step 7's entry is the repository as this
+        // restore actually replaces it: the operation's outcome with the
+        // stash listed. Redo returns there; the edits stay in the stash.
+        // After every refusal above, so a refused restore stashes nothing.
+        // `:(literal)` because a file name may hold `*` or `?` (measured:
+        // git 2.54.0 stashes `n*ew.txt` by name, an untracked file and a
+        // deletion included, in both ref formats).
+        var stashed: StashSnapshot.Entry?
+        if let stashMessage, !laterPaths.isEmpty {
+            try git.run(["stash", "push", "--quiet", "--include-untracked",
+                         "--message", stashMessage, "--"]
+                        + laterPaths.map { ":(literal)" + $0 },
+                        workingDirectory: base)
+            currentStash = try StashSnapshot.capture(in: context, git: git)
+            stashed = currentStash.entries.first
+            current = try RefSnapshot.capture(in: context, git: git)
+            currentIndex = try IndexSnapshot.capture(in: context, git: git)
+            currentWorktree = try WorktreeSnapshot.capture(in: context, git: git)
         }
 
         // 7. The pre-restore entry, from the same capture the checks ran
@@ -565,6 +602,16 @@ public enum JournalRestore {
                 restored.append(.stash)
             }
         }
+        // 8d'. Step 8d rewound the list to the target's, which never had
+        // the stash step 6b made: put it back on top with its own message
+        // (#0650). Skipped when it is still listed — a target from before
+        // #0490 leaves the list alone.
+        if let stashed,
+           try !StashSnapshot.capture(in: context, git: git).entries.contains(where: { $0.oid == stashed.oid }) {
+            try git.run(["stash", "store", "--quiet", "--message", stashed.message, stashed.oid],
+                        workingDirectory: base)
+            if !restored.contains(.stash) { restored.append(.stash) }
+        }
 
         // 8e. The refs this restore left behind, on its own entry (#0651):
         // after a redo back to the present, that entry is the newest, and
@@ -587,7 +634,8 @@ public enum JournalRestore {
             notRestored: omissions(of: metadata.captured, restored: restored),
             checkpoint: recordedCheckpoint,
             detachedFrom: headDetach.detachedFrom,
-            leftAlone: leftAlone)
+            leftAlone: leftAlone,
+            stashed: stashed?.oid)
     }
 
     // MARK: - Pieces
