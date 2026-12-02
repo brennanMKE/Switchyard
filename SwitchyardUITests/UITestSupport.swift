@@ -210,6 +210,10 @@ enum UITestChangesFixture {
     static let repositoryPath = "/Users/admin/uitest-changes-repo"
     /// The fixture's one commit.
     static let baseSubject = "changes base commit"
+    /// The branch it is on (`make-changes-fixture.sh`'s `--initial-branch`).
+    static let branch = "changes-main"
+    /// #0620: the Commit button's title on that branch.
+    static let commitTitle = "Commit to changes-main"
     /// Two unstaged hunks (lines 2 and 18 edited).
     static let tracked = "tracked.txt"
     /// Modified and staged.

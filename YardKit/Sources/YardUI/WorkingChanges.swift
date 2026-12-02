@@ -240,6 +240,15 @@ public nonisolated struct CommitDraft: Equatable, Sendable {
     /// the editor holds `HEAD`'s message, which is read again next time.
     public var savedText: String { isAmending ? setAside : message }
 
+    /// #0620: the button's title. Committing names the branch the commit
+    /// goes to ("Commit to main"); a detached `HEAD` has none to name.
+    /// Amending keeps "Amend": the checkbox beside it already says what.
+    public func buttonTitle(branch: String?) -> String {
+        if isAmending { return "Amend" }
+        guard let branch else { return "Commit" }
+        return "Commit to \(branch)"
+    }
+
     /// What the button sends.
     public var change: WorkingChange {
         isAmending ? .amend(message: message) : .commit(message: message)

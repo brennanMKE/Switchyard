@@ -30,7 +30,7 @@ final class Spike0466AmendUITests: XCTestCase {
         XCTAssertEqual(button.label, "Amend", "the button does not read Amend")
         amend.click()
         XCTAssertEqual(message.value as? String, "0466 draft", "turning Amend off lost the draft")
-        XCTAssertEqual(button.label, "Commit")
+        XCTAssertEqual(button.label, UITestChangesFixture.commitTitle)
 
         amend.click()
         message.click()
@@ -44,7 +44,7 @@ final class Spike0466AmendUITests: XCTestCase {
         XCTAssertTrue(app.waitUntilDisappears(base, timeout: 30),
                       "the replaced commit is still in History: Amend added a commit")
         XCTAssertTrue(app.waitUntilDisappears(staged, timeout: 30), "staged.txt is still staged")
-        XCTAssertEqual(button.label, "Commit", "the checkbox stayed on after the amend")
+        XCTAssertEqual(button.label, UITestChangesFixture.commitTitle, "the checkbox stayed on after the amend")
 
         let done = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         done.name = "changes-amend-done"

@@ -1,6 +1,6 @@
 import XCTest
 
-/// #0471: Discard Changes… on a row and Discard All… on the Changes header
+/// #0471: Discard Changes… on a row and Discard All… in the Changes header's ⋯ menu
 /// each ask first; Cancel changes nothing, Discard throws the unstaged
 /// changes away and leaves the staged file alone, and Edit ▸ Undo Discard
 /// brings them back, one discard per Undo.
@@ -46,7 +46,11 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
         XCTAssertTrue(app.waitUntilDisappears(gone, timeout: 30), "Discard left gone.txt in Changes")
 
         // Everything left, confirmed: the staged file stays staged.
-        app.buttons["discard-all"].click()
+        // #0620: Discard All… lives in the Changes header's ⋯ menu.
+        app.menuButtons["changes-more-menu"].click()
+        let discardAll = app.menuItems["Discard All…"]
+        XCTAssertTrue(discardAll.waitForExistence(timeout: 10), "the ⋯ menu has no Discard All…")
+        discardAll.click()
         XCTAssertTrue(discard.waitForExistence(timeout: 10), "Discard All… asked nothing")
         XCTAssertTrue(app.staticTexts["Discard changes to 2 files?"].exists,
                       "Discard All… does not name the two remaining files")
