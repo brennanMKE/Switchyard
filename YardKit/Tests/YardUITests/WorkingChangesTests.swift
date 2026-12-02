@@ -384,3 +384,14 @@ func performStagesUnstagesAndDiscardsLines(format: FixtureRepository.RefFormat) 
     // Gone from both lists.
     #expect(changes.sideShowing(path: "committed.txt", staged: true) == nil)
 }
+
+@Test func theCommitButtonNamesTheBranchItCommitsTo() {
+    var draft = CommitDraft(message: "m")
+    #expect(draft.buttonTitle(branch: "main") == "Commit to main")
+    #expect(draft.buttonTitle(branch: "feature/x") == "Commit to feature/x")
+    // Detached HEAD: no branch to name.
+    #expect(draft.buttonTitle(branch: nil) == "Commit")
+    draft.setAmending(true, headMessage: "head")
+    #expect(draft.buttonTitle(branch: "main") == "Amend")
+    #expect(draft.buttonTitle(branch: nil) == "Amend")
+}
