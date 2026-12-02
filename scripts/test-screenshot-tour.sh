@@ -59,6 +59,26 @@ check "reports a PNG that is not a screen" "$(tour_missing "$work/out")" "unexpe
 rm "$work/out/99-stray.png"
 check "a complete tour reports nothing" "$(tour_missing "$work/out")" ""
 
+# #0649: GitUp's screens, its plan rows and the dry run.
+(( $+functions[tour_plan] )) || { print -r -- "FAIL: could not load tour_plan from $SCRIPT"; exit 1; }
+mkdir -p "$work/gitup"
+for name in ${GITUP_SCREENS[1,-2]}; do print -r -- png > "$work/gitup/$name.png"; done
+gitup_only=(${GITUP_SCREENS:|TOUR_SCREENS})
+check "GitUp's screens are named after Switchyard's" "${(j: :)gitup_only}" ""
+check "reports GitUp's missing last screen" "$(tour_missing "$work/gitup" GITUP_SCREENS)" "missing ${GITUP_SCREENS[-1]}.png"
+print -r -- png > "$work/gitup/05-blame.png"
+print -r -- png > "$work/gitup/${GITUP_SCREENS[-1]}.png"
+check "a Switchyard-only screen is unexpected for GitUp" "$(tour_missing "$work/gitup" GITUP_SCREENS)" "unexpected 05-blame.png"
+check "plans Switchyard alone by default" "$(tour_plan switchyard | tr '\n' '|')" \
+  "tour|light spike-0638-tour-light TOUR_SCREENS|dark spike-0638-tour-dark TOUR_SCREENS|"
+check "plans GitUp alone" "$(tour_plan gitup | tr '\n' '|')" \
+  "tour-gitup|gitup-light spike-0649-tour-gitup-light GITUP_SCREENS|gitup-dark spike-0649-tour-gitup-dark GITUP_SCREENS|"
+check "plans both apps as four runs" "$(tour_plan both | sed -n '1p;2,$s/ .*//p' | tr '\n' '|')" "tour-both|light|dark|gitup-light|gitup-dark|"
+dry="$(GITUP_APP=/Applications/GitUp.app zsh "$SCRIPT" --app gitup --repo "${SCRIPT:h:h}" --dry-run "$work/dry" 2>&1)" || true
+check "the dry run names the GitUp filter" "$(print -r -- "$dry" | grep -c 'run-ui-tests-vm.sh tour-gitup$')" "1"
+check "the dry run lists both GitUp destinations" "$(print -r -- "$dry" | grep -c "→ $work/dry/gitup-")" "2"
+check "the dry run starts no VM" "$(ls "${SCRIPT:h:h}/build/ui-tests-export" 2>/dev/null | grep -c "$$" || true)" "0"
+
 if (( failures )); then
   print -r -- "test-screenshot-tour: $failures FAILED"
   exit 1
