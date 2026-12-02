@@ -28,9 +28,9 @@ import Foundation
 ///    journal says the repository currently matches (#0166, scoped per
 ///    #0044/#0172) — never the target's: the diff between the target and now
 ///    is the journal's own recorded history, which restore exists to
-///    traverse. At present (cursor nil) the journal claims nothing about the
-///    live state and there is no recorded belief to verify, so the guard has
-///    nothing to check; the pre-restore entry is what makes that safe.
+///    traverse. At present (cursor nil) the belief is the refs the newest
+///    entry's operation left behind (`outcome-refs`, #0651); an entry
+///    written before #0651 records none, and the present is then unguarded.
 /// 5. **The sibling-disturbance check** (#0173) on the snapshot being
 ///    applied, regardless of `bypassGuard` — it answers a question the guard
 ///    cannot (it names the worktree), and `update-ref` would wreck the
@@ -345,16 +345,37 @@ public enum JournalRestore {
             in: candidate, worktrees: worktrees, callerPath: context.topLevel)
         let applied = headDetach.snapshot
 
-        // 4. The cross-tool guard, against the cursor's snapshot. A
-        // cursor naming a pruned entry (possible only once its chain's
-        // protection expired, #0044 decision 5) has no snapshot left to
-        // verify and degrades to the present case.
-        if !bypassGuard,
-           let cursor = try JournalWorktreeScope.state(
-               of: nodes, in: context.worktreeName).cursor,
-           entries.contains(where: { $0.id == cursor }) {
-            let believed = try refsSnapshot(of: cursor, at: base, git: git)
+        // The newest entry recorded in this worktree: its outcome is what
+        // the repository is believed to look like at the present — refs for
+        // step 4 (#0651), files for step 4b (#0622).
+        let newestEntry = nodes.last(where: { $0.worktree == context.worktreeName })
+            .flatMap { newest in entries.first(where: { $0.id == newest.node.id }) }
+        let newestSlots = try newestEntry.map { try anchoredSlots(of: $0, at: base, git: git) } ?? [:]
 
+        // 4. The cross-tool guard, against the cursor's snapshot — or, at
+        // the present (no cursor), against the refs the newest entry's
+        // operation left behind (#0651). Without that, a first undo
+        // compared nothing and silently reset a ref another tool had moved
+        // since the operation. An entry with no recorded outcome refs
+        // (written before #0651) leaves the present unguarded, as before.
+        // A cursor naming a pruned entry (possible only once its chain's
+        // protection expired, #0044 decision 5) has no snapshot left to
+        // verify and is not guarded.
+        let believed: RefSnapshot?
+        if bypassGuard {
+            believed = nil
+        } else if let cursor = try JournalWorktreeScope.state(
+            of: nodes, in: context.worktreeName).cursor {
+            believed = entries.contains(where: { $0.id == cursor })
+                ? try refsSnapshot(of: cursor, at: base, git: git)
+                : nil
+        } else if let blob = newestSlots[JournalAnchor.outcomeRefsTreeEntryName] {
+            believed = try RefSnapshot(serialized: git.run(
+                ["cat-file", "blob", blob], workingDirectory: base).standardOutput)
+        } else {
+            believed = nil
+        }
+        if let believed {
             // `applied` -- not just its ref names -- is what makes this
             // safe. A name `applied` never recorded is a name this restore
             // will not write at all (decision 20 leaves it alone), so no
@@ -397,10 +418,9 @@ public enum JournalRestore {
                        untracked: JournalAnchor.untrackedTreeEntryName)
         if !discardingLaterChanges,
            let targetWorktree,
-           let newest = nodes.last(where: { $0.worktree == context.worktreeName }),
-           let newestEntry = entries.first(where: { $0.id == newest.node.id }),
+           newestEntry != nil,
            let outcome = snapshot(
-               in: try anchoredSlots(of: newestEntry, at: base, git: git),
+               in: newestSlots,
                commit: JournalAnchor.outcomeWorktreeCommitTreeEntryName,
                untracked: JournalAnchor.outcomeUntrackedTreeEntryName) {
             let paths = try laterChanges(
@@ -546,6 +566,18 @@ public enum JournalRestore {
             }
         }
 
+        // 8e. The refs this restore left behind, on its own entry (#0651):
+        // after a redo back to the present, that entry is the newest, and
+        // the next first undo's guard believes these. Captured after every
+        // write above, `refs/stash` included. Never throws — the restore
+        // already happened — and a failed recording leaves the present
+        // unguarded, never falsely refused.
+        let recordedCheckpoint = (try? RefSnapshot.capture(in: context, git: git))
+            .flatMap { refs in
+                try? JournalAnchor.attachOutcome(nil, refs: refs, for: checkpoint.id,
+                                                 in: context, git: git)
+            } ?? checkpoint
+
         // 9. Report honestly — only what was NOT put back, what HEAD gave up
         // rather than adopted, and every branch left alone for a live
         // sibling.
@@ -553,7 +585,7 @@ public enum JournalRestore {
             entry: entry,
             restored: restored,
             notRestored: omissions(of: metadata.captured, restored: restored),
-            checkpoint: checkpoint,
+            checkpoint: recordedCheckpoint,
             detachedFrom: headDetach.detachedFrom,
             leftAlone: leftAlone)
     }

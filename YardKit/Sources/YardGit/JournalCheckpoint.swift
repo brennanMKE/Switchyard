@@ -397,13 +397,34 @@ public extension JournalCheckpoint {
     /// would report a mutation that succeeded as one that did not. A failed
     /// recording leaves the entry without an outcome, and an entry without
     /// one is not checked — today's behaviour, never a false refusal.
+    ///
+    /// The refs as they stand now are recorded too (#0651): at the present
+    /// the cross-tool guard believes them, so the operation's own ref moves
+    /// are never a divergence and another tool's are.
     static func recordOutcome(
         of entry: JournalAnchor.Entry,
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) {
-        guard let outcome = try? WorktreeSnapshot.capture(in: context, git: git) else { return }
-        _ = try? JournalAnchor.attachOutcome(outcome, for: entry.id, in: context, git: git)
+        let outcome = try? WorktreeSnapshot.capture(in: context, git: git)
+        let refs = try? RefSnapshot.capture(in: context, git: git)
+        guard outcome != nil || refs != nil else { return }
+        _ = try? JournalAnchor.attachOutcome(outcome, refs: refs, for: entry.id, in: context, git: git)
+    }
+
+    /// Re-records the outcome of the newest entry recorded in `path`'s
+    /// worktree (#0651). For a step that finishes an operation the journal
+    /// already recorded without writing an entry of its own — Continue after
+    /// a conflict — so the refs and files it moves count as that
+    /// operation's, not as another tool's. Never throws, like
+    /// `recordOutcome`.
+    static func recordOutcomeOfNewestEntry(at path: String, git: GitProcess = GitProcess()) {
+        guard let context = try? WorktreeContext.resolve(path: path, git: git),
+              let entries = try? JournalAnchor.list(in: context, git: git),
+              let newest = try? JournalUndoPreview.newestEntry(
+                  in: entries, worktree: context.worktreeName, context: context, git: git)
+        else { return }
+        recordOutcome(of: newest, in: context, git: git)
     }
 
     /// Attaches an own-invocation rewrite mapping to the journal entry that
