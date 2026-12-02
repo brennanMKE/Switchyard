@@ -51,14 +51,12 @@ class Spike0631SearchResultsSupport: XCTestCase {
         // pane, with map lanes left of it. #0666: not "right of the
         // window's middle" -- the M10 run measured sidebar 0…384, lanes
         // 384…464, the column 464…744, Detail 744…1024, so the column's
-        // minX (464) is left of the window's midX (512) by design.
+        // minX (464) is left of the window's midX (512) by design. The
+        // Detail-pane edge is checked below, once a row click has selected
+        // a commit: typing only scrolls the map, it selects nothing (#0671).
         let row = resultRow(app, Self.matches[0])
-        let detailOid = app.staticTexts["commit-detail-oid"]
-        XCTAssertTrue(detailOid.waitForExistence(timeout: 10), "typing selected no commit: the Detail pane shows no id")
         XCTAssertGreaterThan(row.frame.minX - filter.frame.maxX, 40,
                              "no room for map lanes between the sidebar and the results column")
-        XCTAssertLessThanOrEqual(row.frame.maxX, detailOid.frame.minX,
-                                 "the results column runs into the Detail pane")
 
         // Typing scrolled the map to the first match; pick a match whose
         // node is not on screen now, so the click has to scroll.
@@ -78,6 +76,13 @@ class Spike0631SearchResultsSupport: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: nil)],
                                         timeout: 10), .completed,
                        "clicking the \(target) row selected “\(text(subject))”")
+        // The click selected a commit, so the Detail pane shows its id; the
+        // results column ends at the Detail pane's left edge.
+        let detailOid = app.staticTexts["commit-detail-oid"]
+        XCTAssertTrue(detailOid.waitForExistence(timeout: 10),
+                      "clicking the \(target) row selected no commit: the Detail pane shows no id")
+        XCTAssertLessThanOrEqual(resultRow(app, target).frame.maxX, detailOid.frame.minX,
+                                 "the results column runs into the Detail pane")
         let node = app.historyRows(containing: target).firstMatch
         let deadline = Date().addingTimeInterval(10)
         while Date() < deadline, !(node.exists && node.isHittable) { usleep(200_000) }
