@@ -111,6 +111,10 @@ public enum ConflictHandoff {
         case .rebase:
             arguments = ["rebase", "--continue"]
         }
+        // #0651: Continue finishes the operation the newest entry recorded,
+        // so what it moves is that operation's outcome — recorded whether
+        // it completes or stops on the next conflict — not another tool's.
+        defer { JournalCheckpoint.recordOutcomeOfNewestEntry(at: path, git: git) }
         _ = try git.run(arguments, workingDirectory: path)
         return try git.run(["rev-parse", "HEAD"], workingDirectory: path).lines.first ?? ""
     }

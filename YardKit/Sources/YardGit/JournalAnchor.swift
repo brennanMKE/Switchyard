@@ -181,6 +181,14 @@ public enum JournalAnchor {
     /// checked.
     public static let outcomeWorktreeCommitTreeEntryName = "outcome-worktree-commit"
     public static let outcomeUntrackedTreeEntryName = "outcome-untracked"
+    /// The refs the entry's operation **left behind** (#0651), as a
+    /// `RefSnapshot.serialized()` blob — captured with the worktree outcome
+    /// by `JournalCheckpoint.recordOutcome`, and after the apply for an
+    /// undo/redo entry. At the present (no cursor) the cross-tool guard
+    /// believes these, so a ref another tool moved since the operation is
+    /// refused rather than reset. An entry without one is not guarded at the
+    /// present — today's behaviour.
+    public static let outcomeRefsTreeEntryName = "outcome-refs"
 
     /// What one entry stores. Piece OIDs are produced by the snapshot
     /// primitives (#0027, #0151, #0152) and arrive here opaque; `write`
@@ -448,9 +456,15 @@ public enum JournalAnchor {
     /// outcome already recorded is replaced. The outcome commit becomes one
     /// more parent so maintenance cannot reclaim it while the entry exists.
     /// The ref update is the same compare-and-swap.
+    ///
+    /// `refs` (#0651) is stored as the `outcome-refs` blob. Either half may
+    /// be nil, and only the halves given are replaced: a restore attaches
+    /// its refs after the apply, when its worktree outcome is already
+    /// written.
     @discardableResult
     static func attachOutcome(
-        _ outcome: WorktreeSnapshot,
+        _ outcome: WorktreeSnapshot?,
+        refs: RefSnapshot? = nil,
         for id: JournalEntryID,
         in context: WorktreeContext,
         namespace: String = refPrefix,
@@ -462,7 +476,20 @@ public enum JournalAnchor {
             of: try git.run(["rev-parse", "--verify", ref], workingDirectory: base),
             command: "rev-parse")
 
-        let replaced: Set<String> = [outcomeWorktreeCommitTreeEntryName, outcomeUntrackedTreeEntryName]
+        var replaced: Set<String> = []
+        var added = ""
+        if let outcome {
+            replaced.formUnion([outcomeWorktreeCommitTreeEntryName, outcomeUntrackedTreeEntryName])
+            added += outcomeTreeLines(outcome)
+        }
+        if let refs {
+            let blob = try singleOID(
+                of: try git.run(["hash-object", "-w", "--stdin"], workingDirectory: base,
+                                standardInput: refs.serialized()),
+                command: "hash-object")
+            replaced.insert(outcomeRefsTreeEntryName)
+            added += "100644 blob \(blob)\t\(outcomeRefsTreeEntryName)\n"
+        }
         var treeLines = ""
         for line in try git.run(["ls-tree", current], workingDirectory: base).lines {
             guard let tab = line.firstIndex(of: "\t") else {
@@ -472,7 +499,7 @@ public enum JournalAnchor {
                 treeLines += line + "\n"
             }
         }
-        treeLines += outcomeTreeLines(outcome)
+        treeLines += added
         let tree = try singleOID(
             of: try git.run(["mktree"], workingDirectory: base,
                             standardInput: Data(treeLines.utf8)),
@@ -483,7 +510,7 @@ public enum JournalAnchor {
             .prefix(while: { !$0.isEmpty })
             .filter { $0.hasPrefix("parent ") }
             .map { String($0.dropFirst("parent ".count)) }
-        if !parents.contains(outcome.commit) { parents.append(outcome.commit) }
+        if let outcome, !parents.contains(outcome.commit) { parents.append(outcome.commit) }
 
         var commitArguments = ["commit-tree", tree,
                                "-m", "switchyard journal entry \(id.string)"]
