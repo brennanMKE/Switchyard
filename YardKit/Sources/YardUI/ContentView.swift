@@ -411,12 +411,19 @@ public struct ContentView: View {
             }
         }
         .toolbar {
+            // #0633: the branch control leads — "main ▾  in sync with
+            // origin"; its menu switches branch through `runRefAction`, so
+            // Undo reverts it like a sidebar switch.
             ToolbarItem {
-                Button {
-                    chooseFolder()
-                } label: {
-                    Label("Open…", systemImage: "folder")
-                }
+                ToolbarBranchControl(
+                    state: summary?.whereAmI,
+                    remotes: remoteNames,
+                    context: sidebar.map {
+                        RefActionContext.make(
+                            summary: $0, whereAmI: summary?.whereAmI,
+                            isBusy: isBusy || journalRunning)
+                    },
+                    onSwitch: { runRefAction(.switchBranch(name: $0)) })
             }
             // #0613: Undo and Redo named after the step (guide §11
             // decision 50). Title and icon both, so the label reads.
@@ -433,12 +440,27 @@ public struct ContentView: View {
                     Button {
                         runRemote(operation)
                     } label: {
-                        Label(operation.title, systemImage: operation.systemImage)
+                        // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
+                        Label(ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI),
+                              systemImage: operation.systemImage)
                     }
                     .help(reason ?? operation.title)
                     .disabled(reason != nil || isBusy || journalRunning)
                     .accessibilityIdentifier("toolbar-\(operation.rawValue)")
                 }
+                .labelStyle(.titleAndIcon)
+            }
+            // #0633: Open… moves from first to last; File ▸ Open… (⌘O) is
+            // the primary way in.
+            ToolbarItem {
+                Button {
+                    chooseFolder()
+                } label: {
+                    Label("Open…", systemImage: "folder")
+                }
+                .labelStyle(.titleAndIcon)
+                .help("Open a repository")
+                .accessibilityIdentifier("toolbar-open")
             }
         }
         // #0084: dropping a folder on the window is one of the four
