@@ -35,11 +35,15 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
         XCTAssertTrue(waitForLabel(push, "Push ↑1"), "Push reads “\(push.label)”, not “Push ↑1”")
         XCTAssertTrue(waitForLabel(app.remoteButton("fetch"), "Fetch"), "Fetch is not labelled")
 
-        // Open… moved from first to last: right of Push.
+        // Open… moved from first to last: right of Push. #0664: since #0653
+        // both are icon-only and abut -- Push ends at x 976 where Open…
+        // starts (976…1020, `ToolbarLayout.openIconOnlyWidth` 44 and
+        // `trailingInset` 4) -- so a shared edge is "after"; 1 pt of slack
+        // absorbs rounding. Order is what is checked, not a gap.
         let open = app.buttons.matching(identifier: "toolbar-open").firstMatch
         XCTAssertTrue(open.exists, "the toolbar has no Open… button")
-        XCTAssertGreaterThan(open.frame.minX, push.frame.maxX, "Open… is not after Push")
-        XCTAssertLessThan(branch.frame.maxX, pull.frame.minX, "the branch control is not before Pull")
+        XCTAssertGreaterThanOrEqual(open.frame.minX, push.frame.maxX - 1, "Open… is not after Push")
+        XCTAssertLessThanOrEqual(branch.frame.maxX, pull.frame.minX + 1, "the branch control is not before Pull")
 
         let appearance = dark ? "dark" : "light"
         app.keepScreenshot("0633-toolbar-\(appearance)", in: self)
