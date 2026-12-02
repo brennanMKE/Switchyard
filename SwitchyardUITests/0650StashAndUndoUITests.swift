@@ -43,9 +43,12 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         // undoes the fold and keeps the edit in a stash.
         let edited = path + "/s4.txt"
         XCTAssertNoThrow(try "edited after the fold\n".write(toFile: edited, atomically: true, encoding: .utf8))
-        undo.click()
+        // #0662 (#0432's trap): since #0653 the toolbar's Undo, its list and
+        // Redo sit under the "App Background Activity" banner; each click
+        // goes past it.
         let alert = app.sheets.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no refusal alert appeared")
+        XCTAssertTrue(app.clickPastBanner(undo, until: alert, timeout: 30, name: "undo-refused", test: self),
+                      "no refusal alert appeared")
         let stashAndUndo = alert.buttons["Stash & Undo"]
         XCTAssertTrue(stashAndUndo.exists, "the refusal offers no Stash & Undo")
         XCTAssertTrue(alert.buttons["Show Changes"].exists, "Stash & Undo replaced Show Changes")
@@ -62,7 +65,10 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
 
         // 2. Redo: the fold is back, the edit stays in the stash.
         XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after Stash & Undo")
-        redo.click()
+        XCTAssertTrue(
+            app.clickPastBanner(redo, until: toolbarButton(app, "toolbar-undo", labelled: "Undo Fixup"),
+                                timeout: 30, name: "redo-fixup", test: self),
+            "the toolbar Undo reads “\(undo.label)” after Redo, not “Undo Fixup”")
         XCTAssertTrue(repo.wait { repo.oid("stack") == folded }, "Redo did not bring the fold back")
         XCTAssertEqual(repo.worktreeFile("s4.txt"), "tip", "Redo applied the stash")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 1, "Redo changed the stash list")
@@ -70,6 +76,7 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         // 3. Another edit: the preview's Stash & Undo replaces its Undo.
         XCTAssertTrue(waitForLabel(undo, "Undo Fixup"), "the toolbar Undo reads “\(undo.label)” after Redo")
         XCTAssertNoThrow(try "edited again\n".write(toFile: edited, atomically: true, encoding: .utf8))
+        app.dismissBackgroundActivityBanner()
         let popover = openPreview(app, list: list, row: "Fixup “\(HistoryFixture.stackTip)” · just now · you")
         let button = app.buttons["undo-preview-stash-and-undo"]
         XCTAssertTrue(button.waitForExistence(timeout: 30), "the preview offers no Stash & Undo")
@@ -83,6 +90,7 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         repo.assertRestored(to: before, "the preview's Stash & Undo did not restore stack")
         XCTAssertEqual(repo.git("stash", "list").split(separator: "\n").count, 2, "not two stashes")
         XCTAssertEqual(repo.git("show", "stash@{0}:s4.txt"), "edited again", "stash@{0} is not the new edit")
+        app.dismissBackgroundActivityBanner()
         assertAppearance(app, of: undo, dark: dark)
     }
 }

@@ -42,7 +42,11 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
         // 1. An edit made after the fold: Undo is refused, in plain words.
         let edited = path + "/s4.txt"
         XCTAssertNoThrow(try "edited after the fold\n".write(toFile: edited, atomically: true, encoding: .utf8))
-        undo.click()
+        // #0662 (#0432's trap): since #0653 the toolbar's Undo and Redo sit
+        // under the "App Background Activity" banner; each click goes past it.
+        XCTAssertTrue(app.clickPastBanner(undo, until: app.sheets.firstMatch, timeout: 30,
+                                          name: "undo-refused", test: self),
+                      "no refusal alert appeared")
         var alert = refusalAlert(app, title: "Couldn’t Undo Fixup")
         XCTAssertTrue(alertText(alert, contains: "These files changed after Fixup, and undoing would overwrite them: s4.txt."),
                       "the refusal does not name s4.txt in plain words")
@@ -60,14 +64,19 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
         XCTAssertNoThrow(try "tip\n".write(toFile: edited, atomically: true, encoding: .utf8))
         XCTAssertTrue(repo.isClean(), "putting s4.txt back left changes: \(repo.porcelain())")
         app.typeKey("1", modifierFlags: .command)
-        undo.click()
+        XCTAssertTrue(
+            app.clickPastBanner(undo, until: toolbarButton(app, "toolbar-redo", labelled: "Redo Fixup"),
+                                timeout: 30, name: "undo-fixup", test: self),
+            "the toolbar Redo reads “\(redo.label)” after Undo Fixup, not “Redo Fixup”")
         repo.assertRestored(to: before, "Undo Fixup did not restore stack once s4.txt was put back")
         XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)” after the undo")
 
         // 2. Another tool moves stack: Redo is refused, naming both values.
         let foreign = repo.oid("stack~1")
         _ = repo.git("update-ref", "refs/heads/stack", foreign)
-        redo.click()
+        XCTAssertTrue(app.clickPastBanner(redo, until: app.sheets.firstMatch, timeout: 30,
+                                          name: "redo-refused", test: self),
+                      "no refusal alert appeared for Redo")
         alert = refusalAlert(app, title: "Couldn’t Redo Fixup")
         let line = "stack was changed outside Switchyard since this step "
             + "(expected \(oldTip.prefix(7)), now \(foreign.prefix(7)))"
@@ -86,6 +95,7 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
                                        timeout: 30) == .completed,
                       "Show in Map did not select stack's tip \(foreign.prefix(12))")
         XCTAssertEqual(repo.oid("stack"), foreign, "Show in Map changed stack")
+        app.dismissBackgroundActivityBanner()
         assertAppearance(app, of: undo, dark: dark)
     }
 

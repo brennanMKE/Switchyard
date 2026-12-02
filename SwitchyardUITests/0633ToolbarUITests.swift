@@ -43,6 +43,9 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
 
         let appearance = dark ? "dark" : "light"
         app.keepScreenshot("0633-toolbar-\(appearance)", in: self)
+        // #0662: the strip under Pull is under the "App Background Activity"
+        // banner (#0432); dismiss it so the strip samples the toolbar.
+        app.dismissBackgroundActivityBanner()
         assertAppearance(app, of: pull, dark: dark)
         guard !dark else { return }
 
@@ -62,7 +65,10 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
 
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
         XCTAssertTrue(waitForEnabled(undo), "the toolbar's Undo is not enabled after the switch")
-        undo.click()
+        XCTAssertTrue(
+            app.clickPastBanner(undo, until: app.text(containing: "↑1 ↓1 diverged from origin"),
+                                timeout: 30, name: "undo-switch", test: self),
+            "after Undo the toolbar does not say remote-main is 1 ahead, 1 behind origin")
         XCTAssertTrue(repo.wait { repo.headBranch() == UITestRemoteFixture.branch },
                       "Undo did not switch back to remote-main (on “\(repo.headBranch())”)")
         XCTAssertTrue(waitForText(branch, UITestRemoteFixture.branch),

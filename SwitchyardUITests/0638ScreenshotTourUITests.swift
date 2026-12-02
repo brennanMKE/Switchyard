@@ -129,9 +129,13 @@ class Spike0638TourSupport: XCTestCase {
         capture(.fileHistory, window)
 
         // 05: its blame, then back.
+        // #0662: the Blame segment is at {908, 102}, under the "App
+        // Background Activity" banner (#0432) -- the M10 tour's click opened
+        // System Settings. Click past it, as #0660 does for 0520's spike.
         let blameSegment = window.radioButtons["Blame"]
-        if blameSegment.waitForExistence(timeout: 10) { blameSegment.click() }
-        XCTAssertTrue(app.text(containing: "Not Committed Yet").waitForExistence(timeout: 60),
+        XCTAssertTrue(blameSegment.waitForExistence(timeout: 10), "no Blame segment")
+        XCTAssertTrue(app.clickPastBanner(blameSegment, until: app.text(containing: "Not Committed Yet"),
+                                          timeout: 60, name: "tour-blame", test: self),
                       "the blame shows no uncommitted line")
         capture(.blame, window)
         let close = app.buttons["file-inspector-close"]
