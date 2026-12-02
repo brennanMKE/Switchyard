@@ -154,22 +154,35 @@ public struct CommitHistoryView: View {
                 matchBar(matchOids: matchOids, layout: layout)
                 Divider()
             }
-            BranchMapView(
-                layout: layout,
-                entriesByOid: index.entriesByOid,
-                chipsByOid: index.chipsByOid,
-                headOid: headOid,
-                localOids: localOids,
-                matches: query.isEmpty ? nil : Set(matchOids),
-                branchName: branchName,
-                menuStates: menuStates,
-                perform: perform,
-                onOpenChanges: onOpenChanges,
-                quickView: quickView,
-                focusRequest: focusRequest,
-                onExpandFold: { expandedFolds.insert($0) },
-                dimmedLanes: layout.dimmedLanes(mergedBranches: mergedBranches),
-                selection: $selection)
+            // #0631: the matches as a column of rows beside the map (guide
+            // §11 decision 50: a commit list is for search results only).
+            HStack(spacing: 0) {
+                BranchMapView(
+                    layout: layout,
+                    entriesByOid: index.entriesByOid,
+                    chipsByOid: index.chipsByOid,
+                    headOid: headOid,
+                    localOids: localOids,
+                    matches: query.isEmpty ? nil : Set(matchOids),
+                    branchName: branchName,
+                    menuStates: menuStates,
+                    perform: perform,
+                    onOpenChanges: onOpenChanges,
+                    quickView: quickView,
+                    focusRequest: focusRequest,
+                    onExpandFold: { expandedFolds.insert($0) },
+                    dimmedLanes: layout.dimmedLanes(mergedBranches: mergedBranches),
+                    selection: $selection)
+                if !query.isEmpty {
+                    Divider()
+                    HistorySearchResultsColumn(
+                        rows: HistorySearchResultRow.rows(matchOids: matchOids, entriesByOid: index.entriesByOid),
+                        searching: searching,
+                        selection: selection,
+                        onSelect: { select($0, in: matchOids, layout: layout) })
+                        .frame(width: 280)
+                }
+            }
         }
         // #0430: guide §11 decision 27's composite, for the lanes shown:
         // ancestry and upstream-gone from one for-each-ref first, then the
@@ -329,6 +342,14 @@ public struct CommitHistoryView: View {
         guard !matchOids.isEmpty else { return }
         matchIndex = (matchIndex + delta + matchOids.count) % matchOids.count
         let oid = matchOids[matchIndex]
+        selection = oid
+        focus(HistoryScrollRequest(oid: oid), in: layout)
+    }
+
+    /// #0631: a click on a search-result row selects its commit, makes it
+    /// the match ⌘G steps on from, and scrolls the map to it.
+    private func select(_ oid: String, in matchOids: [String], layout: BranchMapLayout) {
+        if let index = matchOids.firstIndex(of: oid) { matchIndex = index }
         selection = oid
         focus(HistoryScrollRequest(oid: oid), in: layout)
     }
