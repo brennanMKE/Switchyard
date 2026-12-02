@@ -34,9 +34,29 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         // Blame: the uncommitted line, and a link per run of lines.
         let blameSegment = window.radioButtons["Blame"]
         XCTAssertTrue(blameSegment.waitForExistence(timeout: 10), "no Blame segment")
-        blameSegment.click()
-        XCTAssertTrue(app.text(containing: "Not Committed Yet").waitForExistence(timeout: 30),
-                      "the working-tree blame shows no uncommitted line")
+        // #0660 (#0432's trap): since #0630 the segment sits at the window's
+        // top right, at {908, 102} -- inside the "App Background Activity"
+        // banner macOS posts some seconds after launch. A click the banner
+        // takes opens System Settings and selects nothing (the M10 run:
+        // Blame still `value: 0`, Login Items in front). So a click that
+        // shows no blame is retried once with the app brought back to the
+        // front; the banner is gone once clicked. A blame with no
+        // uncommitted line fails both attempts, so nothing is masked.
+        let uncommitted = app.text(containing: "Not Committed Yet")
+        var blameShown = false
+        for attempt in 1...2 {
+            app.activate()
+            blameSegment.click()
+            if uncommitted.waitForExistence(timeout: 30) {
+                blameShown = true
+                break
+            }
+            let missed = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            missed.name = "blame-missed-\(attempt)"
+            missed.lifetime = .keepAlways
+            add(missed)
+        }
+        XCTAssertTrue(blameShown, "the working-tree blame shows no uncommitted line")
         // A `.link`-style button is not always a `Button` to XCUI; match by
         // identifier across element types.
         let firstLink = window.descendants(matching: .any).matching(NSPredicate(
