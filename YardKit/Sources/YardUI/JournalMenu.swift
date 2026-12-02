@@ -64,6 +64,12 @@ public nonisolated enum JournalMenuTitles {
         "remote-remove": "Remove Remote",
     ]
 
+    /// #0653: every mapped operation string — ToolbarLayoutTests sizes the
+    /// toolbar for the longest Undo and Redo titles.
+    public static var operations: [String] {
+        titles.keys.sorted()
+    }
+
     /// "Undo <title>" for a mapped operation, plain "Undo" for anything
     /// else — an unknown operation string, or an entry whose metadata did
     /// not decode.

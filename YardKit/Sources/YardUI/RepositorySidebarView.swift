@@ -27,8 +27,8 @@
 // decision's synchronous-load budget); the content pass is a background
 // `.task` (`BranchStatus.contentPass`) that fills the merged answers after
 // the rows appear -- content-dependent rows read *unknown* until it lands.
-// #0378: a filter field at the top of the sidebar (`.searchable`, sidebar
-// placement) narrows the three ref sections as the user types -- case- and
+// #0378: a filter field at the top of the sidebar (`SidebarFilterField`
+// since #0653, `.searchable` before) narrows the three ref sections as the user types -- case- and
 // diacritic-insensitive substring on the short ref name (`RefFilter`).
 // While the query is significant the non-ref sections (HEAD, Worktrees,
 // Rerere, Stashes) are hidden so the list shows only results, every ref
@@ -604,7 +604,14 @@ public struct RepositorySidebarView: View {
                 }
             }
         }
-        .searchable(text: $refFilter, placement: .sidebar, prompt: "Filter")
+        // #0653: the field sits at the top of the sidebar itself. In this
+        // `HSplitView` `.searchable` put it in the window toolbar, where it
+        // collapsed to a Search button once the toolbar was full.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SidebarFilterField(text: $refFilter, prompt: "Filter")
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+        }
         .listStyle(.sidebar)
         .task(id: BranchStatusKey(path: summary.currentWorktreePath, refs: summary.refs)) {
             // #0372: the synchronous-load read is one `for-each-ref` process

@@ -45,6 +45,24 @@ public nonisolated enum ToolbarBranchStatus {
         }
     }
 
+    /// #0653: the status the toolbar shows — the counts alone ("↑1 ↓1",
+    /// "↑2", "↓3"), "in sync" or "no upstream"; `nil` when detached. The
+    /// sentence `syncText` stays its help and accessibility label.
+    public static func compactSyncText(for state: WhereAmI) -> String? {
+        guard state.branch != nil else { return nil }
+        guard state.upstream != nil else { return "no upstream" }
+        let ahead = state.ahead ?? 0
+        let behind = state.behind ?? 0
+        let up = RepositorySidebarView.BranchBadge.ahead(ahead).text
+        let down = RepositorySidebarView.BranchBadge.behind(behind).text
+        switch (ahead, behind) {
+        case (0, 0): return "in sync"
+        case (_, 0): return up
+        case (0, _): return down
+        default: return "\(up) \(down)"
+        }
+    }
+
     /// The remote an upstream such as `origin/main` belongs to: the longest
     /// configured remote name it starts with (a remote's name may contain a
     /// slash), else everything before its first slash.
@@ -118,12 +136,17 @@ struct ToolbarBranchControl: View {
             .disabled(context == nil)
             .accessibilityIdentifier("toolbar-branch")
 
-            if let state, let sync = ToolbarBranchStatus.syncText(for: state, remotes: remotes) {
-                Text(sync)
+            // #0653: compact ("↑1 ↓1") so the toolbar fits; the sentence
+            // is the help and the accessibility label.
+            if let state, let shown = ToolbarLayout.statusText(for: state, remotes: remotes) {
+                let sentence = ToolbarBranchStatus.syncText(for: state, remotes: remotes) ?? shown
+                Text(shown)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .fixedSize()
+                    .help(sentence)
+                    .accessibilityLabel(sentence)
                     .accessibilityIdentifier("toolbar-branch-status")
             }
         }
