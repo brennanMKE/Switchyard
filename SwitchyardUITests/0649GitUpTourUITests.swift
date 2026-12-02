@@ -172,8 +172,12 @@ class Spike0649GitUpTourSupport: XCTestCase {
     /// holding a `supression-checkbox` CheckBox titled "Don’t ask again"
     /// (value 0) and "Not Now" / "Install" buttons, with the main window
     /// Disabled under it. Every step behind it went nowhere. Ticks Don't ask
-    /// again, chooses Not Now, and asserts the window is usable; does
-    /// nothing when no alert comes up.
+    /// again, chooses Not Now, and asserts the alert is gone; does nothing
+    /// when no alert comes up.
+    ///
+    /// #0669: not `window.isEnabled` — an AppKit window has no AXEnabled, so
+    /// XCUITest reports every window Disabled, usable or not (Switchyard's own
+    /// main window reads Disabled in its hierarchies too).
     @MainActor
     func dismissInstallToolAlert(_ app: XCUIApplication, _ window: XCUIElement) {
         let alert = app.dialogs.firstMatch
@@ -188,7 +192,22 @@ class Spike0649GitUpTourSupport: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed,
                        "GitUp's Install command line tool alert stayed open")
         settle()
-        XCTAssertTrue(window.isEnabled, "GitUp's window is still disabled after Not Now — see gitup-hierarchy")
+        XCTAssertFalse(app.dialogs.firstMatch.exists, "a dialog is still open after Not Now — see gitup-hierarchy")
+    }
+
+    /// #0669: GitUp's map opens with no commit selected, and F and Space act
+    /// on the selection — so both went nowhere in the M10 run. The map draws
+    /// no accessibility element per commit, so the tip is clicked where every
+    /// M10 capture (tour-01, tour-08, tour-10, Light and Dark, 900×600
+    /// window) draws it: the HEAD badge on the first-parent column, 30 pt
+    /// from the window's left edge and 230 pt from its top.
+    static let tipInWindow = CGVector(dx: 30, dy: 230)
+
+    /// Selects the tour's tip commit in the map.
+    @MainActor
+    func selectTip(_ window: XCUIElement) {
+        window.coordinate(withNormalizedOffset: .zero).withOffset(Self.tipInWindow).click()
+        settle()
     }
 
     @MainActor
@@ -260,6 +279,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
         // key. Not measured: the next run's `tour-08` capture shows whether
         // it opened, and its hierarchy is the evidence to repair from.
         show(.map, window)
+        selectTip(window)
         if !chooseMenuItem(containing: "Quick View", app) {
             window.typeKey(" ", modifierFlags: [])
             settle()
@@ -270,6 +290,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
 
         // 10: F folds the selected tip into its parent.
         show(.map, window)
+        selectTip(window)
         window.typeKey("f", modifierFlags: [])
         XCTAssertTrue(
             repo.wait { repo.oid("HEAD") != tip && repo.parents(of: "HEAD") == [grandparent] },
