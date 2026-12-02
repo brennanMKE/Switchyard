@@ -148,3 +148,122 @@ func stashAndUndoStashesNothingWhenTheGuardRefuses(format: FixtureRepository.Ref
     #expect(try Stash.list(at: repo.url.path).isEmpty)
     #expect(contents(repo, "a.txt") == "one\ntwo\nlater\n")
 }
+
+// MARK: - A later restore keeps the stash listed (#0652)
+//
+// Every restore rewinds the stash list to its target's (#0490). A stash
+// Stash & Undo made after the target was never in that list, so without
+// #0652 a later Undo — after a Redo, or one step deeper — took it out (the
+// commit stayed reachable only through the journal). The rule: a restore
+// keeps, on top, every Stash & Undo stash recorded by an entry newer than
+// its target that is still listed when it starts.
+
+/// `path` written with `text`, staged and committed through the journal.
+private func journaledCommit(_ repo: FixtureRepository, _ path: String, _ text: String,
+                             _ subject: String) throws {
+    try repo.writeUntracked([path: text])
+    try git.run(["add", path], workingDirectory: repo.url.path)
+    _ = try commitStaged(message: subject, at: repo.url.path, extraEnvironment: hermetic)
+}
+
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func anUndoAfterARedoKeepsTheStashAndUndoStashListed(format: FixtureRepository.RefFormat) throws {
+    let repo = try committedRepo(format)
+    defer { repo.destroy() }
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    let base = try repo.revParse("main~1")
+    try repo.writeUntracked(["a.txt": "one\ntwo\nlater\n"])
+    let stashed = try #require(try JournalUndo.undo(stashingLaterChanges: message, in: ctx).first?.stashed)
+    try JournalUndo.redo(in: ctx)
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try repo.revParse("HEAD") == base, "the commit is undone again")
+    #expect(try Stash.list(at: repo.url.path).map(\.oid) == [stashed], "the stash is still listed")
+    #expect(try show("stash@{0}:a.txt", in: repo) == "one\ntwo\nlater\n")
+}
+
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func aDeeperUndoKeepsTheStashAndUndoStashListed(format: FixtureRepository.RefFormat) throws {
+    let repo = try committedRepo(format)
+    defer { repo.destroy() }
+    try journaledCommit(repo, "a.txt", "one\ntwo\nthree\n", "third")
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    let first = try repo.revParse("main~2")
+    try repo.writeUntracked(["new.txt": "later\n"])
+    let stashed = try #require(try JournalUndo.undo(stashingLaterChanges: message, in: ctx).first?.stashed)
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try repo.revParse("HEAD") == first, "both commits are undone")
+    let stashes = try Stash.list(at: repo.url.path)
+    #expect(stashes.map(\.oid) == [stashed], "the stash is still listed")
+    #expect(stashes.first?.message.hasSuffix(": " + message) == true, "with its own message")
+    #expect(contents(repo, "new.txt") == nil)
+}
+
+/// The undo takes back the older "old" push, so "old" leaves the list —
+/// that is the undo — but the later-changes stash stays.
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func undoingAnOlderStashPushKeepsOnlyTheStashAndUndoStash(format: FixtureRepository.RefFormat) throws {
+    var repo = try FixtureRepository(refFormat: format)
+    defer { repo.destroy() }
+    try repo.build([.init("base", files: ["a.txt": "one\n", "b.txt": "bee\n"])])
+    try repo.writeUntracked(["b.txt": "bee\nold\n"])
+    try Stash.push(message: "old", includeUntracked: false, at: repo.url.path)
+    try journaledCommit(repo, "a.txt", "one\ntwo\n", "second")
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    try repo.writeUntracked(["a.txt": "one\ntwo\nlater\n"])
+    let stashed = try #require(try JournalUndo.undo(stashingLaterChanges: message, in: ctx).first?.stashed)
+    let old = try #require(try Stash.list(at: repo.url.path).last?.oid)
+    #expect(try Stash.list(at: repo.url.path).map(\.oid) == [stashed, old])
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try Stash.list(at: repo.url.path).map(\.oid) == [stashed], "old is undone, the later changes stay")
+    #expect(contents(repo, "b.txt") == "bee\nold\n", "the push is undone")
+}
+
+/// With an older stash listed, the deeper undo's target records
+/// `refs/stash` at that stash, and so does the cursor — while the live
+/// `refs/stash` is the Stash & Undo stash. That is Switchyard's own stash,
+/// not another tool's move, so the guard lets the undo through.
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func theGuardDoesNotRefuseOverTheStashAndUndoStash(format: FixtureRepository.RefFormat) throws {
+    var repo = try FixtureRepository(refFormat: format)
+    defer { repo.destroy() }
+    try repo.build([.init("base", files: ["a.txt": "one\n", "b.txt": "bee\n"])])
+    try repo.writeUntracked(["b.txt": "bee\nold\n"])
+    try Stash.push(message: "old", includeUntracked: false, at: repo.url.path)
+    let old = try #require(try Stash.list(at: repo.url.path).first?.oid)
+    try journaledCommit(repo, "a.txt", "one\ntwo\n", "second")
+    try journaledCommit(repo, "a.txt", "one\ntwo\nthree\n", "third")
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    let base = try repo.revParse("main~2")
+    try repo.writeUntracked(["a.txt": "one\ntwo\nthree\nlater\n"])
+    let stashed = try #require(try JournalUndo.undo(stashingLaterChanges: message, in: ctx).first?.stashed)
+
+    try JournalUndo.undo(in: ctx)
+
+    #expect(try repo.revParse("HEAD") == base, "both commits are undone")
+    #expect(try Stash.list(at: repo.url.path).map(\.oid) == [stashed, old])
+}
+
+/// The rule keeps stashes made after the target only. Dropping the stash,
+/// undoing the drop and redoing it restores an entry newer than the
+/// Stash & Undo step, so the drop is redone and the stash stays out.
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func redoingADropOfTheStashAndUndoStashLeavesItOut(format: FixtureRepository.RefFormat) throws {
+    let repo = try committedRepo(format)
+    defer { repo.destroy() }
+    let ctx = try WorktreeContext.resolve(path: repo.url.path)
+    try repo.writeUntracked(["a.txt": "one\ntwo\nlater\n"])
+    let stashed = try #require(try JournalUndo.undo(stashingLaterChanges: message, in: ctx).first?.stashed)
+    try Stash.drop(oid: stashed, at: repo.url.path)
+    try JournalUndo.undo(in: ctx)
+    #expect(try Stash.list(at: repo.url.path).map(\.oid) == [stashed], "Undo Drop brings it back")
+
+    try JournalUndo.redo(in: ctx)
+
+    #expect(try Stash.list(at: repo.url.path).isEmpty, "Redo Drop drops it again")
+}
