@@ -47,9 +47,18 @@ class Spike0631SearchResultsSupport: XCTestCase {
             XCTAssertTrue(row.exists, "no result row for \(subject)")
             XCTAssertTrue(row.label.contains(UITestFixture.author), "the \(subject) row has no author: \(row.label)")
         }
-        // Beside the map: the column sits right of the window's middle.
-        XCTAssertGreaterThan(resultRow(app, Self.matches[0]).frame.minX, window.frame.midX,
-                             "the results column is not beside the map on its right")
+        // Beside the map, on its right: between the sidebar and the Detail
+        // pane, with map lanes left of it. #0666: not "right of the
+        // window's middle" -- the M10 run measured sidebar 0…384, lanes
+        // 384…464, the column 464…744, Detail 744…1024, so the column's
+        // minX (464) is left of the window's midX (512) by design.
+        let row = resultRow(app, Self.matches[0])
+        let detailOid = app.staticTexts["commit-detail-oid"]
+        XCTAssertTrue(detailOid.waitForExistence(timeout: 10), "typing selected no commit: the Detail pane shows no id")
+        XCTAssertGreaterThan(row.frame.minX - filter.frame.maxX, 40,
+                             "no room for map lanes between the sidebar and the results column")
+        XCTAssertLessThanOrEqual(row.frame.maxX, detailOid.frame.minX,
+                                 "the results column runs into the Detail pane")
 
         // Typing scrolled the map to the first match; pick a match whose
         // node is not on screen now, so the click has to scroll.
