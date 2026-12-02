@@ -257,8 +257,8 @@ public struct WorkingChangesView: View {
         }
     }
 
-    /// `discardAll`, when given, adds #0471's Discard All… left of the
-    /// section's button.
+    /// `discardAll`, when given, adds a ⋯ menu right of the section's
+    /// button holding #0471's Discard All… (#0620).
     private func sectionHeader(
         _ title: String, button: String, enabled: Bool,
         discardAll: (() -> Void)? = nil, action: @escaping () -> Void
@@ -266,17 +266,27 @@ public struct WorkingChangesView: View {
         HStack {
             Text(title)
             Spacer()
-            if let discardAll {
-                Button("Discard All…", action: discardAll)
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-                    .disabled(changes.discardableRows.isEmpty || isBusy)
-                    .accessibilityIdentifier("discard-all")
-            }
             Button(button, action: action)
                 .buttonStyle(.borderless)
                 .controlSize(.small)
                 .disabled(!enabled || isBusy)
+            // #0620: a destructive action is not a top-level button beside
+            // Stage All; it waits in the section's ⋯ menu.
+            if let discardAll {
+                Menu {
+                    Button("Discard All…", action: discardAll)
+                        .disabled(changes.discardableRows.isEmpty || isBusy)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .controlSize(.small)
+                .fixedSize()
+                .help("More actions for the changes")
+                .accessibilityLabel("More Actions")
+                .accessibilityIdentifier("changes-more-menu")
+            }
         }
     }
 
@@ -492,9 +502,17 @@ public struct WorkingChangesView: View {
                     .disabled(isBusy || (amendUnavailable != nil && !draft.isAmending))
                     .help(amendUnavailable ?? "Replace the last commit with the staged changes and this message")
                     .accessibilityIdentifier("amend-checkbox")
-                Button(draft.isAmending ? "Amend" : "Commit") {
+                // #0620: the default, prominent button, naming the branch
+                // it commits to. ⌘↩, not Return: Return is a newline in
+                // the message editor.
+                Button {
                     perform(draft.change)
+                } label: {
+                    Text(draft.buttonTitle(branch: whereAmI.branch))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
+                .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(blocked != nil || isBusy)
                 .help(blocked ?? (draft.isAmending
