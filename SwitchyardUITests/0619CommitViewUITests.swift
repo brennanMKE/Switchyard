@@ -49,17 +49,38 @@ class Spike0619CommitViewSupport: XCTestCase {
         row.click()
         let added2 = app.staticTexts["+line 02 edited"]
         XCTAssertTrue(added2.waitForExistence(timeout: 30), "the Commit view's diff does not show line 2's edit")
+        // #0665: `changes-diff` is an `.accessibilityElement(children:
+        // .contain)` VStack, and its accessibility frame is the extent of
+        // its children, not the column: the VM measured y 86 / height 435
+        // against the file list's 81 / 441 in Light and Dark, while the
+        // screenshot shows both columns starting under the toolbar. The top
+        // child is `DiffOptionsBar`, whose `.padding(.vertical, 4)` puts its
+        // Diff Options menu about 5 pt below the column's top. So the top may
+        // sit up to `optionsBarInset` below the file list's, and the bottoms
+        // (the ScrollView fills the column) must be level.
+        let optionsBarInset: CGFloat = 8
+        func levelTops() -> Bool {
+            diff.frame.minY >= files.frame.minY - 2 && diff.frame.minY <= files.frame.minY + optionsBarInset
+        }
         let deadline = Date().addingTimeInterval(10)
         while !(files.exists && diff.exists && files.frame.maxX <= diff.frame.minX + 2
-                && abs(diff.frame.minY - files.frame.minY) <= 2), Date() < deadline {
+                && levelTops()), Date() < deadline {
             usleep(200_000)
         }
         XCTAssertLessThanOrEqual(files.frame.maxX, diff.frame.minX + 2,
                                  "in the Commit view the diff is not right of the file lists")
-        XCTAssertEqual(diff.frame.minY, files.frame.minY, accuracy: 2,
-                       "the diff does not start level with the file lists")
-        XCTAssertEqual(diff.frame.height, files.frame.height, accuracy: 2,
-                       "the diff is not the full height of the file-list column")
+        if !levelTops() {
+            let tree = XCTAttachment(string: window.debugDescription)
+            tree.name = "0619-columns-\(appearance)"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
+        XCTAssertGreaterThanOrEqual(diff.frame.minY, files.frame.minY - 2,
+                                    "the diff starts above the file lists")
+        XCTAssertLessThanOrEqual(diff.frame.minY, files.frame.minY + optionsBarInset,
+                                 "the diff does not start level with the file lists")
+        XCTAssertEqual(diff.frame.maxY, files.frame.maxY, accuracy: 2,
+                       "the diff does not reach the bottom of the file-list column")
         XCTAssertGreaterThan(diff.frame.width, files.frame.width, "the diff is not the wide column")
         XCTAssertTrue(message.exists, "the Commit view has no composer")
         XCTAssertGreaterThanOrEqual(message.frame.minY, diff.frame.maxY - 1, "the composer is not below the diff")
