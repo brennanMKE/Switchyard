@@ -48,6 +48,14 @@ private let stack: [String: [String]] = [
     #expect(result.rewritten == ["a", "b", "s", "m"])
 }
 
+@Test func aMergeThatReachesTheCommitOnlyThroughItsSecondParentIsRewritten() throws {
+    // root ← c ← x; s forks from root; m = merge(s, x): only m's second
+    // parent descends from c, and `--ancestry-path` still copies m.
+    let graph: [String: [String]] = ["root": [], "c": ["root"], "x": ["c"], "s": ["root"], "m": ["s", "x"]]
+    let result = try #require(plan("c", head: "m", graph))
+    #expect(result.rewritten == ["x", "m"])
+}
+
 @Test func aCommitOffHeadsHistoryHasNoPreview() {
     // `other` forks from one; HEAD (tip) never reaches it.
     var graph = stack
