@@ -79,6 +79,29 @@ check "the dry run names the GitUp filter" "$(print -r -- "$dry" | grep -c 'run-
 check "the dry run lists both GitUp destinations" "$(print -r -- "$dry" | grep -c "→ $work/dry/gitup-")" "2"
 check "the dry run starts no VM" "$(ls "${SCRIPT:h:h}/build/ui-tests-export" 2>/dev/null | grep -c "$$" || true)" "0"
 
+# #0661: GitUp.app crosses the VM share as a ditto archive -- read from the
+# share, a bundle's framework symlinks fail with "Too many levels of symbolic
+# links" -- and only the GitUp tour's guests install it.
+runner="${SCRIPT:h}/run-ui-tests-vm.sh"
+check "the runner archives GitUp onto the export" \
+  "$(grep -cF 'ditto -c -k --keepParent "$GITUP_APP" "$EXPORT/apps/GitUp.app.zip"' "$runner")" "1"
+check "the guest extracts the archive into /Applications" \
+  "$(grep -cF "ditto -x -k '/Volumes/My Shared Files/run/apps/GitUp.app.zip' /Applications &&" "$runner")" "1"
+check "only the GitUp tour's guests install GitUp" \
+  "$(grep -cF '[[ -n "$GITUP_APP" && "$label" == spike-0649-* ]]' "$runner")" "1"
+fw="$work/bundle/Fake.app/Contents/Frameworks/Kit.framework"
+mkdir -p "$fw/Versions/A/Resources"
+print -r -- binary > "$fw/Versions/A/Kit"
+ln -s A "$fw/Versions/Current"
+ln -s Versions/Current/Kit "$fw/Kit"
+ln -s Versions/Current/Resources "$fw/Resources"
+links() { (cd "$1" && find . -type l -exec sh -c 'printf "%s -> %s\n" "$1" "$(readlink "$1")"' _ {} \; | sort) }
+ditto -c -k --keepParent "$work/bundle/Fake.app" "$work/Fake.app.zip"
+mkdir -p "$work/guest"
+ditto -x -k "$work/Fake.app.zip" "$work/guest"
+check "the archive keeps a framework's three symlinks" "$(links "$work/guest/Fake.app" | wc -l | tr -d ' ')" "3"
+check "each symlink extracts with its target" "$(links "$work/guest/Fake.app")" "$(links "$work/bundle/Fake.app")"
+
 if (( failures )); then
   print -r -- "test-screenshot-tour: $failures FAILED"
   exit 1

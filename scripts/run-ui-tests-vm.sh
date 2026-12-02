@@ -75,8 +75,8 @@ TOUR_REPO="${UITEST_TOUR_REPO:-}"
 GUEST_TOUR_DIR="/Users/$GUEST_USER/tour"
 # #0649: an installed GitUp.app to photograph on the same tour repository
 # (scripts/screenshot-tour-vm.sh --app gitup|both sets it). When set, the
-# app is copied onto the export and installed in every guest's /Applications.
-# GitUp is GPLv3: only its shipped binary is run, never its source.
+# app is archived onto the export and installed in the GitUp tour's guests
+# (#0661). GitUp is GPLv3: only its shipped binary is run, never its source.
 GITUP_APP="${UITEST_GITUP_APP:-}"
 # Optional spike filter: pass an issue number (e.g. `0383`) to run just that
 # spike's clone; with no argument all four run, each in its own clone.
@@ -339,13 +339,19 @@ if [[ -n "$TOUR_REPO" ]]; then
   git clone -q --no-local --no-checkout "$TOUR_REPO" "$EXPORT/tour/${TOUR_REPO:t}"
 fi
 
-# #0649: the GitUp.app the tour photographs, copied with ditto (signature and
-# bundle intact) so the guest can install it.
+# #0649: the GitUp.app the tour photographs, so the guest can install it.
+# #0661: as a zip archive, not a bundle. The guest reads the export over the
+# VM's directory share, and there every framework symlink
+# (Versions/Current, Resources, …) fails with "Too many levels of symbolic
+# links", so `ditto` from the share aborted the run. An archive is one
+# regular file; `ditto -c -k --keepParent` keeps the symlinks and the
+# signature inside it (measured on the host: the extracted copy has the same
+# 9 symlinks and passes `codesign --verify --deep --strict`).
 if [[ -n "$GITUP_APP" ]]; then
   [[ -d "$GITUP_APP" ]] || fail "UITEST_GITUP_APP '$GITUP_APP' is not an app bundle"
-  log "Copying $GITUP_APP onto the export"
+  log "Archiving $GITUP_APP onto the export"
   mkdir -p "$EXPORT/apps"
-  ditto "$GITUP_APP" "$EXPORT/apps/GitUp.app"
+  ditto -c -k --keepParent "$GITUP_APP" "$EXPORT/apps/GitUp.app.zip"
 fi
 
 # --- Per-spike clones and runs ---------------------------------------------
@@ -453,8 +459,12 @@ tart exec "$CLONE" /bin/zsh -lc \
   fi
   # #0649: GitUp, installed where Launch Services finds it by bundle id
   # (co.gitup.mac), with no quarantine flag to raise a first-open dialog.
-  if [[ -n "$GITUP_APP" ]]; then
-    tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto '/Volumes/My Shared Files/run/apps/GitUp.app' /Applications/GitUp.app && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
+  # #0661: extracted from the export's archive, and only in the GitUp tour's
+  # own guests -- a GitUp failure must not take Switchyard's tours with it
+  # (`--app both` runs those first, and their bundles are pulled before
+  # any GitUp guest starts).
+  if [[ -n "$GITUP_APP" && "$label" == spike-0649-* ]]; then
+    tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto -x -k '/Volumes/My Shared Files/run/apps/GitUp.app.zip' /Applications && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
   fi
   local actual_branch
   actual_branch="$(tart exec "$CLONE" /bin/zsh -lc "git -C $GUEST_FIXTURE symbolic-ref --short HEAD" | tr -d '[:space:]')"
