@@ -11,8 +11,11 @@
 // screen it is compared with; scripts/screenshot-tour-vm.sh writes them to
 // <output>/gitup-{light,dark}/NN-name.png. GitUp follows the system
 // appearance (its Theme preference is `systemTheme`), so Dark is the guest's
-// global AppleInterfaceStyle, written before GitUp launches — each
-// appearance runs in its own fresh clone.
+// session appearance, which scripts/run-ui-tests-vm.sh switches with
+// scripts/uitest-fixtures/set-appearance.c before the runner starts (#0670:
+// `defaults write -g AppleInterfaceStyle Dark` from here left GitUp Light).
+// Each appearance runs in its own fresh clone, and the first capture's
+// luminance proves which one GitUp drew.
 //
 // Unmeasured until the first VM run (milestone end): the element types of
 // GitUp's Map / Commit / Stashes control, whether F folds the selected
@@ -22,6 +25,7 @@
 // typed into the map except F: on 2026-11-30 a typed search went to the
 // map's single-key shortcuts.
 
+import AppKit
 import XCTest
 
 class Spike0649GitUpTourSupport: XCTestCase {
@@ -67,18 +71,11 @@ class Spike0649GitUpTourSupport: XCTestCase {
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
-    /// The guest's appearance, and GitUp's preferences as measured on the
-    /// host on 2026-12-01 (`defaults read co.gitup.mac`): past its first
-    /// launch, help overlays already shown, no Sparkle prompt.
-    func prepareDefaults(dark: Bool) {
-        if dark {
-            shell("/usr/bin/defaults", ["write", "-g", "AppleInterfaceStyle", "Dark"])
-        } else {
-            shell("/usr/bin/defaults", ["delete", "-g", "AppleInterfaceStyle"])
-        }
-        let style = shell("/usr/bin/defaults", ["read", "-g", "AppleInterfaceStyle"])
-        XCTAssertEqual(style.output.trimmingCharacters(in: .whitespacesAndNewlines) == "Dark", dark,
-                       "the guest's AppleInterfaceStyle is not \(dark ? "Dark" : "Light"): \(style.output)")
+    /// GitUp's preferences as measured on the host on 2026-12-01
+    /// (`defaults read co.gitup.mac`): past its first launch, help overlays
+    /// already shown, no Sparkle prompt. The appearance is not set here —
+    /// #0670: a global default written by the runner never reached GitUp.
+    func prepareDefaults() {
         let domain = Self.bundleIdentifier
         let settings: [[String]] = [
             ["FirstLaunch", "-bool", "NO"],
@@ -210,6 +207,44 @@ class Spike0649GitUpTourSupport: XCTestCase {
         settle()
     }
 
+    /// #0670: GitUp's map background, sampled where no M10 capture draws a
+    /// lane, label or notification — the window from 50% to 80% of its width
+    /// and 50% to 70% of its height. White in Light; the Dark run's must be dark.
+    @MainActor
+    func assertAppearance(dark: Bool, _ window: XCUIElement) {
+        let frame = window.frame
+        let strip = CGRect(x: frame.minX + frame.width * 0.50, y: frame.minY + frame.height * 0.50,
+                           width: frame.width * 0.30, height: frame.height * 0.20)
+        let luminance = meanLuminance(of: window.screenshot(), window: frame, rect: strip)
+        if dark {
+            XCTAssertLessThan(luminance, 0.45, "GitUp's map is light in the Dark run (luminance \(luminance))")
+        } else {
+            XCTAssertGreaterThan(luminance, 0.55, "GitUp's map is dark in the Light run (luminance \(luminance))")
+        }
+    }
+
+    /// Mean Rec. 709 luminance (0 black … 1 white) of `rect`, in screen
+    /// points, inside a screenshot of the window whose frame is `window` —
+    /// the same measure as #0606's Dark spikes.
+    @MainActor
+    func meanLuminance(of shot: XCUIScreenshot, window: CGRect, rect: CGRect) -> Double {
+        guard let image = shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return -1 }
+        let scale = CGFloat(image.width) / window.width
+        let pixels = CGRect(x: (rect.minX - window.minX) * scale, y: (rect.minY - window.minY) * scale,
+                            width: rect.width * scale, height: rect.height * scale).integral
+        guard let crop = image.cropping(to: pixels), let bitmap = Optional(NSBitmapImageRep(cgImage: crop)),
+              bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0 else { return -1 }
+        var total = 0.0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)
+                total += 0.2126 * Double(color?.redComponent ?? 0) + 0.7152 * Double(color?.greenComponent ?? 0)
+                    + 0.0722 * Double(color?.blueComponent ?? 0)
+            }
+        }
+        return total / Double(bitmap.pixelsWide * bitmap.pixelsHigh)
+    }
+
     @MainActor
     func runTour(dark: Bool) {
         continueAfterFailure = true
@@ -221,7 +256,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
         XCTAssertEqual(repo.message(of: "HEAD"), TourFixture.tipSubject, "the tour fixture is not at \(path)")
         XCTAssertTrue(FileManager.default.fileExists(atPath: Self.appPath), "GitUp is not installed in the guest")
 
-        prepareDefaults(dark: dark)
+        prepareDefaults()
         let opened = shell("/usr/bin/open", ["-a", Self.appPath, path])
         XCTAssertEqual(opened.status, 0, "open -a GitUp failed: \(opened.output)")
         let app = XCUIApplication(bundleIdentifier: Self.bundleIdentifier)
@@ -239,6 +274,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
 
         // 01: the map, HEAD selected, as GitUp opens a repository.
         capture(.map, window)
+        assertAppearance(dark: dark, window)
 
         // 02: the Commit view, the unstaged file's diff.
         show(.commit, window)
