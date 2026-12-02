@@ -311,6 +311,8 @@ public nonisolated enum BranchMapBubbleActions {
 struct BranchMapBubbleButtons: View {
     let items: [BranchMapBubbleActions.Item]
     let onAction: (BranchMapBubbleActions.Kind) -> Void
+    /// #0626: the pointer entered (`true`) or left (`false`) a button.
+    var onHover: (BranchMapBubbleActions.Kind, Bool) -> Void = { _, _ in }
 
     var body: some View {
         Divider()
@@ -320,6 +322,7 @@ struct BranchMapBubbleButtons: View {
                     .foregroundStyle(item.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
                     .disabled(!item.isEnabled)
                     .help(item.help)
+                    .onHover { onHover(item.kind, $0) }
                     .accessibilityIdentifier(item.identifier)
                     .fixedSize()
             }
@@ -342,6 +345,8 @@ struct BranchMapBubbleOverlay: View {
     /// #0615: the buttons; empty draws none.
     var items: [BranchMapBubbleActions.Item] = []
     var onAction: (BranchMapBubbleActions.Kind) -> Void = { _ in }
+    /// #0626: the pointer entered or left one of the buttons.
+    var onHover: (BranchMapBubbleActions.Kind, Bool) -> Void = { _, _ in }
 
     @State private var size: CGSize = .zero
 
@@ -350,7 +355,7 @@ struct BranchMapBubbleOverlay: View {
             node: node, size: size, visible: tracker.visibleRect)
         BranchMapCommitBubble(content: content) {
             if !items.isEmpty {
-                BranchMapBubbleButtons(items: items, onAction: onAction)
+                BranchMapBubbleButtons(items: items, onAction: onAction, onHover: onHover)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
