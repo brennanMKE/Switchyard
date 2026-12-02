@@ -18,7 +18,7 @@
 # It does NOT notarize. Notarization uploads the app to Apple, and is a
 # separate, per-time decision (docs/code-signing.md, "Notarizing").
 #
-# Run it yourself in a terminal: the first use may show a keychain prompt for
+# Brennan or an agent may run it (2026-12-02): the first use may show a keychain prompt for
 # the Developer ID private key ("Always Allow"). In a non-interactive shell the
 # same prompt surfaces as errSecInternalComponent — a hard stop (AGENTS.md
 # Rule 2), never something to retry around.

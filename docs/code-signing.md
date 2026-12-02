@@ -12,8 +12,9 @@ scripts/sign-developer-id.sh            # make-release.sh, then sign → build/S
 scripts/sign-developer-id.sh path/to/Switchyard.app   # sign an existing unsigned build
 ```
 
-Run it yourself in a terminal. The first time, a keychain prompt may ask to use the
-Developer ID private key; choose **Always Allow**.
+Brennan or an agent may run it. The first time, a keychain prompt may ask to use the
+Developer ID private key; Brennan chooses **Always Allow** (from an agent's
+non-interactive shell that prompt surfaces as `errSecInternalComponent` — a stop).
 
 ## Why this is safe when signed `xcodebuild` runs were not
 
@@ -64,6 +65,6 @@ appears in a script or log.
   password-protected `.p12`; don't issue a new one. Developer ID certificates are scarce.
 - Stop on `errSecInternalComponent`, `User interaction is not allowed`, a missing
   private key, or any offer to revoke/replace a certificate.
-- Agents do not run this script; Brennan does (`make-release.sh`'s header: signing is
-  a human action). Batty lets agents run local Manual Developer ID signing; adopting
-  that here is Brennan's call.
+- **Agents may run this script** (Brennan, 2026-12-02), as Batty allows: it is local
+  Manual signing only. A stop-word ends the attempt; report it, never retry.
+- **Notarization needs Brennan's go-ahead each time**, because it uploads to Apple.

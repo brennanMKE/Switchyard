@@ -42,6 +42,10 @@ If you are unsure whether something is derived from GitUp, stop and ask. Do not 
   in your keychain`, `errSecInternalComponent`, `User interaction is not allowed`, or any offer to
   revoke or replace a certificate. Drop to an unsigned build, diagnose read-only, then report and
   wait.
+- **Local Developer ID signing is allowed** (Brennan, 2026-12-02): you may run
+  `scripts/sign-developer-id.sh` — Manual `codesign` with the existing identity, nothing else. The
+  stop-words above still halt it. **Never notarize** (it uploads to Apple) without Brennan's
+  go-ahead for that run.
 
 Certificate revocation is remote, account-wide, and irreversible. On 2026-07-24, repeated signed
 builds against a sibling project drove Xcode to revoke and reissue the Apple Development certificate

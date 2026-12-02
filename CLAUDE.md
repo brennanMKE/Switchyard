@@ -621,8 +621,12 @@ This is not hypothetical. On 2026-07-24, 52 signed `xcodebuild` runs against Rem
 Xcode open and automatic signing on — drove `IDEProvisioningRepair` to revoke and reissue the Apple
 Development certificate twice. Revocation is remote, account-wide, and irreversible.
 
-**Archives, notarization, and DMG creation are run by a human**, through Xcode's Product → Archive →
-Distribute App flow. Prepare commands and hand them over; do not run them. Brennan prefers GUI paths
+**Local Developer ID signing is agent-runnable** (Brennan, 2026-12-02): agents may run
+`scripts/sign-developer-id.sh`, which is Manual `codesign` with the identity already in the keychain
+and never contacts Apple's account services (`docs/code-signing.md`). The stop-words above still
+halt it — stop, never retry. **Notarization uploads to Apple and needs Brennan's go-ahead each
+time**; archives through Xcode and DMG distribution stay human actions. Prepare those commands and
+hand them over; do not run them. Brennan prefers GUI paths
 (Xcode, Keychain Access, Finder, Disk Utility) for anything touching certificates or signing — give
 menu paths, not shell.
 

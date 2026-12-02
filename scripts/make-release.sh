@@ -10,8 +10,9 @@
 # `xcodebuild archive` + `xcodebuild -exportArchive`. The default and only
 # mode is UNSIGNED LOCAL: no signing identity, no provisioning, no keychain
 # access of any kind. Developer ID signing and notarization are a later,
-# explicitly out-of-scope concern — and when they arrive, every signing step
-# in them is a human action (AGENTS.md Rule 2).
+# separate step: scripts/sign-developer-id.sh signs this output locally (agents
+# may run it, Brennan 2026-12-02); notarization needs Brennan's go-ahead each
+# time (AGENTS.md Rule 2, docs/code-signing.md).
 #
 # Unsigned is the right default for same-user testing across two machines:
 # Gatekeeper only blocks *quarantined* downloads, and an app copied directly
@@ -52,7 +53,7 @@ SIGNING_STOP_WORDS=(
 
 ACTION="release"
 if [[ $# -gt 1 ]]; then
-  die "usage: make-release.sh [release|package]. Developer ID signing is out of scope (Rule 2: a human action, never scripted)."
+  die "usage: make-release.sh [release|package]. Developer ID signing is scripts/sign-developer-id.sh (docs/code-signing.md)."
 fi
 if [[ $# -eq 1 ]]; then
   case "$1" in
