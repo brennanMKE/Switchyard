@@ -153,6 +153,9 @@ struct StatusLineNoteTests {
         #expect(StatusLine.undid(operation: "fixup").linkTitle == "Redo ⇧⌘Z")
         #expect(StatusLine.redid(operation: "fixup") == StatusLineMessage(text: "Redid Fixup", link: .undo))
         #expect(StatusLine.undid(operation: nil).text == "Undid the last step")
+        // #0650: Stash & Undo says where the later changes went.
+        #expect(StatusLine.undid(operation: "fixup", keptInStash: true)
+                == StatusLineMessage(text: "Undid Fixup · your later changes are in a stash", link: .redo))
     }
 }
 

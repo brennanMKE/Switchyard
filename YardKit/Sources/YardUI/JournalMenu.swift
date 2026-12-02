@@ -182,6 +182,9 @@ public struct JournalMenuTarget {
     public let undoRows: [JournalUndoRow]
     public let undoRowsEnabled: Bool
     public let performUndoSteps: (Int) -> Void
+    /// #0650: the same walk with the later changes stashed first — the
+    /// preview popover's Stash & Undo.
+    public let performStashAndUndoSteps: (Int) -> Void
     /// #0624: reads what undoing from the first step back to the final
     /// step's entry would change — the "Undo X will…" popover's contents.
     public let loadUndoPreview: (_ firstStep: JournalEntryID, _ finalStep: JournalEntryID)
@@ -195,6 +198,7 @@ public struct JournalMenuTarget {
         undoDisabledReason: String?, redoDisabledReason: String?,
         undoRows: [JournalUndoRow] = [], undoRowsEnabled: Bool = false,
         performUndoSteps: @escaping (Int) -> Void = { _ in },
+        performStashAndUndoSteps: @escaping (Int) -> Void = { _ in },
         loadUndoPreview: @escaping (JournalEntryID, JournalEntryID) async throws -> JournalUndoPreview
             = { _, _ in throw CancellationError() },
         perform: @escaping (Kind) -> Void
@@ -206,6 +210,7 @@ public struct JournalMenuTarget {
         self.undoRows = undoRows
         self.undoRowsEnabled = undoRowsEnabled
         self.performUndoSteps = performUndoSteps
+        self.performStashAndUndoSteps = performStashAndUndoSteps
         self.loadUndoPreview = loadUndoPreview
         self.perform = perform
     }
@@ -351,6 +356,10 @@ public struct JournalToolbarButtons: View {
                 confirm: {
                     previewing = nil
                     target?.performUndoSteps(row.steps)
+                },
+                stashAndConfirm: {
+                    previewing = nil
+                    target?.performStashAndUndoSteps(row.steps)
                 },
                 cancel: { previewing = nil })
         }

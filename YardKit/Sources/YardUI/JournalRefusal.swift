@@ -35,11 +35,25 @@ public nonisolated struct JournalRefusal: Equatable, Sendable {
     public let title: String
     public let message: String
     public let action: Action?
+    /// #0650: an undo refused for later changes also offers **Stash &
+    /// Undo** — the same walk, `steps` long, with those changes stashed
+    /// first. Nil for every other refusal, and for a redo.
+    public let stashAndUndoSteps: Int?
 
-    public init(title: String, message: String, action: Action?) {
+    public init(title: String, message: String, action: Action?, stashAndUndoSteps: Int? = nil) {
         self.title = title
         self.message = message
         self.action = action
+        self.stashAndUndoSteps = stashAndUndoSteps
+    }
+
+    /// #0650: the Stash & Undo button's title.
+    public static let stashAndUndoTitle = "Stash & Undo"
+
+    /// #0650: the message of the stash Stash & Undo makes — "Changes made
+    /// after Fixup" — so the stash list says where the edits came from.
+    public static func stashMessage(operation: String?) -> String {
+        "Changes made after " + (JournalMenuTitles.name(of: operation) ?? "the last operation")
     }
 
     /// Paths named in the message at most; the rest are counted.
@@ -72,7 +86,8 @@ public nonisolated struct JournalRefusal: Equatable, Sendable {
                 message: "These files changed after \(since), and "
                     + (redo ? "redoing" : "undoing") + " would overwrite them: "
                     + list(paths) + ".\n\nNothing was changed.",
-                action: .showChanges)
+                action: .showChanges,
+                stashAndUndoSteps: redo ? nil : steps)
         }
         return JournalRefusal(title: title, message: String(describing: error), action: nil)
     }

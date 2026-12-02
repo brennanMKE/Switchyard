@@ -67,6 +67,33 @@ struct JournalRefusalEngineTests {
             + "them: new.txt, one.txt.\n\nNothing was changed.")
         #expect(refusal.action == .showChanges)
         #expect(!refusal.message.contains("Stash"))
+        // #0650: and Stash & Undo, for the same one step.
+        #expect(refusal.stashAndUndoSteps == 1)
+    }
+
+    /// #0650: the alert's Stash & Undo — the same undo with the stash
+    /// message the alert names — undoes the commit and keeps both later
+    /// changes in one stash, named after the operation.
+    @Test func stashAndUndoUndoesAndKeepsTheLaterEditsInAStash() async throws {
+        let repo = try FixtureRepository.linear()
+        defer { repo.destroy() }
+        let path = repo.url.path
+        let tip = try repo.revParse("main")
+        try repo.writeUntracked(["one.txt": "1\n"])
+        try stagePaths(["one.txt"], at: path)
+        _ = try commitStaged(message: "Add one", at: path)
+        try repo.writeUntracked(["one.txt": "edited after\n", "new.txt": "new\n"])
+
+        let reports = try await undoJournal(
+            at: path, stashingLaterChanges: JournalRefusal.stashMessage(operation: "commit"))
+
+        #expect(try repo.revParse("main") == tip)
+        #expect(!FileManager.default.fileExists(atPath: path + "/new.txt"))
+        let stashes = try await Stash.list(at: path)
+        #expect(stashes.map(\.oid) == [try #require(reports.first?.stashed)])
+        #expect(stashes.first?.message.hasSuffix("Changes made after Commit") == true)
+        #expect(try await GitProcess().run(["show", "stash@{0}:one.txt"], workingDirectory: path).text
+                == "edited after\n")
     }
 }
 
@@ -126,6 +153,19 @@ struct JournalRefusalTextTests {
 
     /// Anything else keeps the engine's message and offers no button; an
     /// unmapped operation leaves the plain title.
+    /// #0650: Stash & Undo is offered for an undo of any length, never for
+    /// a redo, and never for a moved ref.
+    @Test func stashAndUndoIsOfferedOnlyForAnUndosLaterChanges() {
+        let later = JournalRestore.Error.laterChangesWouldBeOverwritten(paths: ["a.txt"])
+        #expect(JournalRefusal.make(for: later, redo: false, steps: 3, operation: nil).stashAndUndoSteps == 3)
+        #expect(JournalRefusal.make(for: later, redo: true, operation: "commit").stashAndUndoSteps == nil)
+        let moved = CrossToolGuard.Error.repositoryChanged(divergences: [
+            .init(ref: "refs/heads/main", expected: a, actual: b)])
+        #expect(JournalRefusal.make(for: moved, redo: false, operation: "commit").stashAndUndoSteps == nil)
+        #expect(JournalRefusal.stashMessage(operation: "fixup") == "Changes made after Fixup")
+        #expect(JournalRefusal.stashMessage(operation: nil) == "Changes made after the last operation")
+    }
+
     @Test func otherErrorsKeepTheEngineMessage() {
         let error = JournalUndo.Error.nothingToUndo(requested: 1, available: 0)
         let refusal = JournalRefusal.make(for: error, redo: false, operation: "mystery")
