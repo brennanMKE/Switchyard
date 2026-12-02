@@ -466,6 +466,15 @@ tart exec "$CLONE" /bin/zsh -lc \
   if [[ -n "$GITUP_APP" && "$label" == spike-0649-* ]]; then
     tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto -x -k '/Volumes/My Shared Files/run/apps/GitUp.app.zip' /Applications && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
   fi
+  # #0670: GitUp takes no appearance flag and follows the system, and
+  # `defaults write -g AppleInterfaceStyle Dark` from the runner left the
+  # guest Light — so each GitUp tour guest switches its session appearance
+  # here, before the runner starts. A failure is logged, not fatal: the
+  # spike's luminance check is what fails the run.
+  if [[ "$label" == spike-0649-*-(light|dark) ]]; then
+    tart exec "$CLONE" /bin/zsh -lc "mkdir -p $GUEST_SRC/build && xcrun clang -o $GUEST_SRC/build/set-appearance $GUEST_SRC/scripts/uitest-fixtures/set-appearance.c && $GUEST_SRC/build/set-appearance ${label##*-}" \
+      || log "[$label] WARNING: could not switch the guest to ${label##*-} — the spike's luminance check will fail"
+  fi
   local actual_branch
   actual_branch="$(tart exec "$CLONE" /bin/zsh -lc "git -C $GUEST_FIXTURE symbolic-ref --short HEAD" | tr -d '[:space:]')"
   [[ "$actual_branch" == "$GUEST_FIXTURE_BRANCH" ]] \
