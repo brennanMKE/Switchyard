@@ -66,7 +66,18 @@ GUEST_COMPOSER_FIXTURE="/Users/$GUEST_USER/uitest-composer-repo"
 GUEST_HISTORY_FIXTURE="/Users/$GUEST_USER/uitest-history"
 GUEST_FIXUP_FIXTURE="/Users/$GUEST_USER/uitest-fixup-repo"
 GUEST_MERGE_FIXTURE="/Users/$GUEST_USER/uitest-merge"
-RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+# #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
+# results land; every other caller gets a fresh one.
+RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
+# #0638: a repository to tour (scripts/screenshot-tour-vm.sh sets it). When
+# set, it is cloned onto the export and every guest builds the tour fixture.
+TOUR_REPO="${UITEST_TOUR_REPO:-}"
+GUEST_TOUR_DIR="/Users/$GUEST_USER/tour"
+# #0649: an installed GitUp.app to photograph on the same tour repository
+# (scripts/screenshot-tour-vm.sh --app gitup|both sets it). When set, the
+# app is copied onto the export and installed in every guest's /Applications.
+# GitUp is GPLv3: only its shipped binary is run, never its source.
+GITUP_APP="${UITEST_GITUP_APP:-}"
 # Optional spike filter: pass an issue number (e.g. `0383`) to run just that
 # spike's clone; with no argument all four run, each in its own clone.
 SPIKE_FILTER="${1:-}"
@@ -319,6 +330,24 @@ if [[ -d "$REPO/build/uitest-overlay" ]] && [[ -n "$(ls -A "$REPO/build/uitest-o
   rsync -a "$REPO/build/uitest-overlay/" "$EXPORT/src/"
 fi
 
+# #0638: the tour repository, cloned without a checkout (the guest checks it
+# out with every filter off — it has no git-lfs) and without hardlinks, so
+# nothing on the export shares an inode with the live repository.
+if [[ -n "$TOUR_REPO" ]]; then
+  [[ -d "$TOUR_REPO" ]] || fail "UITEST_TOUR_REPO '$TOUR_REPO' is not a directory"
+  log "Cloning the tour repository $TOUR_REPO onto the export"
+  git clone -q --no-local --no-checkout "$TOUR_REPO" "$EXPORT/tour/${TOUR_REPO:t}"
+fi
+
+# #0649: the GitUp.app the tour photographs, copied with ditto (signature and
+# bundle intact) so the guest can install it.
+if [[ -n "$GITUP_APP" ]]; then
+  [[ -d "$GITUP_APP" ]] || fail "UITEST_GITUP_APP '$GITUP_APP' is not an app bundle"
+  log "Copying $GITUP_APP onto the export"
+  mkdir -p "$EXPORT/apps"
+  ditto "$GITUP_APP" "$EXPORT/apps/GitUp.app"
+fi
+
 # --- Per-spike clones and runs ---------------------------------------------
 #
 # Measured round 2, #0395, in the guest (five suite runs plus a four-launch
@@ -418,6 +447,15 @@ tart exec "$CLONE" /bin/zsh -lc \
   # #0591: the history-operation fixture — main plus seven branches, one
   # repository copy per history spike class.
   tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-history-ops-fixture.sh $GUEST_HISTORY_FIXTURE"
+  # #0638: the tour repository, when this run exported one.
+  if [[ -n "$TOUR_REPO" ]]; then
+    tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
+  fi
+  # #0649: GitUp, installed where Launch Services finds it by bundle id
+  # (co.gitup.mac), with no quarantine flag to raise a first-open dialog.
+  if [[ -n "$GITUP_APP" ]]; then
+    tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto '/Volumes/My Shared Files/run/apps/GitUp.app' /Applications/GitUp.app && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
+  fi
   local actual_branch
   actual_branch="$(tart exec "$CLONE" /bin/zsh -lc "git -C $GUEST_FIXTURE symbolic-ref --short HEAD" | tr -d '[:space:]')"
   [[ "$actual_branch" == "$GUEST_FIXTURE_BRANCH" ]] \
@@ -676,6 +714,24 @@ run_spike_if_selected 0630 Spike0630InspectorFullWidthLightUITests light
 run_spike_if_selected 0630 Spike0630InspectorFullWidthDarkUITests dark
 run_spike_if_selected 0631 Spike0631SearchResultsLightUITests light map
 run_spike_if_selected 0631 Spike0631SearchResultsDarkUITests dark map
+
+# #0638: the screenshot tour runs only when asked for by name — through
+# scripts/screenshot-tour-vm.sh, which exports the repository it tours.
+# #0649: `tour` is Switchyard's, `tour-gitup` GitUp's, `tour-both` all four.
+# Labels are `spike-NNNN-…`: screenshot-tour-vm.sh reads each bundle from
+# build/ui-tests/<run>/<label>/UITests-<label>.xcresult.
+if [[ "$SPIKE_FILTER" == (tour|tour-gitup|tour-both) ]]; then
+  [[ -n "$TOUR_REPO" ]] || fail "the tour needs UITEST_TOUR_REPO — run scripts/screenshot-tour-vm.sh"
+fi
+if [[ "$SPIKE_FILTER" == (tour|tour-both) ]]; then
+  run_spike 0638 spike-0638-tour-light Spike0638TourLightUITests
+  run_spike 0638 spike-0638-tour-dark Spike0638TourDarkUITests
+fi
+if [[ "$SPIKE_FILTER" == (tour-gitup|tour-both) ]]; then
+  [[ -n "$GITUP_APP" ]] || fail "the GitUp tour needs UITEST_GITUP_APP — run scripts/screenshot-tour-vm.sh --app gitup"
+  run_spike 0649 spike-0649-tour-gitup-light Spike0649GitUpTourLightUITests
+  run_spike 0649 spike-0649-tour-gitup-dark Spike0649GitUpTourDarkUITests
+fi
 
 print ""
 if (( TEST_RC == 0 )); then
