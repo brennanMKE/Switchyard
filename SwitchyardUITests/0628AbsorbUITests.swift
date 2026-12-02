@@ -46,12 +46,15 @@ class Spike0628AbsorbSupport: XCTestCase {
         let targetRow = app.descendants(matching: .any)
             .matching(identifier: "absorb-target-\(target.prefix(7))").firstMatch
         XCTAssertTrue(targetRow.exists, "the preview does not name “stack one” (\(target.prefix(7)))")
-        // The header row is one combined element ("2e9f203, stack one"), so
-        // the subject is in its label or value, not a separate static text.
-        let subject = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@",
-                                  HistoryFixture.stackOne, HistoryFixture.stackOne)
-        XCTAssertTrue(app.descendants(matching: .any).matching(subject).firstMatch.exists,
-                      "the preview does not show “stack one”")
+        // The header row is one combined element, so the subject is in that
+        // element's label or value rather than a static text titled
+        // "stack one" (#0658). Read it client-side: a `value CONTAINS`
+        // predicate over `.any` throws on non-string values (#0399).
+        let shown = targetRow.label + " " + ((targetRow.value as? String) ?? "")
+        let subjectText = app.staticTexts.matching(NSPredicate(
+            format: "value == %@ OR label == %@", HistoryFixture.stackOne, HistoryFixture.stackOne)).firstMatch
+        XCTAssertTrue(shown.contains(HistoryFixture.stackOne) || subjectText.exists,
+                      "the preview does not show “stack one”; the target row reads “\(shown)”")
         XCTAssertEqual(repo.oid("stack"), tipBefore, "the preview rewrote the branch")
         XCTAssertEqual(repo.porcelain(), "M  s1.txt", "the preview changed the index")
         app.keepScreenshot(dark ? "0628-preview-dark" : "0628-preview-light", in: self)
