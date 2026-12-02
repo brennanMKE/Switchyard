@@ -15,6 +15,7 @@
 #   <dir>/edit-message  <dir>/split                              -> on stack
 #   <dir>/bubble-fixup  <dir>/key-fixup                          -> on stack (#0615)
 #   <dir>/repeat-fixup-menu  <dir>/repeat-fixup-key              -> on stack (#0616)
+#   <dir>/fixup-preview-light  <dir>/fixup-preview-dark          -> on stack (#0626)
 #   <dir>/absorb-light  <dir>/absorb-dark                        -> on stack, with
 #                   s1.txt ("stack one"'s file) changed to "one absorbed"
 #                   and staged (#0628)
@@ -118,7 +119,8 @@ for spec in merge-ff:main merge-true:main merge-conflict:main cherry-pick:main \
             rebase:rebase-topic rebase-conflict:clash-topic \
             squash:stack fixup:stack swap:stack delete:stack edit-message:stack split:stack \
             bubble-fixup:stack key-fixup:stack \
-            repeat-fixup-menu:stack repeat-fixup-key:stack; do
+            repeat-fixup-menu:stack repeat-fixup-key:stack \
+            fixup-preview-light:stack fixup-preview-dark:stack; do
   name="${spec%%:*}"
   branch="${spec#*:}"
   cp -R base "$name"
