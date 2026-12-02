@@ -14,6 +14,9 @@
 #                   and no upstream (#0459)
 #   slow-push-repo  1 ahead with "0458 slow commit" and a pre-push hook that
 #                   sleeps 300 s (#0458)
+#   toolbar-repo    already fetched, plus "0633 local commit": 1 ahead and
+#                   1 behind at launch, and a second local branch
+#                   `toolbar-side` at HEAD with no upstream (#0633)
 set -euo pipefail
 dir="$1"
 mkdir -p "$dir"
@@ -36,6 +39,7 @@ clone pull-repo
 clone diverged-repo
 clone push-repo
 clone slow-push-repo
+clone toolbar-repo
 
 # Another machine pushes after pull-repo and diverged-repo were cloned.
 printf 'remote\n' > seed/remote.txt
@@ -47,6 +51,12 @@ rm -rf seed
 printf 'local\n' > diverged-repo/local.txt
 git -C diverged-repo add local.txt
 git -C diverged-repo commit -q -m '0457 local commit'
+
+git -C toolbar-repo fetch -q
+printf 'toolbar\n' > toolbar-repo/toolbar.txt
+git -C toolbar-repo add toolbar.txt
+git -C toolbar-repo commit -q -m '0633 local commit'
+git -C toolbar-repo branch toolbar-side
 
 git -C push-repo switch -q -c push-feature
 printf 'pushed\n' > push-repo/pushed.txt

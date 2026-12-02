@@ -379,6 +379,9 @@ enum UITestRemoteFixture {
     static let pushRepository = directory + "/push-repo"
     /// 1 ahead, with a pre-push hook that sleeps 300 s.
     static let slowPushRepository = directory + "/slow-push-repo"
+    /// #0633: 1 ahead, 1 behind (already fetched), and `toolbar-side`.
+    static let toolbarRepository = directory + "/toolbar-repo"
+    static let toolbarSide = "toolbar-side"
     static let branch = "remote-main"
     static let upstream = "origin/remote-main"
     static let pushBranch = "push-feature"
