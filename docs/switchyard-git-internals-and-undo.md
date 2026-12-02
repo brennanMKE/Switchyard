@@ -279,9 +279,14 @@ stash listed*, and after rewinding the stash list to the target's it puts the st
 with `git stash store` (`Report.stashed`). One traversal entry, one Redo to reverse; Redo returns
 the operation and leaves the edits in the stash. A file both the operation and the user changed
 goes into the stash whole — after undoing a stash pop, the popped content is in both stashes.
-**Known gap (#0652):** a *later* restore of an entry older than the stash — another Undo after a
-Redo, or a deeper Undo — rewinds the list and the stash leaves it (still reachable through the
-journal; Redo brings it back).
+**A later restore keeps it (#0652).** The traversal entry records the stash as a
+`later-changes-stash` gitlink. Any later restore of an entry older than that one — another Undo
+after a Redo, a deeper Undo, an Undo of an older stash push — rewinds the list to its target's and
+then puts back on top, oldest first, every `later-changes-stash` recorded by an entry newer than
+the target that was still listed when it started. A stash dropped since is not listed, so a
+redone drop stays dropped. The cross-tool guard does not count `refs/stash` pointing at one of
+those stashes as another tool's move (measured before the fix: a deeper Undo with an older stash
+listed was refused, `refs/stash was <old>, now <the Stash & Undo stash>`).
 
 ### Pruning
 

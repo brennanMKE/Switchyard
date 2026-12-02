@@ -363,6 +363,14 @@ public enum JournalRestore {
             .flatMap { newest in entries.first(where: { $0.id == newest.node.id }) }
         let newestSlots = try newestEntry.map { try anchoredSlots(of: $0, at: base, git: git) } ?? [:]
 
+        // #0652: the stashes Stash & Undo made after the target, oldest
+        // first, that are still listed. Step 8d rewinds the list to the
+        // target's, which never had them, so step 8d' puts them back; and
+        // `refs/stash` pointing at one is Switchyard's own doing, which
+        // step 4 must not read as another tool's move.
+        let laterStashes = try laterChangesStashes(
+            after: id, in: entries, listed: currentStash, at: base, git: git)
+
         // 4. The cross-tool guard, against the cursor's snapshot — or, at
         // the present (no cursor), against the refs the newest entry's
         // operation left behind (#0651). Without that, a first undo
@@ -403,6 +411,10 @@ public enum JournalRestore {
             // name-only scope has no way to ask that (measured).
             let divergences = CrossToolGuard.diff(
                 recorded: believed, applied: applied, current: current)
+                .filter { divergence in
+                    !(divergence.ref == "refs/stash"
+                      && laterStashes.contains { $0.oid == divergence.actual })
+                }
             guard divergences.isEmpty else {
                 throw CrossToolGuard.Error.repositoryChanged(divergences: divergences)
             }
@@ -603,12 +615,16 @@ public enum JournalRestore {
             }
         }
         // 8d'. Step 8d rewound the list to the target's, which never had
-        // the stash step 6b made: put it back on top with its own message
-        // (#0650). Skipped when it is still listed — a target from before
-        // #0490 leaves the list alone.
-        if let stashed,
-           try !StashSnapshot.capture(in: context, git: git).entries.contains(where: { $0.oid == stashed.oid }) {
-            try git.run(["stash", "store", "--quiet", "--message", stashed.message, stashed.oid],
+        // the stashes Stash & Undo made after it — earlier ones (#0652) and
+        // this restore's own from step 6b (#0650): put each back on top
+        // with its own message, oldest first so the newest is `stash@{0}`.
+        // Skipped for one still listed — a target from before #0490 leaves
+        // the list alone. A stash dropped since is not in `laterStashes`,
+        // so a redone drop stays dropped.
+        let rewound = try StashSnapshot.capture(in: context, git: git)
+        for kept in laterStashes + (stashed.map { [$0] } ?? [])
+        where !rewound.entries.contains(where: { $0.oid == kept.oid }) {
+            try git.run(["stash", "store", "--quiet", "--message", kept.message, kept.oid],
                         workingDirectory: base)
             if !restored.contains(.stash) { restored.append(.stash) }
         }
@@ -621,7 +637,8 @@ public enum JournalRestore {
         // unguarded, never falsely refused.
         let recordedCheckpoint = (try? RefSnapshot.capture(in: context, git: git))
             .flatMap { refs in
-                try? JournalAnchor.attachOutcome(nil, refs: refs, for: checkpoint.id,
+                try? JournalAnchor.attachOutcome(nil, refs: refs, laterChangesStash: stashed?.oid,
+                                                 for: checkpoint.id,
                                                  in: context, git: git)
             } ?? checkpoint
 
@@ -650,6 +667,38 @@ public enum JournalRestore {
             ["cat-file", "blob",
              JournalAnchor.refName(for: id) + ":" + JournalAnchor.refsTreeEntryName],
             workingDirectory: base).standardOutput)
+    }
+
+    /// The stashes Stash & Undo recorded on entries newer than `target`
+    /// (`later-changes-stash`, #0652), oldest first, that `listed` — the
+    /// stash list as this restore found it — still holds, each with its
+    /// listed message. One `cat-file --batch-check` pass: an entry without
+    /// the slot comes back `<spec> missing` at exit 0, and so does a stash
+    /// commit maintenance has reclaimed (measured).
+    static func laterChangesStashes(
+        after target: JournalEntryID,
+        in entries: [JournalAnchor.Entry],
+        listed: StashSnapshot,
+        at base: String,
+        git: GitProcess
+    ) throws -> [StashSnapshot.Entry] {
+        let newer = entries.drop(while: { $0.id != target }).dropFirst()
+        guard !newer.isEmpty, !listed.entries.isEmpty else { return [] }
+        let specs = newer.map { $0.commit + ":" + JournalAnchor.laterChangesStashTreeEntryName + "\n" }
+        let output = try git.run(
+            ["cat-file", "--batch-check=%(objectname) %(objecttype)"],
+            workingDirectory: base,
+            standardInput: Data(specs.joined().utf8))
+        var kept: [StashSnapshot.Entry] = []
+        for line in output.lines {
+            let fields = line.split(separator: " ", omittingEmptySubsequences: false)
+            guard fields.count == 2, fields[1] == "commit",
+                  let entry = listed.entries.first(where: { $0.oid == fields[0] }),
+                  !kept.contains(entry)
+            else { continue }
+            kept.append(entry)
+        }
+        return kept
     }
 
     /// Every oid the snapshot would write that the repository no longer
