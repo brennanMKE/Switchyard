@@ -48,16 +48,27 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
         XCTAssertTrue(waitForLabel(undo, "Undo Fixup"), "the toolbar Undo reads “\(undo.label)”, not “Undo Fixup”")
         XCTAssertTrue(undo.isEnabled, "Undo Fixup is disabled")
         let appearance = dark ? "dark" : "light"
+        // #0662 (#0432's trap): since #0653 the toolbar's Undo sits under the
+        // "App Background Activity" banner (x 664-1008). Dismiss it before
+        // the screenshot and the luminance strip, which otherwise sample the
+        // banner, and click Undo and Redo past it.
+        app.dismissBackgroundActivityBanner()
         app.keepScreenshot("0613-undo-fixup-\(appearance)", in: self)
         assertAppearance(app, of: undo, dark: dark)
 
-        undo.click()
+        XCTAssertTrue(
+            app.clickPastBanner(undo, until: toolbarButton(app, "toolbar-redo", labelled: "Redo Fixup"),
+                                timeout: 30, name: "undo-fixup", test: self),
+            "the toolbar Redo reads “\(redo.label)” after Undo Fixup, not “Redo Fixup”")
         repo.assertRestored(to: before, "the toolbar's Undo Fixup did not restore stack")
 
         XCTAssertTrue(waitForLabel(redo, "Redo Fixup"), "the toolbar Redo reads “\(redo.label)”, not “Redo Fixup”")
         XCTAssertTrue(redo.isEnabled, "Redo Fixup is disabled")
         app.keepScreenshot("0613-redo-fixup-\(appearance)", in: self)
-        redo.click()
+        XCTAssertTrue(
+            app.clickPastBanner(redo, until: toolbarButton(app, "toolbar-undo", labelled: "Undo Fixup"),
+                                timeout: 30, name: "redo-fixup", test: self),
+            "the toolbar Undo reads “\(undo.label)” after Redo Fixup, not “Undo Fixup”")
         XCTAssertTrue(repo.wait { repo.oid("stack") == folded },
                       "the toolbar's Redo Fixup did not put the fold back:\n\(repo.graph("stack"))")
     }
@@ -69,6 +80,13 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
         let matches = NSPredicate(format: "label == %@", label)
         return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)],
                                 timeout: 30) == .completed
+    }
+
+    /// #0662: the toolbar button `identifier` while it reads `label` — the
+    /// `until:` of a `clickPastBanner` whose effect is a retitled button.
+    @MainActor
+    func toolbarButton(_ app: XCUIApplication, _ identifier: String, labelled label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", identifier, label)).firstMatch
     }
 
     /// The window's toolbar strip beside the button follows the appearance.
