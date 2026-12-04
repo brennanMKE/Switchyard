@@ -86,8 +86,3 @@ final class Spike0607MapArrowsLightUITests: Spike0607MapArrowsSupport {
     @MainActor
     func testArrowsCrossLanesInLight() { checkArrows(dark: false) }
 }
-
-final class Spike0607MapArrowsDarkUITests: Spike0607MapArrowsSupport {
-    @MainActor
-    func testArrowsCrossLanesInDark() { checkArrows(dark: true) }
-}

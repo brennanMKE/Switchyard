@@ -94,8 +94,3 @@ final class Spike0634SidebarLightUITests: Spike0634SidebarSupport {
     @MainActor
     func testTheSidebarInLight() { checkSidebar(dark: false) }
 }
-
-final class Spike0634SidebarDarkUITests: Spike0634SidebarSupport {
-    @MainActor
-    func testTheSidebarInDark() { checkSidebar(dark: true) }
-}

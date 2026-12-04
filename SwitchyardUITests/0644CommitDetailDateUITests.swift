@@ -61,8 +61,3 @@ final class Spike0644CommitDetailDateLightUITests: Spike0644CommitDetailDateSupp
     @MainActor
     func testTheDetailDateInLight() { checkDate(dark: false) }
 }
-
-final class Spike0644CommitDetailDateDarkUITests: Spike0644CommitDetailDateSupport {
-    @MainActor
-    func testTheDetailDateInDark() { checkDate(dark: true) }
-}

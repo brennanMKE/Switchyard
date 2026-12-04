@@ -19,18 +19,18 @@ rc_of() { "$@" && print 0 || print 1; }
 
 all="$(uitest_select)"
 check "no selector selects every table row" "$(count "$all")" "${#UITEST_SPIKES}"
-check "no selector selects 130 classes" "$(count "$all")" 130
+check "no selector selects 106 classes" "$(count "$all")" 106
 check "the first row is 0382" "${${(f)all}[1]}" "spike-0382 Spike0382ContextKeysUITests"
 check "no selector never adds a tour" "$(print -r -- "$all" | grep -c tour || true)" 0
 check "every label is unique" "$(print -r -- "$all" | awk '{print $1}' | sort | uniq -d | grep -c . || true)" 0
 check "every class is unique" "$(print -r -- "$all" | awk '{print $2}' | sort | uniq -d | grep -c . || true)" 0
-check "history selects 41" "$(count "$(uitest_select history)")" 41
-check "map selects 20" "$(count "$(uitest_select map)")" 20
-check "changes selects 4" "$(count "$(uitest_select changes)")" 4
+check "history selects 33" "$(count "$(uitest_select history)")" 33
+check "map selects 11" "$(count "$(uitest_select map)")" 11
+check "changes selects 2" "$(count "$(uitest_select changes)")" 2
 check "an issue number selects both its classes, suffixed" "$(uitest_select 0435)" \
   $'spike-0435-launch-argument Spike0435LaunchArgumentOpenUITests\nspike-0435-plain Spike0435PlainLaunchOpenUITests'
-check "a class name selects that class" "$(uitest_select Spike0606CommitBubbleDarkUITests)" "spike-0606-dark Spike0606CommitBubbleDarkUITests"
-check "a label selects that class" "$(uitest_select spike-0606-dark)" "spike-0606-dark Spike0606CommitBubbleDarkUITests"
+check "a class name selects that class" "$(uitest_select Spike0640AdaptiveColoursDarkUITests)" "spike-0640-dark Spike0640AdaptiveColoursDarkUITests"
+check "a label selects that class" "$(uitest_select spike-0640-dark)" "spike-0640-dark Spike0640AdaptiveColoursDarkUITests"
 check "selectors union without duplicates" "$(uitest_select 0606 map Spike0606CommitBubbleLightUITests)" "$(uitest_select map)"
 check "two failed classes rerun as two" "$(count "$(uitest_select Spike0382ContextKeysUITests Spike0640AdaptiveColoursDarkUITests)")" 2
 check "an unknown selector selects nothing" "$(uitest_select nonsense)" ""
@@ -49,17 +49,17 @@ check "UITEST_KEEP_BUNDLES=1 keeps a passing bundle" "$(UITEST_KEEP_BUNDLES=1 rc
 
 # #0681: how the selection is cut into xcodebuild invocations.
 plan_of() { local size="$1"; shift; uitest_plan "$size" ${(f)"$(uitest_select "$@")"}; }
-check "all 130 classes make 7 batches of at most 20" "$(plan_of 20 | grep -c '^batch ')" 7
+check "all 106 classes make 6 batches of at most 20" "$(plan_of 20 | grep -c '^batch ')" 6
 check "no per-class invocation without a tour" "$(plan_of 20 | grep -c '^per-class ' || true)" 0
 check "the first batch holds 20 classes" "$(( ($(plan_of 20 | head -1 | wc -w) - 1) / 2 ))" 20
-check "every class is in exactly one invocation" "$(plan_of 20 | tr ' ' '\n' | grep -c '^Spike')" 130
-check "history (41) makes 3 batches" "$(plan_of 20 history | grep -c .)" 3
+check "every class is in exactly one invocation" "$(plan_of 20 | tr ' ' '\n' | grep -c '^Spike')" 106
+check "history (33) makes 2 batches" "$(plan_of 20 history | grep -c .)" 2
 check "a batch size of 50 makes history one batch" "$(plan_of 50 history | grep -c .)" 1
 check "a lone class is a batch of one" "$(plan_of 20 0382)" "batch spike-0382 Spike0382ContextKeysUITests"
 check "tours run per class, after the batch" "$(plan_of 20 0382 tour)" \
   $'batch spike-0382 Spike0382ContextKeysUITests\nper-class spike-0638-tour-light Spike0638TourLightUITests\nper-class spike-0638-tour-dark Spike0638TourDarkUITests'
 check "GitUp tours run per class" "$(plan_of 20 tour-gitup | grep -c '^per-class spike-0649-')" 2
-check "UITEST_PER_CLASS=1 runs history per class" "$(UITEST_PER_CLASS=1 plan_of 20 history | grep -c '^per-class ')" 41
+check "UITEST_PER_CLASS=1 runs history per class" "$(UITEST_PER_CLASS=1 plan_of 20 history | grep -c '^per-class ')" 33
 check "UITEST_PER_CLASS=1 makes no batch" "$(UITEST_PER_CLASS=1 plan_of 20 history | grep -c '^batch ' || true)" 0
 reported=$'Test Case \'-[SwitchyardUITests.Spike0382ContextKeysUITests testA]\' passed (1.0 seconds).'
 check "a reported class is not flagged" "$(uitest_unreported "$reported" Spike0382ContextKeysUITests)" ""

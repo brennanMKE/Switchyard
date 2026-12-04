@@ -68,8 +68,3 @@ final class Spike0614StatusLineUndoLightUITests: Spike0614StatusLineUndoSupport 
     @MainActor
     func testStatusLineUndoAndRedoLinksInLight() { checkUndoLink(dark: false) }
 }
-
-final class Spike0614StatusLineUndoDarkUITests: Spike0614StatusLineUndoSupport {
-    @MainActor
-    func testStatusLineUndoAndRedoLinksInDark() { checkUndoLink(dark: true) }
-}

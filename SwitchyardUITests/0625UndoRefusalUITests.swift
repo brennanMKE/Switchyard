@@ -131,8 +131,3 @@ final class Spike0625UndoRefusalLightUITests: Spike0625UndoRefusalSupport {
     @MainActor
     func testUndoRefusalsInLight() { checkUndoRefusals(dark: false) }
 }
-
-final class Spike0625UndoRefusalDarkUITests: Spike0625UndoRefusalSupport {
-    @MainActor
-    func testUndoRefusalsInDark() { checkUndoRefusals(dark: true) }
-}

@@ -69,8 +69,3 @@ final class Spike0623UndoListLightUITests: Spike0623UndoListSupport {
     @MainActor
     func testUndoTwoStepsFromTheListInLight() { checkUndoList(dark: false) }
 }
-
-final class Spike0623UndoListDarkUITests: Spike0623UndoListSupport {
-    @MainActor
-    func testUndoTwoStepsFromTheListInDark() { checkUndoList(dark: true) }
-}

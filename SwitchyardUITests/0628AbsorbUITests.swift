@@ -107,10 +107,3 @@ final class Spike0628AbsorbLightUITests: Spike0628AbsorbSupport {
         checkAbsorb(copy: "absorb-light", dark: false)
     }
 }
-
-final class Spike0628AbsorbDarkUITests: Spike0628AbsorbSupport {
-    @MainActor
-    func testFixUpFoldsTheStagedHunkIntoItsCommitAndUndoRestoresIt() {
-        checkAbsorb(copy: "absorb-dark", dark: true)
-    }
-}

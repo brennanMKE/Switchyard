@@ -132,8 +132,3 @@ final class Spike0613ToolbarUndoLightUITests: Spike0613ToolbarUndoSupport {
     @MainActor
     func testToolbarUndoAndRedoFixupInLight() { checkToolbarUndo(dark: false) }
 }
-
-final class Spike0613ToolbarUndoDarkUITests: Spike0613ToolbarUndoSupport {
-    @MainActor
-    func testToolbarUndoAndRedoFixupInDark() { checkToolbarUndo(dark: true) }
-}

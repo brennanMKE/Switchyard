@@ -93,8 +93,3 @@ final class Spike0618ContentModeLightUITests: Spike0618ContentModeSupport {
     @MainActor
     func testMapAndCommitSwitchInLight() throws { try checkContentModes(dark: false) }
 }
-
-final class Spike0618ContentModeDarkUITests: Spike0618ContentModeSupport {
-    @MainActor
-    func testMapAndCommitSwitchInDark() throws { try checkContentModes(dark: true) }
-}

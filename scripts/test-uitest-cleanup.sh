@@ -121,27 +121,27 @@ cleaned tests-fail
 print -r -- "case 5: #0677/#0681 -- every selected class runs in ONE clone, built once, in batches of 20"
 run_case one-vm history
 check one-vm "script exits 0 (rc=$RC)" '(( RC == 0 ))'
-check one-vm "exactly one clone for 41 classes" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
+check one-vm "exactly one clone for 33 classes" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
 check one-vm "exactly one boot" '[[ "$(grep -c "^tart run " "$LOG")" == 1 ]]'
 check one-vm "build-for-testing exactly once" '[[ "$(grep -c "build-for-testing" "$LOG")" == 1 ]]'
-check one-vm "3 test-without-building runs for 41 classes (20+20+1)" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 3 ]]'
+check one-vm "2 test-without-building runs for 33 classes (20+13)" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 2 ]]'
 check one-vm "no per-class run, so no SmokeUITests" '! grep -q "guest-uitest.sh run-class" "$LOG"'
-check one-vm "a reset and an arm before each batch" '[[ "$(grep -c "guest-uitest.sh reset .* && zsh [^ ]*guest-uitest.sh arm " "$LOG")" == 3 ]]'
-check one-vm "every class reported passed once" '[[ "$(grep -c "^Test Case .* passed" "$OUT")" == 41 ]]'
-check one-vm "batch results under batch-01..03" '[[ "$(grep -oE "results/batch-0[1-3] " "$LOG" | sort -u | grep -c .)" == 3 ]]'
+check one-vm "a reset and an arm before each batch" '[[ "$(grep -c "guest-uitest.sh reset .* && zsh [^ ]*guest-uitest.sh arm " "$LOG")" == 2 ]]'
+check one-vm "every class reported passed once" '[[ "$(grep -c "^Test Case .* passed" "$OUT")" == 33 ]]'
+check one-vm "batch results under batch-01..02" '[[ "$(grep -oE "results/batch-0[1-2] " "$LOG" | sort -u | grep -c .)" == 2 ]]'
 check one-vm "fixtures generated once" '[[ "$(grep -c "make-map-fixture" "$LOG")" == 1 ]]'
 cleaned one-vm
 
 print -r -- "case 5b: #0681 -- UITEST_BATCH_SIZE sets the batch size"
 UITEST_BATCH_SIZE=50 run_case size history
-check size "one test-without-building for 41 classes" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 1 ]]'
+check size "one test-without-building for 33 classes" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 1 ]]'
 cleaned size
 
 print -r -- "case 5c: #0681 -- a batch that dies after its first class reports every other class failed"
 run_case batch-crash changes
 check batch-crash "script exits with xcodebuild's 65 (rc=$RC)" '(( RC == 65 ))'
 check batch-crash "the first class passed" '[[ "$(grep -c "^Test Case .* passed" "$OUT")" == 1 ]]'
-check batch-crash "the other three are reported failed, not run" '[[ "$(grep -c "^Test Case .* notRun.* failed" "$OUT")" == 3 ]]'
+check batch-crash "the other one is reported failed, not run" '[[ "$(grep -c "^Test Case .* notRun.* failed" "$OUT")" == 1 ]]'
 cleaned batch-crash
 
 print -r -- "case 6: #0677 round 2 -- UITEST_PER_CLASS=1: a failed class is never retried, never reboots, never reuses a directory"
@@ -149,9 +149,9 @@ UITEST_PER_CLASS=1 run_case dirs changes
 check dirs "script exits with xcodebuild's 65 (rc=$RC)" '(( RC == 65 ))'
 check dirs "still one clone" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
 check dirs "one boot, no reboot" '[[ "$(grep -c "^tart run $CLONE " "$LOG")" == 1 && "$(grep -c "^tart stop $CLONE" "$LOG")" == 1 ]]'
-check dirs "four run-class calls for four classes" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 4 ]]'
-check dirs "disarmed before each class" '[[ "$(grep -c "guest-uitest.sh disarm && " "$LOG")" == 4 ]]'
-check dirs "four distinct result directories" '[[ "$(sort -u "$WORK/dirs/run-class-dirs" | grep -c .)" == 4 ]]'
+check dirs "two run-class calls for two classes" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 2 ]]'
+check dirs "disarmed before each class" '[[ "$(grep -c "guest-uitest.sh disarm && " "$LOG")" == 2 ]]'
+check dirs "two distinct result directories" '[[ "$(sort -u "$WORK/dirs/run-class-dirs" | grep -c .)" == 2 ]]'
 check dirs "no directory refused" '! grep -qF "already exists" "$OUT"'
 check dirs "nothing moved aside in the guest" '! grep -q "attempt1" "$LOG"'
 check dirs "clone deleted exactly once" '[[ "$(grep -cx "tart delete $CLONE" "$LOG")" == 1 ]]'

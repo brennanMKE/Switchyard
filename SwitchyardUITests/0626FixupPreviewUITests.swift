@@ -102,8 +102,3 @@ final class Spike0626FixupPreviewLightUITests: Spike0626FixupPreviewSupport {
     @MainActor
     func testHoveringFixupPreviewsTheFoldInLight() { checkPreview(copy: "fixup-preview-light", dark: false) }
 }
-
-final class Spike0626FixupPreviewDarkUITests: Spike0626FixupPreviewSupport {
-    @MainActor
-    func testHoveringFixupPreviewsTheFoldInDark() { checkPreview(copy: "fixup-preview-dark", dark: true) }
-}

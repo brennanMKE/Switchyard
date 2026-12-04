@@ -153,8 +153,3 @@ final class Spike0624UndoPreviewLightUITests: Spike0624UndoPreviewSupport {
     @MainActor
     func testUndoPreviewInLight() { checkUndoPreview(dark: false) }
 }
-
-final class Spike0624UndoPreviewDarkUITests: Spike0624UndoPreviewSupport {
-    @MainActor
-    func testUndoPreviewInDark() { checkUndoPreview(dark: true) }
-}

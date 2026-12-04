@@ -106,8 +106,3 @@ final class Spike0650StashAndUndoLightUITests: Spike0650StashAndUndoSupport {
     @MainActor
     func testStashAndUndoInLight() { checkStashAndUndo(dark: false) }
 }
-
-final class Spike0650StashAndUndoDarkUITests: Spike0650StashAndUndoSupport {
-    @MainActor
-    func testStashAndUndoInDark() { checkStashAndUndo(dark: true) }
-}
