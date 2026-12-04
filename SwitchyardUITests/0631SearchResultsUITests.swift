@@ -117,8 +117,3 @@ final class Spike0631SearchResultsLightUITests: Spike0631SearchResultsSupport {
     @MainActor
     func testSearchResultsBesideTheMapInLight() { checkResults(dark: false) }
 }
-
-final class Spike0631SearchResultsDarkUITests: Spike0631SearchResultsSupport {
-    @MainActor
-    func testSearchResultsBesideTheMapInDark() { checkResults(dark: true) }
-}

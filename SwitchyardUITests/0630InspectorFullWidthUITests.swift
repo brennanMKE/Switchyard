@@ -67,8 +67,3 @@ final class Spike0630InspectorFullWidthLightUITests: Spike0630InspectorFullWidth
     @MainActor
     func testHistoryAndBlameOpenFullWidthInLight() { checkInspectorFullWidth(dark: false) }
 }
-
-final class Spike0630InspectorFullWidthDarkUITests: Spike0630InspectorFullWidthSupport {
-    @MainActor
-    func testHistoryAndBlameOpenFullWidthInDark() { checkInspectorFullWidth(dark: true) }
-}

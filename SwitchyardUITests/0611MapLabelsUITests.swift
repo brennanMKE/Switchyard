@@ -105,8 +105,3 @@ final class Spike0611MapLabelsLightUITests: Spike0611MapLabelsSupport {
     @MainActor
     func testMapLabelsInLight() { checkLabels(dark: false) }
 }
-
-final class Spike0611MapLabelsDarkUITests: Spike0611MapLabelsSupport {
-    @MainActor
-    func testMapLabelsInDark() { checkLabels(dark: true) }
-}

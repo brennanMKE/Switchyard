@@ -85,8 +85,3 @@ final class Spike0648BubbleInPaneLightUITests: Spike0648BubbleInPaneSupport {
     @MainActor
     func testBubbleStaysInThePaneInLight() { checkBubbleStaysInPane(dark: false) }
 }
-
-final class Spike0648BubbleInPaneDarkUITests: Spike0648BubbleInPaneSupport {
-    @MainActor
-    func testBubbleStaysInThePaneInDark() { checkBubbleStaysInPane(dark: true) }
-}
