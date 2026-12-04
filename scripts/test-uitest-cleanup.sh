@@ -29,14 +29,14 @@ case "$1" in
       fixture-hangs:*make-map-fixture*) touch "$FAKE_TART_DIR/started"; sleep 3; exit 0 ;;
       branch-fails:*symbolic-ref*) exit 1 ;;
       tests-fail:*run-class*) print "** TEST FAILED **"; exit 65 ;;
-      # #0677: the 2nd run-class call fails like the launch-count quirk; every
-      # other call passes -- so the retry after the reboot passes.
-      quirk-once:*run-class*)
-        print x >> "$FAKE_TART_DIR/run-class-calls"
-        if [[ "$(wc -l < "$FAKE_TART_DIR/run-class-calls" | tr -d ' ')" == 2 ]]; then
-          print "error: -[SwitchyardUITests.X t] : The app launched but opened no window within 60 s"; exit 65
-        fi
-        print "Test Case '-[SwitchyardUITests.X t]' passed (1.0 seconds)." ;;
+      # #0677 round 2: the guest refuses a result directory that already
+      # exists (guest-uitest.sh run-class); the fake records every one, and a
+      # 2nd call into the same directory fails like that refusal.
+      dirs:*run-class*)
+        d="${${(z)*}[-3]}"
+        grep -qxF -- "$d" "$FAKE_TART_DIR/run-class-dirs" 2>/dev/null && { print "run-class: $d already exists"; exit 2; }
+        print -r -- "$d" >> "$FAKE_TART_DIR/run-class-dirs"
+        print "error: -[SwitchyardUITests.X t] : The app launched but opened no window within 60 s"; exit 65 ;;
       *run-class*) print "Test Case '-[SwitchyardUITests.X t]' passed (1.0 seconds)." ;;
       *symbolic-ref*) print uitest-main ;;
       *"tar -C"*) tar -cf - -T /dev/null ;;
@@ -119,15 +119,16 @@ check one-vm "a fixture reset before each class" '[[ "$(grep -c "guest-uitest.sh
 check one-vm "fixtures generated once" '[[ "$(grep -c "make-map-fixture" "$LOG")" == 1 ]]'
 cleaned one-vm
 
-print -r -- "case 6: #0677 -- a quirk failure reboots the same clone, retries once, then reboots per class"
-run_case quirk-once changes
-check quirk-once "script exits 0 (rc=$RC)" '(( RC == 0 ))'
-check quirk-once "still one clone" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
-check quirk-once "four boots of it (first, the retry's, one per later class)" '[[ "$(grep -c "^tart run $CLONE " "$LOG")" == 4 ]]'
-check quirk-once "five run-class calls for four classes (one retry)" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 5 ]]'
-check quirk-once "the quirk is reported" 'grep -qF "QUIRK CONFIRMED" "$OUT"'
-check quirk-once "the failed attempt is not counted" '! grep -qF "opened no window" "$OUT"'
-check quirk-once "clone deleted exactly once" '[[ "$(grep -cx "tart delete $CLONE" "$LOG")" == 1 ]]'
+print -r -- "case 6: #0677 round 2 -- a failed class is never retried, never reboots, never reuses a directory"
+run_case dirs changes
+check dirs "script exits with xcodebuild's 65 (rc=$RC)" '(( RC == 65 ))'
+check dirs "still one clone" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
+check dirs "one boot, no reboot" '[[ "$(grep -c "^tart run $CLONE " "$LOG")" == 1 && "$(grep -c "^tart stop $CLONE" "$LOG")" == 1 ]]'
+check dirs "four run-class calls for four classes" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 4 ]]'
+check dirs "four distinct result directories" '[[ "$(sort -u "$WORK/dirs/run-class-dirs" | grep -c .)" == 4 ]]'
+check dirs "no directory refused" '! grep -qF "already exists" "$OUT"'
+check dirs "nothing moved aside in the guest" '! grep -q "attempt1" "$LOG"'
+check dirs "clone deleted exactly once" '[[ "$(grep -cx "tart delete $CLONE" "$LOG")" == 1 ]]'
 
 print -r -- "case 7: #0677 -- a selector that matches nothing boots nothing"
 run_case none nonsense
@@ -136,7 +137,7 @@ check none "no clone" '! grep -q "^tart clone " "$LOG"'
 check none "the RESULT line is still printed" 'grep -qF "RESULT: TEST SUCCEEDED (exit 0)" "$OUT"'
 
 if (( failures == 0 )); then
-  print -r -- "CLEANUP TEST PASSED (7 cases: fixture failure, substitution failure, SIGTERM, tolerated test failure, one VM per run, quirk reboot, empty selection)"
+  print -r -- "CLEANUP TEST PASSED (7 cases: fixture failure, substitution failure, SIGTERM, tolerated test failure, one VM per run, one attempt per class, empty selection)"
 else
   print -r -- "CLEANUP TEST FAILED ($failures checks)"
   exit 1

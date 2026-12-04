@@ -5,8 +5,8 @@
 set -euo pipefail
 
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/run-ui-tests-vm.sh"
-eval "$(sed -n '/^typeset -ga UITEST_SPIKES=(/,/^)/p; /^uitest_select() {/,/^}/p; /^uitest_wants_launch() {/,/^}/p; /^uitest_keep_bundle() {/,/^}/p; /^uitest_quirk_signature() {/,/^}/p' "$SCRIPT")"
-(( $+functions[uitest_select] && $+functions[uitest_wants_launch] && $+functions[uitest_keep_bundle] && $+functions[uitest_quirk_signature] )) \
+eval "$(sed -n '/^typeset -ga UITEST_SPIKES=(/,/^)/p; /^uitest_select() {/,/^}/p; /^uitest_wants_launch() {/,/^}/p; /^uitest_keep_bundle() {/,/^}/p' "$SCRIPT")"
+(( $+functions[uitest_select] && $+functions[uitest_wants_launch] && $+functions[uitest_keep_bundle] )) \
   || { print -r -- "SELECT TEST FAILED: could not load the helpers from $SCRIPT"; exit 1; }
 
 failures=0
@@ -45,15 +45,9 @@ check "a failing class keeps its bundle" "$(rc_of uitest_keep_bundle spike-0382 
 check "a passing tour keeps its bundle" "$(rc_of uitest_keep_bundle spike-0638-tour-light 0)" 0
 check "a passing GitUp tour keeps its bundle" "$(rc_of uitest_keep_bundle spike-0649-tour-gitup-dark 0)" 0
 check "UITEST_KEEP_BUNDLES=1 keeps a passing bundle" "$(UITEST_KEEP_BUNDLES=1 rc_of uitest_keep_bundle spike-0382 0)" 0
-no_window="/x/UITestSupport.swift:61: error: -[SwitchyardUITests.Spike0606CommitBubbleDarkUITests testBubble] : XCTAssertTrue failed - The app launched but opened no window within 60 s — its element tree starts with: …"
-smoke_failed="Test Case '-[SwitchyardUITests.SmokeUITests testLaunchWithUITestRepositoryShowsFixtureBranch]' failed (31.2 seconds)."
-other_failed=$'Test Case \'-[SwitchyardUITests.SmokeUITests testLaunchWithUITestRepositoryShowsFixtureBranch]\' passed (3.7 seconds).\n/x/0382.swift:40: error: -[SwitchyardUITests.Spike0382ContextKeysUITests testX] : XCTAssertEqual failed: ("2") is not equal to ("1")'
-check "a no-window failure is the quirk's signature" "$(print -r -- "$no_window" | rc_of uitest_quirk_signature)" 0
-check "a failed smoke launch is the quirk's signature" "$(print -r -- "$smoke_failed" | rc_of uitest_quirk_signature)" 0
-check "an assertion failure is not" "$(print -r -- "$other_failed" | rc_of uitest_quirk_signature)" 1
 
 if (( failures == 0 )); then
-  print -r -- "SELECT TEST PASSED (29 checks: selection, launch smoke, bundle retention, quirk signature)"
+  print -r -- "SELECT TEST PASSED (26 checks: selection, launch smoke, bundle retention)"
 else
   print -r -- "SELECT TEST FAILED ($failures checks)"
   exit 1
