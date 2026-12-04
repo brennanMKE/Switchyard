@@ -31,7 +31,7 @@ final class Spike0592MergeFastForwardableUITests: XCTestCase {
                        "ff.txt is not in the working tree after the merge")
         XCTAssertEqual(repo.porcelain(), "", "the merge left the tree dirty")
         XCTAssertTrue(app.historyRows(containing: "Merge branch 'ff-topic'").firstMatch
-            .waitForExistence(timeout: 30), "History never showed the merge commit")
+            .waitFast(timeout: 30), "History never showed the merge commit")
         app.keepScreenshot("0592-ff-merged", in: self)
 
         app.chooseEditMenuItem("Undo Merge")
@@ -62,7 +62,7 @@ final class Spike0592MergeDivergedUITests: XCTestCase {
         XCTAssertEqual(repo.worktreeFile("diverged2.txt"), "diverged two")
         XCTAssertEqual(repo.porcelain(), "")
         XCTAssertTrue(app.historyRows(containing: "Merge branch 'diverged-topic'").firstMatch
-            .waitForExistence(timeout: 30), "History never showed the merge commit")
+            .waitFast(timeout: 30), "History never showed the merge commit")
         app.keepScreenshot("0592-true-merged", in: self)
 
         app.chooseEditMenuItem("Undo Merge")
@@ -84,16 +84,16 @@ final class Spike0592MergeConflictUITests: XCTestCase {
         XCTAssertTrue(repo.wait { repo.isMidMerge() }, "no merge in progress: MERGE_HEAD never appeared")
         XCTAssertEqual(repo.conflictedPaths(), ["shared.txt"])
         let alert = app.staticTexts["Couldn’t Merge Branch"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no “Couldn’t Merge Branch” alert")
+        XCTAssertTrue(alert.waitFast(timeout: 30), "no “Couldn’t Merge Branch” alert")
         app.keepScreenshot("0592-conflict-alert", in: self)
         app.dismissAlert()
 
         let abort = app.windowButton("Abort")
-        XCTAssertTrue(abort.waitForExistence(timeout: 30), "the header shows no Abort for the merge")
+        XCTAssertTrue(abort.waitFast(timeout: 30), "the header shows no Abort for the merge")
         app.keepScreenshot("0592-conflict-header", in: self)
         abort.click()
         let confirm = app.windowButton("Abort Merge")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "no “Abort Merge” confirmation")
+        XCTAssertTrue(confirm.waitFast(timeout: 10), "no “Abort Merge” confirmation")
         confirm.click()
 
         // Abort is a journal undo, then `merge --abort` (ConflictHandoff

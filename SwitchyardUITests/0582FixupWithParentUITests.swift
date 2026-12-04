@@ -83,16 +83,16 @@ final class Spike0582FixupWithParentUITests: XCTestCase {
             "-uiTestRepository", FixupFixture.repositoryPath, "-uiTestRealSurfaces",
         ]
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "no window")
         // The branch map folds the run below the tip (decision 29): open it.
         let fold = app.descendants(matching: .any).matching(NSPredicate(
             format: "label BEGINSWITH %@", "Folded ")).firstMatch
-        if fold.waitForExistence(timeout: 30) { fold.click() }
+        if fold.waitFast(timeout: 30) { fold.click() }
         app.selectHistoryRow(subject: FixupFixture.middleSubject)
 
         app.menuBars.menuBarItems["Commit"].click()
         let fixup = app.menuBars.menuItems["Fixup with Parent"]
-        XCTAssertTrue(fixup.waitForExistence(timeout: 10), "the Commit menu has no Fixup with Parent")
+        XCTAssertTrue(fixup.waitFast(timeout: 10), "the Commit menu has no Fixup with Parent")
         guard fixup.isEnabled else {
             app.typeKey(.escape, modifierFlags: [])
             XCTFail("Fixup with Parent is disabled on a mid-branch commit (decision 46 not built)")
@@ -137,7 +137,7 @@ final class Spike0582FixupWithParentUITests: XCTestCase {
         // Edit ▸ Undo Fixup restores the branch exactly.
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Fixup"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Fixup")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Fixup")
         undo.click()
         XCTAssertTrue(Git.wait { Git.oid(FixupFixture.branch) == tipBefore },
                       "Undo Fixup did not restore the branch tip")

@@ -13,19 +13,19 @@ final class Spike0525HistorySearchUITests: XCTestCase {
         app.launchWithBlameFixture()
         let window = app.windows.firstMatch
         let filter = app.sidebarFilterField()
-        XCTAssertTrue(filter.waitForExistence(timeout: 30), "no filter field")
+        XCTAssertTrue(filter.waitFast(timeout: 30), "no filter field")
         filter.click()
         filter.typeText("notes")
 
         // Commits (the default): nothing in a message, author or ref.
-        XCTAssertTrue(app.matchCount("0 matches").waitForExistence(timeout: 10),
+        XCTAssertTrue(app.matchCount("0 matches").waitFast(timeout: 10),
                       "the Commits scope does not say 0 matches for \"notes\"")
 
         // Paths: the three commits that changed notes-old.txt or notes.txt.
         let paths = window.radioButtons["Paths"]
-        XCTAssertTrue(paths.waitForExistence(timeout: 10), "the match bar has no Paths scope")
+        XCTAssertTrue(paths.waitFast(timeout: 10), "the match bar has no Paths scope")
         paths.click()
-        XCTAssertTrue(app.matchCount("3 matches").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.matchCount("3 matches").waitFast(timeout: 30),
                       "the Paths scope does not find the three commits that changed notes")
         let pathShot = XCTAttachment(screenshot: window.screenshot())
         pathShot.name = "history-search-paths"
@@ -37,13 +37,13 @@ final class Spike0525HistorySearchUITests: XCTestCase {
         filter.click()
         filter.typeKey("a", modifierFlags: .command)
         filter.typeText("charlie")
-        XCTAssertTrue(app.matchCount("1 match").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.matchCount("1 match").waitFast(timeout: 30),
                       "the Content scope does not find the one commit that added charlie")
         app.typeKey("g", modifierFlags: .command)
         let headline = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             UITestBlameFixture.firstSubject, UITestBlameFixture.firstSubject)).firstMatch
-        XCTAssertTrue(headline.waitForExistence(timeout: 10),
+        XCTAssertTrue(headline.waitFast(timeout: 10),
                       "⌘G did not select the commit that added charlie")
         let contentShot = XCTAttachment(screenshot: window.screenshot())
         contentShot.name = "history-search-content"

@@ -26,7 +26,7 @@ final class Spike0604DisabledReasonUITests: XCTestCase {
 
         // No commit selected: every item is disabled for one reason, shown once.
         app.menuBars.menuBarItems["Commit"].click()
-        XCTAssertTrue(app.menuBars.menuItems["Select a commit first"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.menuBars.menuItems["Select a commit first"].waitFast(timeout: 10),
                       "the Commit menu does not say “Select a commit first” with no commit selected")
         app.typeKey(.escape, modifierFlags: [])
 
@@ -47,7 +47,7 @@ final class Spike0604DisabledReasonUITests: XCTestCase {
     @MainActor
     private func assertShowsReason(_ fixup: XCUIElement, in menu: String,
                                    file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(fixup.waitForExistence(timeout: 10), "\(menu) has no Fixup with Parent",
+        XCTAssertTrue(fixup.waitFast(timeout: 10), "\(menu) has no Fixup with Parent",
                       file: file, line: line)
         XCTAssertFalse(fixup.isEnabled, "Fixup with Parent is enabled in \(menu) on a commit off main's chain",
                        file: file, line: line)

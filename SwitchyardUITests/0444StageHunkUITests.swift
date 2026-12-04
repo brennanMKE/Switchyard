@@ -9,15 +9,15 @@ final class Spike0444StageHunkUITests: XCTestCase {
         app.launchWithChangesFixture()
 
         let row = app.changesRow(UITestChangesFixture.tracked, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "tracked.txt is not listed")
+        XCTAssertTrue(row.waitFast(timeout: 30), "tracked.txt is not listed")
         row.click()
         let stageHunk = app.buttons.matching(NSPredicate(format: "title == 'Stage Hunk' OR label == 'Stage Hunk'"))
-        XCTAssertTrue(stageHunk.firstMatch.waitForExistence(timeout: 30), "the diff shows no Stage Hunk button")
+        XCTAssertTrue(stageHunk.firstMatch.waitFast(timeout: 30), "the diff shows no Stage Hunk button")
         XCTAssertEqual(stageHunk.count, 2, "tracked.txt's diff should show two hunks")
 
         stageHunk.firstMatch.click()
         XCTAssertTrue(
-            app.changesRow(UITestChangesFixture.tracked, staged: true).waitForExistence(timeout: 30),
+            app.changesRow(UITestChangesFixture.tracked, staged: true).waitFast(timeout: 30),
             "the staged hunk did not list tracked.txt under Staged Changes")
         XCTAssertTrue(app.changesRow(UITestChangesFixture.tracked, staged: false).exists,
                       "the other hunk should leave tracked.txt listed as unstaged too")
@@ -27,7 +27,7 @@ final class Spike0444StageHunkUITests: XCTestCase {
 
         app.changesRow(UITestChangesFixture.tracked, staged: true).click()
         let unstageHunk = app.buttons.matching(NSPredicate(format: "title == 'Unstage Hunk' OR label == 'Unstage Hunk'"))
-        XCTAssertTrue(unstageHunk.firstMatch.waitForExistence(timeout: 30), "the staged side shows no Unstage Hunk")
+        XCTAssertTrue(unstageHunk.firstMatch.waitFast(timeout: 30), "the staged side shows no Unstage Hunk")
         XCTAssertEqual(unstageHunk.count, 1)
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())

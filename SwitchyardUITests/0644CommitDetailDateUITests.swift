@@ -24,13 +24,13 @@ class Spike0644CommitDetailDateSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
-        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitFast(timeout: 30),
                       "the History did not load")
 
         app.selectHistoryRow(subject: UITestFixture.tipSubject)
         let date = app.staticTexts["commit-detail-date"]
-        XCTAssertTrue(date.waitForExistence(timeout: 30), "the Detail pane shows no date")
+        XCTAssertTrue(date.waitFast(timeout: 30), "the Detail pane shows no date")
         XCTAssertEqual(text(date), expected, "the Detail pane's date")
 
         // The date has its own line directly under the id/author line, and

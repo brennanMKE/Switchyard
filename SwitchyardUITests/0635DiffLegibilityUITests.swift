@@ -17,15 +17,15 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
 
         // Line numbers: code.txt's old line 15 became new line 17.
         let code = app.changesRow(UITestDiffOptionsFixture.code, staged: false)
-        XCTAssertTrue(code.waitForExistence(timeout: 30), "code.txt is not listed")
+        XCTAssertTrue(code.waitFast(timeout: 30), "code.txt is not listed")
         code.click()
         let added = app.staticTexts["+total = compute(10);"]
-        XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the edit")
+        XCTAssertTrue(added.waitFast(timeout: 30), "the diff does not show the edit")
         // The gutter's accessibility label reaches XCUITest as its `value` (measured in the VM).
         let gutters = app.staticTexts.matching(identifier: "diff-line-numbers")
         func gutter(_ reads: String) -> XCUIElement {
@@ -46,7 +46,7 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
         let wide = app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", wideText, wideText))
             .firstMatch
         let short = app.staticTexts[" short line"]
-        XCTAssertTrue(wide.waitForExistence(timeout: 30), "wide.txt's diff does not show the wide line")
+        XCTAssertTrue(wide.waitFast(timeout: 30), "wide.txt's diff does not show the wide line")
         XCTAssertTrue(short.exists, "wide.txt's diff does not show its context line")
         XCTAssertGreaterThan(wide.frame.height, short.frame.height * 1.5,
                              "the wide line is not wrapped by default (\(wide.frame.height) vs \(short.frame.height))")
@@ -64,10 +64,10 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
 
         // Wrap Lines off: one row, wider than the window, scrolled sideways.
         let menu = window.descendants(matching: .any).matching(identifier: "diff-options").firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no Diff Options menu")
+        XCTAssertTrue(menu.waitFast(timeout: 10), "no Diff Options menu")
         menu.click()
         let entry = app.menuItems["Wrap Lines"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), "Diff Options has no Wrap Lines")
+        XCTAssertTrue(entry.waitFast(timeout: 10), "Diff Options has no Wrap Lines")
         entry.click()
         let oneRow = NSPredicate { _, _ in abs(wide.frame.height - short.frame.height) < 2 }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: oneRow, object: nil)],

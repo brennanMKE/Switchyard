@@ -29,7 +29,7 @@ final class Spike0555LargeHistoryUITests: XCTestCase {
         app.launchWithRemoteFixture(UITestLargeHistoryFixture.repositoryPath)
         let window = app.windows.firstMatch
         let tip = app.historyRows(containing: UITestLargeHistoryFixture.tipSubject).firstMatch
-        XCTAssertTrue(tip.waitForExistence(timeout: 60), "History does not show the large repository's tip")
+        XCTAssertTrue(tip.waitFast(timeout: 60), "History does not show the large repository's tip")
         var timings: [String] = []
         record("open to tip row: \(seconds(since: launched))", in: &timings)
 
@@ -37,11 +37,11 @@ final class Spike0555LargeHistoryUITests: XCTestCase {
         // are missing. Typing scrolls to the match and opens the fold it
         // was in (#0427), so its row can be clicked.
         let filter = app.sidebarFilterField()
-        XCTAssertTrue(filter.waitForExistence(timeout: 30), "no filter field")
+        XCTAssertTrue(filter.waitFast(timeout: 30), "no filter field")
         filter.click()
         var typed = Date()
         filter.typeText(UITestLargeHistoryFixture.tag)
-        XCTAssertTrue(app.matchCount("1 match").waitForExistence(timeout: 60),
+        XCTAssertTrue(app.matchCount("1 match").waitFast(timeout: 60),
                       "the filter does not find the commit tagged rel-5994 by its chip")
         record("\"rel-5994\" typed to \"1 match\": \(seconds(since: typed))", in: &timings)
         app.selectHistoryRow(subject: UITestLargeHistoryFixture.tagSubject)
@@ -55,7 +55,7 @@ final class Spike0555LargeHistoryUITests: XCTestCase {
         filter.typeKey("a", modifierFlags: .command)
         typed = Date()
         filter.typeText(UITestLargeHistoryFixture.needle)
-        XCTAssertTrue(app.matchCount("20 matches").waitForExistence(timeout: 60),
+        XCTAssertTrue(app.matchCount("20 matches").waitFast(timeout: 60),
                       "the filter does not count the 20 loaded commits whose subject says needle")
         record("\"needle\" typed to \"20 matches\": \(seconds(since: typed))", in: &timings)
         let counted = XCTAttachment(screenshot: window.screenshot())

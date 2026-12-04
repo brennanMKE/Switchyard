@@ -22,7 +22,7 @@ extension XCUIApplication {
     func launchWithComposerFixture() {
         launchArguments = ["-uiTestRepository", UITestComposerFixture.repositoryPath, "-uiTestRealSurfaces"]
         launch()
-        XCTAssertTrue(windows.firstMatch.waitForExistence(timeout: 60),
+        XCTAssertTrue(windows.firstMatch.waitFast(timeout: 60),
                       "The app launched but opened no window within 60 s")
     }
 
@@ -57,7 +57,7 @@ final class Spike0568ComposerUITests: XCTestCase {
     func testComposerWritesAndCommits() {
         let app = XCUIApplication()
         app.launchWithComposerFixture()
-        XCTAssertTrue(app.changesRow(UITestComposerFixture.staged, staged: true).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.changesRow(UITestComposerFixture.staged, staged: true).waitFast(timeout: 30),
                       "staged.txt is not listed as staged")
 
         // commit.template, comment stripped; Commit waits for an edit.
@@ -65,7 +65,7 @@ final class Spike0568ComposerUITests: XCTestCase {
                       "the editor did not start from commit.template: \(app.commitMessageText.debugDescription)")
         XCTAssertFalse(app.buttons["commit-button"].isEnabled, "Commit is enabled on the unedited template")
         let guide = app.staticTexts["message-guide"]
-        XCTAssertTrue(guide.waitForExistence(timeout: 10), "no guide line under the editor")
+        XCTAssertTrue(guide.waitFast(timeout: 10), "no guide line under the editor")
         XCTAssertEqual(guide.value as? String, "Subject 25/50")
         attach(self, app, "composer-template")
 
@@ -81,9 +81,9 @@ final class Spike0568ComposerUITests: XCTestCase {
 
         // Co-Author offers Ann (an author) and Bob (credited in a trailer).
         let coAuthor = app.menuButtons["co-author-menu"]
-        XCTAssertTrue(coAuthor.waitForExistence(timeout: 10), "no Co-Author menu")
+        XCTAssertTrue(coAuthor.waitFast(timeout: 10), "no Co-Author menu")
         coAuthor.click()
-        XCTAssertTrue(app.menuItems[UITestComposerFixture.bob].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.menuItems[UITestComposerFixture.bob].waitFast(timeout: 10),
                       "Co-Author does not offer Bob, credited by a trailer")
         attach(self, app, "composer-co-author-menu")
         app.menuItems[UITestComposerFixture.ann].click()
@@ -94,17 +94,17 @@ final class Spike0568ComposerUITests: XCTestCase {
 
         // ⌘↩ commits; the editor starts from the template again.
         editor.typeKey(.return, modifierFlags: .command)
-        XCTAssertTrue(app.historyRows(containing: subject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.historyRows(containing: subject).firstMatch.waitFast(timeout: 30),
                       "the commit is not in History")
         XCTAssertTrue(app.waitForCommitMessage(UITestComposerFixture.template),
                       "after the commit the editor did not start from the template again")
 
         // Recent Messages brings the whole message back.
         let recent = app.menuButtons["recent-messages-menu"]
-        XCTAssertTrue(recent.waitForExistence(timeout: 10), "no Recent Messages menu")
+        XCTAssertTrue(recent.waitFast(timeout: 10), "no Recent Messages menu")
         recent.click()
         let item = app.menuItems[subject]
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "Recent Messages does not offer the commit just made")
+        XCTAssertTrue(item.waitFast(timeout: 10), "Recent Messages does not offer the commit just made")
         attach(self, app, "composer-recent-menu")
         item.click()
         XCTAssertTrue(app.waitForCommitMessage(subject + "\n\nCo-authored-by: " + UITestComposerFixture.ann),

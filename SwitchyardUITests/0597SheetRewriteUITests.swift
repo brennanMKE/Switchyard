@@ -17,7 +17,7 @@ final class Spike0597EditMessageUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.stackTwo)
         app.chooseCommitMenuItem("Edit Message…")
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "no Edit Commit Message sheet")
+        XCTAssertTrue(sheet.waitFast(timeout: 30), "no Edit Commit Message sheet")
         let editor = sheet.textViews.firstMatch
         editor.click()
         editor.typeKey("a", modifierFlags: .command)
@@ -50,9 +50,9 @@ final class Spike0597SplitUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.stackSplit)
         app.chooseCommitMenuItem("Split…")
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "no Split sheet")
+        XCTAssertTrue(sheet.waitFast(timeout: 30), "no Split sheet")
         let hunk = sheet.staticTexts["+split a"].firstMatch
-        XCTAssertTrue(hunk.waitForExistence(timeout: 30), "the Split sheet lists no split-a.txt hunk")
+        XCTAssertTrue(hunk.waitFast(timeout: 30), "the Split sheet lists no split-a.txt hunk")
         hunk.click()
         app.keepScreenshot("0597-split-sheet", in: self)
         sheet.buttons["Split"].click()

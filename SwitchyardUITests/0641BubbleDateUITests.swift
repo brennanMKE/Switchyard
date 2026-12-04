@@ -19,13 +19,13 @@ class Spike0641BubbleDateSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
-        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitFast(timeout: 30),
                       "the map did not load")
 
         app.selectHistoryRow(subject: UITestFixture.tipSubject)
         let date = app.staticTexts["map-bubble-date"]
-        XCTAssertTrue(date.waitForExistence(timeout: 10), "the bubble shows no date")
+        XCTAssertTrue(date.waitFast(timeout: 10), "the bubble shows no date")
         let shown = text(date)
 
         // The app formatted it a moment ago; accept what the same formatter

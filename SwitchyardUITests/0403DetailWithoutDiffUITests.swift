@@ -13,7 +13,7 @@ final class Spike0403DetailWithoutDiffUITests: XCTestCase {
         let main = app.windows.firstMatch
         XCTAssertTrue(
             main.staticTexts.matching(NSPredicate(format: "label CONTAINS 'c.txt' OR value CONTAINS 'c.txt'"))
-                .firstMatch.waitForExistence(timeout: 30),
+                .firstMatch.waitFast(timeout: 30),
             "the Detail pane does not list c.txt")
         XCTAssertFalse(
             main.staticTexts.matching(NSPredicate(format: "label == '+third' OR value == '+third'"))
@@ -21,10 +21,10 @@ final class Spike0403DetailWithoutDiffUITests: XCTestCase {
             "the Detail pane still renders the diff line +third")
 
         let button = main.buttons["Show Changes"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "no Show Changes button")
+        XCTAssertTrue(button.waitFast(timeout: 10), "no Show Changes button")
         button.click()
         let window = app.windows.matching(NSPredicate(
             format: "title CONTAINS %@", UITestFixture.thirdSubject)).firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 30), "Show Changes opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 30), "Show Changes opened no window")
     }
 }

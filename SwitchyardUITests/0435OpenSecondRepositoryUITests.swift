@@ -30,7 +30,7 @@ extension XCUIApplication {
         menuBars.menuBarItems["File"].click()
         menuBars.menuItems["Open…"].click()
         let openButton = buttons["Open"].firstMatch
-        XCTAssertTrue(openButton.waitForExistence(timeout: 30),
+        XCTAssertTrue(openButton.waitFast(timeout: 30),
                       "File ▸ Open… showed no panel", file: file, line: line)
         typeKey("g", modifierFlags: [.command, .shift])
         usleep(1_000_000) // the Go to Folder sheet takes the keyboard focus
@@ -65,11 +65,11 @@ final class Spike0435LaunchArgumentOpenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithFixtureRepository()
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30), "the launch repository never appeared")
+            .waitFast(timeout: 30), "the launch repository never appeared")
 
         app.openThroughFilePanel(UITestMapFixture.repositoryPath, test: self)
         let mapShown = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-            .waitForExistence(timeout: 30)
+            .waitFast(timeout: 30)
         attach(self, app, "0435-launch-argument-after-open")
         XCTAssertTrue(mapShown, "the opened repository never appeared -- the new tab showed something else")
         XCTAssertTrue(app.tabs["uitest-map-repo"].exists, "no tab titled for the opened repository")
@@ -85,18 +85,18 @@ final class Spike0435PlainLaunchOpenUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60),
                       "the app launched but opened no window")
 
         app.openThroughFilePanel(UITestFixture.repositoryPath, test: self)
         let firstShown = app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30)
+            .waitFast(timeout: 30)
         attach(self, app, "0435-plain-after-first-open")
         XCTAssertTrue(firstShown, "the first repository never appeared")
 
         app.openThroughFilePanel(UITestMapFixture.repositoryPath, test: self)
         let secondShown = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-            .waitForExistence(timeout: 30)
+            .waitFast(timeout: 30)
         attach(self, app, "0435-plain-after-second-open")
         XCTAssertTrue(secondShown, "the second repository never appeared")
         XCTAssertTrue(app.tabs["uitest-map-repo"].exists, "no tab titled for the second repository")

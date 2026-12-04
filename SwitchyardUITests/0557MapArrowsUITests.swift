@@ -10,10 +10,10 @@ final class Spike0557MapArrowsUITests: XCTestCase {
         app.launchWithFixtureRepository()
         app.selectHistoryRow(subject: UITestFixture.thirdSubject)
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertTrue(detailHeadline(app, UITestFixture.secondSubject).waitForExistence(timeout: 10),
+        XCTAssertTrue(detailHeadline(app, UITestFixture.secondSubject).waitFast(timeout: 10),
                       "↓ did not select the commit below \"0382 third commit\"")
         app.typeKey(.upArrow, modifierFlags: [])
-        XCTAssertTrue(detailHeadline(app, UITestFixture.thirdSubject).waitForExistence(timeout: 10),
+        XCTAssertTrue(detailHeadline(app, UITestFixture.thirdSubject).waitFast(timeout: 10),
                       "↑ did not select the commit above \"0382 second commit\"")
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "history-arrows"

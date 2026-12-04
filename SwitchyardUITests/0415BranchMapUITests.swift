@@ -12,7 +12,7 @@ final class Spike0415BranchMapUITests: XCTestCase {
         app.launchWithMapFixture()
 
         let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-        XCTAssertTrue(main.waitForExistence(timeout: 30), "the map did not load")
+        XCTAssertTrue(main.waitFast(timeout: 30), "the map did not load")
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "branch-map"
         shot.lifetime = .keepAlways
@@ -20,7 +20,7 @@ final class Spike0415BranchMapUITests: XCTestCase {
 
         for subject in [UITestMapFixture.newestLaneTip, UITestMapFixture.nearTip, UITestMapFixture.midTip] {
             let node = app.historyRows(containing: subject).firstMatch
-            XCTAssertTrue(node.waitForExistence(timeout: 10), "no node for \(subject)")
+            XCTAssertTrue(node.waitFast(timeout: 10), "no node for \(subject)")
             XCTAssertEqual(node.frame.midY, main.frame.midY, accuracy: 1,
                            "\(subject) is not on the top row with map-main's tip")
         }
@@ -32,14 +32,14 @@ final class Spike0415BranchMapUITests: XCTestCase {
         // commit it forks from, and history no branch claims is not drawn.
         let nearLowest = app.historyRows(containing: UITestMapFixture.nearLowest).firstMatch
         let nearFork = app.historyRows(containing: UITestMapFixture.nearFork).firstMatch
-        XCTAssertTrue(nearFork.waitForExistence(timeout: 10), "no node for \(UITestMapFixture.nearFork)")
+        XCTAssertTrue(nearFork.waitFast(timeout: 10), "no node for \(UITestMapFixture.nearFork)")
         XCTAssertGreaterThan(nearFork.frame.midY, nearLowest.frame.midY + 12,
                              "\(UITestMapFixture.nearFork) is not below feature-near's lowest commit")
         XCTAssertFalse(app.historyRows(containing: UITestMapFixture.goneTopic).firstMatch.exists,
                        "the deleted topic's commits are still drawn")
 
         let deep = app.historyRows(containing: UITestMapFixture.deepTip).firstMatch
-        XCTAssertTrue(deep.waitForExistence(timeout: 10), "no node for the deep tip")
+        XCTAssertTrue(deep.waitFast(timeout: 10), "no node for the deep tip")
         XCTAssertFalse(deep.isHittable, "the deep tip is already on screen -- the fixture is too narrow")
         app.sidebarRow(named: UITestMapFixture.deepBranch).tap()
         let deadline = Date().addingTimeInterval(10)
@@ -48,7 +48,7 @@ final class Spike0415BranchMapUITests: XCTestCase {
 
         app.sidebarRow(named: UITestMapFixture.oldBranch).tap()
         let old = app.historyRows(containing: UITestMapFixture.oldTip).firstMatch
-        XCTAssertTrue(old.waitForExistence(timeout: 10), "merged-old's tip never appeared")
+        XCTAssertTrue(old.waitFast(timeout: 10), "merged-old's tip never appeared")
         let deadline2 = Date().addingTimeInterval(10)
         while Date() < deadline2, !old.isHittable { usleep(200_000) }
         XCTAssertTrue(old.isHittable, "clicking merged-old did not scroll its tip into view")

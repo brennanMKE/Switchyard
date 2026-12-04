@@ -9,7 +9,7 @@ final class Spike0446WorkingChangesRowUITests: XCTestCase {
         app.launchWithChangesFixture()
 
         let untracked = app.changesRow(UITestChangesFixture.untracked, staged: false)
-        XCTAssertTrue(untracked.waitForExistence(timeout: 30), "the Changes view is not shown at launch")
+        XCTAssertTrue(untracked.waitFast(timeout: 30), "the Changes view is not shown at launch")
 
         app.selectHistoryRow(subject: UITestChangesFixture.baseSubject)
         XCTAssertTrue(app.waitUntilDisappears(untracked, timeout: 30),
@@ -18,7 +18,7 @@ final class Spike0446WorkingChangesRowUITests: XCTestCase {
         let row = app.buttons["working-changes-row"]
         XCTAssertTrue(row.exists, "no Uncommitted Changes row")
         row.click()
-        XCTAssertTrue(untracked.waitForExistence(timeout: 30), "the row did not bring the Changes view back")
+        XCTAssertTrue(untracked.waitFast(timeout: 30), "the row did not bring the Changes view back")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "changes-row"

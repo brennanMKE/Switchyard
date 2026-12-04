@@ -31,17 +31,17 @@ class Spike0628AbsorbSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path(copy), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
-        XCTAssertTrue(app.changesRow("s1.txt", staged: true).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.changesRow("s1.txt", staged: true).waitFast(timeout: 30),
                       "the Changes view does not list s1.txt as staged")
 
         // The button opens the preview: one hunk, into "stack one".
         let button = app.buttons["absorb-staged"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "the Changes view has no Fix Up into Earlier Commits…")
+        XCTAssertTrue(button.waitFast(timeout: 10), "the Changes view has no Fix Up into Earlier Commits…")
         XCTAssertTrue(button.isEnabled, "Fix Up into Earlier Commits… is disabled with a change staged")
         button.click()
         let summary = app.staticTexts["absorb-summary"]
-        XCTAssertTrue(summary.waitForExistence(timeout: 30), "the sheet showed no plan")
+        XCTAssertTrue(summary.waitFast(timeout: 30), "the sheet showed no plan")
         XCTAssertEqual(text(summary), "1 staged hunk will be folded into 1 earlier commit.")
         let targetRow = app.descendants(matching: .any)
             .matching(identifier: "absorb-target-\(target.prefix(7))").firstMatch
@@ -80,7 +80,7 @@ class Spike0628AbsorbSupport: XCTestCase {
         XCTAssertEqual(repo.fileContents(at: "s1.txt", rev: "stack"), "one absorbed")
         XCTAssertEqual(repo.lsTree("stack"), pathsBefore)
         XCTAssertEqual(repo.worktreeFile("s1.txt"), "one absorbed")
-        XCTAssertTrue(app.staticTexts["Working tree clean"].waitForExistence(timeout: 30),
+        XCTAssertTrue(app.staticTexts["Working tree clean"].waitFast(timeout: 30),
                       "the Changes view still lists changes")
         XCTAssertFalse(app.staticTexts["Couldn’t Fix Up"].exists, "the fix-up failed")
         app.keepScreenshot(dark ? "0628-absorbed-dark" : "0628-absorbed-light", in: self)
@@ -89,7 +89,7 @@ class Spike0628AbsorbSupport: XCTestCase {
         app.chooseEditMenuItem("Undo Absorb")
         repo.assertRestored(to: before, "Undo Absorb did not restore stack and the index")
         XCTAssertEqual(repo.fileContents(at: "s1.txt", rev: "stack~3"), "one")
-        XCTAssertTrue(app.changesRow("s1.txt", staged: true).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.changesRow("s1.txt", staged: true).waitFast(timeout: 30),
                       "after Undo the Changes view does not list s1.txt as staged")
         app.keepScreenshot(dark ? "0628-undone-dark" : "0628-undone-light", in: self)
     }

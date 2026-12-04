@@ -37,17 +37,17 @@ final class Spike0416OpenShowsRepositoryUITests: XCTestCase {
         // ContentView renders and nothing is open.
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60),
                       "the app launched but opened no window")
         let empty = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@", "No repository open", "No repository open")).firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: 30), "a plain launch should show the empty window")
+        XCTAssertTrue(empty.waitFast(timeout: 30), "a plain launch should show the empty window")
         XCTAssertEqual(app.windows.count, 1)
 
         // 1. The current window is empty: the repository opens IN it.
         deliver(UITestFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30), "the opened repository never appeared")
+            .waitFast(timeout: 30), "the opened repository never appeared")
         XCTAssertEqual(app.windows.count, 1, "an empty current window is reused")
         let first = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         first.name = "opened-in-empty-window"
@@ -57,7 +57,7 @@ final class Spike0416OpenShowsRepositoryUITests: XCTestCase {
         // 2. The current window shows a repository: a second one gets a new window.
         deliver(UITestMapFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-            .waitForExistence(timeout: 30), "the second repository never appeared")
+            .waitFast(timeout: 30), "the second repository never appeared")
         // #0417: its own window is a native tab of the current one.
         XCTAssertEqual(app.windows.count, 1, "a second repository is a tab, not a second window")
         XCTAssertEqual(app.tabs.count, 2, "a second repository opens its own tab")
@@ -65,7 +65,7 @@ final class Spike0416OpenShowsRepositoryUITests: XCTestCase {
         // 3. Reopening the first repository focuses its window; no third window.
         deliver(UITestFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30))
+            .waitFast(timeout: 30))
         XCTAssertEqual(app.tabs.count, 2, "reopening an open repository adds no tab")
 
         // 4. A folder that is not a repository: an alert, and no new window.
@@ -73,7 +73,7 @@ final class Spike0416OpenShowsRepositoryUITests: XCTestCase {
         let alertTitle = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             "Couldn't open repository", "Couldn't open repository")).firstMatch
-        XCTAssertTrue(alertTitle.waitForExistence(timeout: 30), "a non-repository must be reported, not ignored")
+        XCTAssertTrue(alertTitle.waitFast(timeout: 30), "a non-repository must be reported, not ignored")
         let refusal = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         refusal.name = "non-repository-refused"
         refusal.lifetime = .keepAlways
@@ -90,7 +90,7 @@ final class Spike0416OpenShowsRepositoryUITests: XCTestCase {
         XCTAssertEqual(app.windows.count, 0, "Cmd-W twice should close both tabs")
         deliver(UITestMapFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-            .waitForExistence(timeout: 30), "with no window open, an open must bring one back")
+            .waitFast(timeout: 30), "with no window open, an open must bring one back")
         XCTAssertEqual(app.windows.count, 1)
     }
 }

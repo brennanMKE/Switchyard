@@ -154,7 +154,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
             let menu = bar.menuBarItems.element(boundBy: index)
             menu.click()
             let item = menu.menuItems.matching(byTitle).firstMatch
-            if item.waitForExistence(timeout: 2), item.isEnabled {
+            if item.waitFast(timeout: 2), item.isEnabled {
                 item.click()
                 settle()
                 return true
@@ -179,7 +179,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
     func dismissInstallToolAlert(_ app: XCUIApplication, _ window: XCUIElement) {
         let alert = app.dialogs.firstMatch
         let notNow = alert.buttons["Not Now"]
-        guard notNow.waitForExistence(timeout: 15) else { return }
+        guard notNow.waitFast(timeout: 15) else { return }
         let dontAsk = alert.checkBoxes["supression-checkbox"]
         if dontAsk.exists, (dontAsk.value as? Int) == 0 {
             dontAsk.click()
@@ -263,7 +263,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60), "GitUp never came to the front")
         app.activate()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "GitUp opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 60), "GitUp opened no window")
         settle()
         dismissInstallToolAlert(app, window)
 
@@ -299,7 +299,7 @@ class Spike0649GitUpTourSupport: XCTestCase {
 
         // 06: the Stashes view, listing "tour stash".
         show(.stashes, window)
-        XCTAssertTrue(app.text(containing: "tour stash").waitForExistence(timeout: 30), "no “tour stash” in Stashes")
+        XCTAssertTrue(app.text(containing: "tour stash").waitFast(timeout: 30), "no “tour stash” in Stashes")
         capture(.stashes, window)
 
         // Switchyard's tour stashes the working copy here (its screen 07);

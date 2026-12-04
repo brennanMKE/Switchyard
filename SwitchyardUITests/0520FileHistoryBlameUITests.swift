@@ -16,16 +16,16 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
 
         // Show History from the Changes view's row.
         let row = app.changesRow(UITestBlameFixture.file, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no Changes row for notes.txt")
+        XCTAssertTrue(row.waitFast(timeout: 30), "no Changes row for notes.txt")
         row.rightClick()
         let showHistory = app.menuItems["Show History"]
-        XCTAssertTrue(showHistory.waitForExistence(timeout: 10), "the row's menu has no Show History")
+        XCTAssertTrue(showHistory.waitFast(timeout: 10), "the row's menu has no Show History")
         showHistory.click()
 
         let path = app.fileInspectorPath()
-        XCTAssertTrue(path.waitForExistence(timeout: 30), "Show History opened no inspector")
+        XCTAssertTrue(path.waitFast(timeout: 30), "Show History opened no inspector")
         XCTAssertTrue(app.text(containing: "Renamed from \(UITestBlameFixture.oldName)")
-            .waitForExistence(timeout: 30), "the history did not follow the rename")
+            .waitFast(timeout: 30), "the history did not follow the rename")
         let history = XCTAttachment(screenshot: window.screenshot())
         history.name = "file-history"
         history.lifetime = .keepAlways
@@ -33,7 +33,7 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
 
         // Blame: the uncommitted line, and a link per run of lines.
         let blameSegment = window.radioButtons["Blame"]
-        XCTAssertTrue(blameSegment.waitForExistence(timeout: 10), "no Blame segment")
+        XCTAssertTrue(blameSegment.waitFast(timeout: 10), "no Blame segment")
         // #0660 (#0432's trap): since #0630 the segment sits at the window's
         // top right, at {908, 102} -- inside the "App Background Activity"
         // banner macOS posts some seconds after launch. A click the banner
@@ -47,7 +47,7 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         for attempt in 1...2 {
             app.activate()
             blameSegment.click()
-            if uncommitted.waitForExistence(timeout: 30) {
+            if uncommitted.waitFast(timeout: 30) {
                 blameShown = true
                 break
             }
@@ -61,7 +61,7 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         // identifier across element types.
         let firstLink = window.descendants(matching: .any).matching(NSPredicate(
             format: "identifier BEGINSWITH 'blame-commit-'")).firstMatch
-        XCTAssertTrue(firstLink.waitForExistence(timeout: 30), "the blame has no commit links")
+        XCTAssertTrue(firstLink.waitFast(timeout: 30), "the blame has no commit links")
         let blame = XCTAttachment(screenshot: window.screenshot())
         blame.name = "blame"
         blame.lifetime = .keepAlways
@@ -71,7 +71,7 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         // (#0630) with that commit selected, and the Detail pane shows it.
         firstLink.click()
         let node = app.historyRows(containing: UITestBlameFixture.firstSubject).firstMatch
-        XCTAssertTrue(node.waitForExistence(timeout: 30), "no History row for the first commit")
+        XCTAssertTrue(node.waitFast(timeout: 30), "no History row for the first commit")
         let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: node)
         wait(for: [selected], timeout: 30)
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: path)
@@ -79,19 +79,19 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         let headline = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             UITestBlameFixture.firstSubject, UITestBlameFixture.firstSubject)).firstMatch
-        XCTAssertTrue(headline.waitForExistence(timeout: 30),
+        XCTAssertTrue(headline.waitFast(timeout: 30),
                       "closing the inspector did not show the selected commit")
 
         // Blame from the commit's changed files: the file as it was then.
         let changedFile = app.staticTexts["commit-file-\(UITestBlameFixture.oldName)"]
-        XCTAssertTrue(changedFile.waitForExistence(timeout: 30), "the commit lists no notes-old.txt")
+        XCTAssertTrue(changedFile.waitFast(timeout: 30), "the commit lists no notes-old.txt")
         changedFile.rightClick()
         let blameItem = app.menuItems["Blame"]
-        XCTAssertTrue(blameItem.waitForExistence(timeout: 10), "the file's menu has no Blame")
+        XCTAssertTrue(blameItem.waitFast(timeout: 10), "the file's menu has no Blame")
         blameItem.click()
-        XCTAssertTrue(app.text(containing: "At ").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "At ").waitFast(timeout: 30),
                       "the inspector does not say which commit it reads")
-        XCTAssertTrue(app.text(containing: "bravo").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "bravo").waitFast(timeout: 30),
                       "the blame at the first commit does not show its own line")
         XCTAssertFalse(app.text(containing: "Not Committed Yet").exists,
                        "a blame at a commit shows an uncommitted line")

@@ -24,11 +24,11 @@ class Spike0610StatusLineSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path("fixup"), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let line = app.descendants(matching: .any).matching(identifier: "status-line").firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 30), "the window has no status line")
-        XCTAssertTrue(app.header(beginningWith: "On branch stack").waitForExistence(timeout: 30),
+        XCTAssertTrue(line.waitFast(timeout: 30), "the window has no status line")
+        XCTAssertTrue(app.header(beginningWith: "On branch stack").waitFast(timeout: 30),
                       "the status line does not read On branch stack")
         // The header strip is gone: its counts are nowhere in the window.
         let strip = NSPredicate(format: "label BEGINSWITH 'Stash: ' OR value BEGINSWITH 'Stash: '"
@@ -60,7 +60,7 @@ class Spike0610StatusLineSupport: XCTestCase {
 
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Fixup"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Fixup")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Fixup")
         undo.click()
         repo.assertRestored(to: before, "Edit ▸ Undo Fixup did not restore stack")
         // #0614: the line says what the Undo did.

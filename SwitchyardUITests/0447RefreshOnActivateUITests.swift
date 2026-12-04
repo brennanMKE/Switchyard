@@ -8,7 +8,7 @@ final class Spike0447RefreshOnActivateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithChangesFixture()
         XCTAssertTrue(
-            app.changesRow(UITestChangesFixture.untracked, staged: false).waitForExistence(timeout: 30),
+            app.changesRow(UITestChangesFixture.untracked, staged: false).waitFast(timeout: 30),
             "the Changes view is not shown at launch")
 
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
@@ -19,7 +19,7 @@ final class Spike0447RefreshOnActivateUITests: XCTestCase {
         app.activate()
 
         XCTAssertTrue(
-            app.changesRow("elsewhere.txt", staged: false).waitForExistence(timeout: 30),
+            app.changesRow("elsewhere.txt", staged: false).waitFast(timeout: 30),
             "the file written while the app was inactive is not listed after activation")
     }
 }

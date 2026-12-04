@@ -9,7 +9,7 @@ final class Spike0399CompactGraphRowsUITests: XCTestCase {
         app.launchWithFixtureRepository()
 
         let row = app.historyRows(containing: UITestFixture.thirdSubject).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no History row for the third commit")
+        XCTAssertTrue(row.waitFast(timeout: 30), "no History row for the third commit")
         XCTAssertLessThanOrEqual(
             row.frame.height, 26,
             "a History row is \(row.frame.height) pt tall -- it still lays out commit text")

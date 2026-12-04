@@ -24,16 +24,16 @@ class Spike0606CommitBubbleSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let subject = app.staticTexts["map-bubble-subject"]
-        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch.waitFast(timeout: 30),
                       "the map did not load")
         XCTAssertFalse(subject.exists, "a bubble shows before any commit is selected")
 
         // Select the tip: the bubble names it, its id, author and refs.
         app.selectHistoryRow(subject: UITestFixture.tipSubject)
-        XCTAssertTrue(subject.waitForExistence(timeout: 10), "selecting the tip showed no bubble")
+        XCTAssertTrue(subject.waitFast(timeout: 10), "selecting the tip showed no bubble")
         XCTAssertEqual(text(subject), UITestFixture.tipSubject)
         XCTAssertEqual(text(app.staticTexts["map-bubble-oid"]), String(tipOid.prefix(12)))
         XCTAssertEqual(text(app.staticTexts["map-bubble-author"]), UITestFixture.author)
