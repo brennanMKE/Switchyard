@@ -1,7 +1,11 @@
 #!/bin/zsh
 # ui-test.sh — run VM UI tests quietly; one verdict line plus any failed classes.
 #
-# Usage:  scripts/ui-test.sh <issue|group|…>   (same selectors as run-ui-tests-vm.sh)
+# Usage:  scripts/ui-test.sh [selector...]   (same selectors as run-ui-tests-vm.sh:
+#         issue numbers, groups, class names, labels; the union runs in ONE VM)
+#
+# After a failure, rerun only the failed classes -- the FAIL output ends with
+# the command (#0677). Never rerun the whole suite after a fix.
 #
 # UI tests run in the Tart VM (CLAUDE.md) and are milestone-end work: a review
 # runs fast tests; the full `map`/`history`/all-spikes run happens once when a
@@ -18,7 +22,8 @@ cd "${0:A:h}/.."
 mkdir -p build/logs build
 zmodload zsh/datetime
 strftime -s stamp '%Y%m%d-%H%M%S' $EPOCHSECONDS
-log="build/logs/ui-test-${1:-all}-$stamp.log"
+name="${1:-all}"; (( $# > 1 )) && name="$1+$(( $# - 1 ))"
+log="build/logs/ui-test-$name-$stamp.log"
 deadline=$(( EPOCHSECONDS + ${UITEST_WAIT_MIN:-60} * 60 ))
 
 while :; do
@@ -45,6 +50,8 @@ if (( nf > 0 )) || (( rc != 0 && np > 0 )); then
   print "FAIL: $nf class(es) failed, $np passed (exit $rc) — $log"
   print -r -- "$failed" | sed 's/^/  ✘ /'
   grep -E 'error: -\[' "$log" | head -10 | sed -E 's/.*error: //' || true
+  rerun=( ${(f)failed} ); rerun=( ${rerun:#SmokeUITests} )
+  (( ${#rerun} > 0 )) && print -r -- "  rerun: scripts/ui-test.sh ${rerun[*]}"
   exit 1
 fi
 if (( np == 0 )); then
