@@ -65,10 +65,8 @@ class Spike0606CommitBubbleSupport: XCTestCase {
 
         // It follows the selection.
         app.typeKey(.downArrow, modifierFlags: [])
-        let followed = NSPredicate { _, _ in self.text(subject) == UITestFixture.thirdSubject }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: followed, object: nil)],
-                                        timeout: 10), .completed,
-                       "↓ moved the selection but the bubble still reads \(text(subject))")
+        XCTAssertTrue(pollUntil(timeout: 10) { self.text(subject) == UITestFixture.thirdSubject },
+                      "↓ moved the selection but the bubble still reads \(text(subject))")
 
         // Esc hides it and keeps the selection.
         app.typeKey(.escape, modifierFlags: [])

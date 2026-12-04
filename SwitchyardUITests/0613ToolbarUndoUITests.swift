@@ -78,8 +78,7 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
     @MainActor
     func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
         let matches = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)],
-                                timeout: 30) == .completed
+        return pollUntil(timeout: 30) { matches.evaluate(with: element) }
     }
 
     /// #0662: the toolbar button `identifier` while it reads `label` — the

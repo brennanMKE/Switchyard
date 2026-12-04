@@ -67,9 +67,7 @@ class Spike0648BubbleInPaneSupport: XCTestCase {
 
     @MainActor
     func waitUntilChanged(_ subject: XCUIElement, from old: String) -> Bool {
-        let changed = NSPredicate { _, _ in self.text(subject) != old }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { self.text(subject) != old }
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.

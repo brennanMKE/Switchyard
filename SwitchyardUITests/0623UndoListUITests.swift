@@ -52,8 +52,7 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         let confirm = app.buttons["undo-preview-confirm"]
         XCTAssertTrue(confirm.waitFast(timeout: 10), "choosing the row opened no preview")
         XCTAssertEqual(confirm.label, "Undo 2 Steps")
-        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isEnabled == true"), object: confirm)], timeout: 30) == .completed,
+        XCTAssertTrue(pollUntil(timeout: 30) { confirm.isEnabled },
                       "the preview's Undo 2 Steps never enabled")
         confirm.click()
 

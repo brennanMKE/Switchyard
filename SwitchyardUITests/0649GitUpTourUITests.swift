@@ -185,9 +185,8 @@ class Spike0649GitUpTourSupport: XCTestCase {
             dontAsk.click()
         }
         notNow.click()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: alert)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed,
-                       "GitUp's Install command line tool alert stayed open")
+        XCTAssertTrue(pollUntil(timeout: 10) { !alert.exists },
+                      "GitUp's Install command line tool alert stayed open")
         settle()
         XCTAssertFalse(app.dialogs.firstMatch.exists, "a dialog is still open after Not Now — see gitup-hierarchy")
     }

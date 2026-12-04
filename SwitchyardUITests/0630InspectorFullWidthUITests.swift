@@ -57,9 +57,7 @@ class Spike0630InspectorFullWidthSupport: XCTestCase {
 
     @MainActor
     func waitForGone(_ element: XCUIElement) -> Bool {
-        let gone = NSPredicate { _, _ in !element.exists }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { !element.exists }
     }
 }
 

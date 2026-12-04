@@ -75,9 +75,7 @@ class Spike0618ContentModeSupport: XCTestCase {
 
     @MainActor
     func waitForGone(_ element: XCUIElement) -> Bool {
-        let gone = NSPredicate { _, _ in !element.exists }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { !element.exists }
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.

@@ -91,8 +91,7 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
         let shownOid = app.staticTexts["commit-detail-oid"]
         let selected = NSPredicate(format: "value == %@ OR label == %@",
                                    String(foreign.prefix(12)), String(foreign.prefix(12)))
-        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: shownOid)],
-                                       timeout: 30) == .completed,
+        XCTAssertTrue(pollUntil(timeout: 30) { selected.evaluate(with: shownOid) },
                       "Show in Map did not select stack's tip \(foreign.prefix(12))")
         XCTAssertEqual(repo.oid("stack"), foreign, "Show in Map changed stack")
         app.dismissBackgroundActivityBanner()

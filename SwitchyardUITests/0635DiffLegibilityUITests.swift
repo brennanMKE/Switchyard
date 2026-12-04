@@ -69,10 +69,8 @@ class Spike0635DiffLegibilitySupport: Spike0606CommitBubbleSupport {
         let entry = app.menuItems["Wrap Lines"]
         XCTAssertTrue(entry.waitFast(timeout: 10), "Diff Options has no Wrap Lines")
         entry.click()
-        let oneRow = NSPredicate { _, _ in abs(wide.frame.height - short.frame.height) < 2 }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: oneRow, object: nil)],
-                                        timeout: 10), .completed,
-                       "Wrap Lines off left the wide line \(wide.frame.height) pt tall")
+        XCTAssertTrue(pollUntil(timeout: 10) { abs(wide.frame.height - short.frame.height) < 2 },
+                      "Wrap Lines off left the wide line \(wide.frame.height) pt tall")
         XCTAssertGreaterThan(wide.frame.width, window.frame.width, "the unwrapped line is not wider than the window")
         shot(window, "0635-unwrapped-\(appearance)")
 
