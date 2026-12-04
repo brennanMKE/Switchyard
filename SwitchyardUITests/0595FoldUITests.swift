@@ -20,7 +20,7 @@ final class Spike0595SquashUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
         app.chooseCommitMenuItem("Squash with Parent…")
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "no Squash sheet")
+        XCTAssertTrue(sheet.waitFast(timeout: 30), "no Squash sheet")
         app.keepScreenshot("0595-squash-sheet", in: self)
         sheet.buttons["Squash"].click()
 

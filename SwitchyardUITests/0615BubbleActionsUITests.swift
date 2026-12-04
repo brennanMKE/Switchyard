@@ -37,14 +37,14 @@ class Spike0615BubbleActionsSupport: Spike0606CommitBubbleSupport {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path(copy), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         // Two below the tip: Fixup is allowed (decision 46), Squash is not —
         // the same answer the Commit menu gives.
         app.selectHistoryRow(subject: HistoryFixture.stackTwo)
         let fixupButton = bubbleButton(app, "map-bubble-fixupIntoParent")
         let squashButton = bubbleButton(app, "map-bubble-squashIntoParent")
-        XCTAssertTrue(fixupButton.waitForExistence(timeout: 10), "the bubble has no Fixup button")
+        XCTAssertTrue(fixupButton.waitFast(timeout: 10), "the bubble has no Fixup button")
         XCTAssertTrue(fixupButton.isEnabled, "Fixup is disabled on “stack two”")
         XCTAssertTrue(squashButton.exists, "the bubble has no Squash button")
         XCTAssertFalse(squashButton.isEnabled, "Squash is enabled two commits below the tip")

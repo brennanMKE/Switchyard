@@ -36,16 +36,16 @@ final class Spike0417RepositoryTabsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60),
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60),
                       "the app launched but opened no window")
 
         deliver(UITestFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30), "the first repository never appeared")
+            .waitFast(timeout: 30), "the first repository never appeared")
 
         deliver(UITestMapFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-            .waitForExistence(timeout: 30), "the second repository never appeared")
+            .waitFast(timeout: 30), "the second repository never appeared")
         attach(app, "repository-tabs")
         XCTAssertEqual(app.windows.count, 1, "the second repository is a tab, not a window")
         // Measured in the guest: the AppKit tab bar is a TabGroup titled
@@ -53,13 +53,13 @@ final class Spike0417RepositoryTabsUITests: XCTestCase {
         // with value 1 for the selected tab and 0 for the others.
         let fixtureTab = app.tabs["uitest-fixture-repo"]
         let mapTab = app.tabs["uitest-map-repo"]
-        XCTAssertTrue(fixtureTab.waitForExistence(timeout: 10), "no tab for uitest-fixture-repo")
+        XCTAssertTrue(fixtureTab.waitFast(timeout: 10), "no tab for uitest-fixture-repo")
         XCTAssertTrue(mapTab.exists, "no tab for uitest-map-repo")
 
         // Reopening the first repository selects its tab; no third tab.
         deliver(UITestFixture.repositoryPath)
         XCTAssertTrue(app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-            .waitForExistence(timeout: 30), "reopening did not bring the first repository's tab forward")
+            .waitFast(timeout: 30), "reopening did not bring the first repository's tab forward")
         XCTAssertEqual(app.windows.count, 1)
         XCTAssertEqual(app.tabs.count, 2, "reopening added a tab")
         XCTAssertEqual(fixtureTab.value as? Int, 1, "reopening selects the repository's tab")
@@ -68,7 +68,7 @@ final class Spike0417RepositoryTabsUITests: XCTestCase {
         app.typeKey("t", modifierFlags: .command)
         let empty = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@", "No repository open", "No repository open")).firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: 30), "⌘T did not show an empty tab")
+        XCTAssertTrue(empty.waitFast(timeout: 30), "⌘T did not show an empty tab")
         XCTAssertEqual(app.windows.count, 1, "⌘T opened a window instead of a tab")
         XCTAssertEqual(app.tabs.count, 3)
         XCTAssertTrue(app.tabs["Switchyard"].exists, "the empty tab is titled Switchyard")
@@ -105,7 +105,7 @@ final class Spike0417RepositoryTabsUITests: XCTestCase {
 
         // AppKit's window-tab commands are present.
         app.menuBars.menuBarItems["Window"].click()
-        XCTAssertTrue(app.menuItems["Merge All Windows"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.menuItems["Merge All Windows"].waitFast(timeout: 10),
                       "Window ▸ Merge All Windows is missing")
         attach(app, "window-menu")
         app.typeKey(.escape, modifierFlags: [])

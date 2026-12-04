@@ -14,14 +14,14 @@ class Spike0630InspectorFullWidthSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestBlameFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
         let window = app.windows.firstMatch
 
         // The Uncommitted Changes row heads the map: its left edge is the
         // content area's.
         let mapRow = window.descendants(matching: .any)["working-changes-row"].firstMatch
-        XCTAssertTrue(mapRow.waitForExistence(timeout: 30), "the map has no Uncommitted Changes row")
+        XCTAssertTrue(mapRow.waitFast(timeout: 30), "the map has no Uncommitted Changes row")
         let contentLeft = mapRow.frame.minX
         let path = app.fileInspectorPath()
 
@@ -30,14 +30,14 @@ class Spike0630InspectorFullWidthSupport: XCTestCase {
             ("Blame", "Not Committed Yet", "blame"),
         ] {
             let row = app.changesRow(UITestBlameFixture.file, staged: false)
-            XCTAssertTrue(row.waitForExistence(timeout: 30), "no Changes row for notes.txt")
+            XCTAssertTrue(row.waitFast(timeout: 30), "no Changes row for notes.txt")
             row.rightClick()
             let menuItem = app.menuItems[item]
-            XCTAssertTrue(menuItem.waitForExistence(timeout: 10), "the row's menu has no \(item)")
+            XCTAssertTrue(menuItem.waitFast(timeout: 10), "the row's menu has no \(item)")
             menuItem.click()
 
-            XCTAssertTrue(path.waitForExistence(timeout: 30), "\(item) opened no inspector")
-            XCTAssertTrue(app.text(containing: marker).waitForExistence(timeout: 30),
+            XCTAssertTrue(path.waitFast(timeout: 30), "\(item) opened no inspector")
+            XCTAssertTrue(app.text(containing: marker).waitFast(timeout: 30),
                           "\(item) does not show “\(marker)”")
             // Full width: it starts where the map did. In the Detail pane
             // it started at least 360 pt (the map's minimum) further right.
@@ -50,7 +50,7 @@ class Spike0630InspectorFullWidthSupport: XCTestCase {
             // Esc returns to the map.
             app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(waitForGone(path), "Esc did not leave \(item)")
-            XCTAssertTrue(mapRow.waitForExistence(timeout: 10), "Esc did not show the map")
+            XCTAssertTrue(mapRow.waitFast(timeout: 10), "Esc did not show the map")
         }
         app.keepScreenshot("0630-map-again-\(appearance)", in: self)
     }

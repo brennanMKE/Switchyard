@@ -11,11 +11,11 @@ final class Spike0448UndoReachesJournalUITests: XCTestCase {
 
         app.typeKey("r", modifierFlags: [.command, .option])
         let revert = app.historyRows(containing: UITestFixture.revertSubject).firstMatch
-        XCTAssertTrue(revert.waitForExistence(timeout: 30), "⌥⌘R wrote no revert commit")
+        XCTAssertTrue(revert.waitFast(timeout: 30), "⌥⌘R wrote no revert commit")
 
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Revert"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Revert")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Revert")
         undo.click()
 
         XCTAssertTrue(

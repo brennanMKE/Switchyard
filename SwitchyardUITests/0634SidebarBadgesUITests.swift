@@ -20,7 +20,7 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         app.launchArguments = ["-uiTestRepository", UITestLargeHistoryFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let sidebar = app.outlines.matching(
             NSPredicate(format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
         /// A sidebar row's text, scoped to the sidebar since the map's chips
@@ -37,7 +37,7 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
             sidebar.cells.containing(NSPredicate(format: "label == %@", name))
                 .element(boundBy: 0).staticTexts.element(boundBy: 0)
         }
-        XCTAssertTrue(row("large-topic").waitForExistence(timeout: 60),
+        XCTAssertTrue(row("large-topic").waitFast(timeout: 60),
                       "the sidebar never listed the fixture's branches")
 
         // One heading style: a collapsible section's title (Branches, a
@@ -46,26 +46,26 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         // body text and the others the smaller header style.
         let branches = heading("Branches")
         let worktrees = heading("Worktrees")
-        XCTAssertTrue(branches.waitForExistence(timeout: 10), "no Branches heading")
-        XCTAssertTrue(worktrees.waitForExistence(timeout: 10), "no Worktrees heading")
+        XCTAssertTrue(branches.waitFast(timeout: 10), "no Branches heading")
+        XCTAssertTrue(worktrees.waitFast(timeout: 10), "no Worktrees heading")
         XCTAssertEqual(branches.frame.height, worktrees.frame.height, accuracy: 1,
                        "Branches and Worktrees headings differ in style")
 
         // Tags: expand, then the newest five and "Show 995 more".
         let tagsHeader = sidebar.cells.containing(NSPredicate(format: "label == 'Tags'")).firstMatch
-        XCTAssertTrue(tagsHeader.waitForExistence(timeout: 10), "no Tags header row")
+        XCTAssertTrue(tagsHeader.waitFast(timeout: 10), "no Tags header row")
         let tags = heading("Tags")
         XCTAssertEqual(tags.frame.height, worktrees.frame.height, accuracy: 1,
                        "Tags and Worktrees headings differ in style")
         tagsHeader.hover()
         tagsHeader.disclosureTriangles.firstMatch.tap()
-        XCTAssertTrue(row("rel-6000").waitForExistence(timeout: 10),
+        XCTAssertTrue(row("rel-6000").waitFast(timeout: 10),
                       "expanding Tags did not list the newest tag first")
         XCTAssertTrue(row("rel-5976").exists, "the fifth-newest tag is not listed")
         XCTAssertFalse(row("rel-5970").exists, "a sixth tag is listed before Show more")
         // `.buttonStyle(.link)` exposes the row as a Link, not a Button (measured).
         let more = sidebar.links["Show 995 more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "no \"Show 995 more\" row under five tags")
+        XCTAssertTrue(more.waitFast(timeout: 10), "no \"Show 995 more\" row under five tags")
 
         let window = app.windows.firstMatch
         let shot = window.screenshot()
@@ -84,7 +84,7 @@ class Spike0634SidebarSupport: Spike0606CommitBubbleSupport {
         }
 
         more.click()
-        XCTAssertTrue(row("rel-5970").waitForExistence(timeout: 10),
+        XCTAssertTrue(row("rel-5970").waitFast(timeout: 10),
                       "Show 995 more did not list the sixth tag")
         XCTAssertTrue(more.waitForNonExistence(timeout: 10), "Show 995 more is still shown")
     }

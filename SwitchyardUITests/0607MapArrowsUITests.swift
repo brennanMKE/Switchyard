@@ -17,11 +17,11 @@ class Spike0607MapArrowsSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestMapFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let subject = app.staticTexts["map-bubble-subject"]
         app.selectHistoryRow(subject: UITestMapFixture.mainTip)
-        XCTAssertTrue(subject.waitForExistence(timeout: 10), "selecting main's tip showed no bubble")
+        XCTAssertTrue(subject.waitFast(timeout: 10), "selecting main's tip showed no bubble")
         XCTAssertEqual(text(subject), UITestMapFixture.mainTip)
 
         // ← at the left edge: map-main is lane 0, so nothing moves.
@@ -53,7 +53,7 @@ class Spike0607MapArrowsSupport: XCTestCase {
         // feature-mid's tip, which starts off screen (#0415's fixture is
         // wider than the pane).
         let mid = app.historyRows(containing: UITestMapFixture.midTip).firstMatch
-        XCTAssertTrue(mid.waitForExistence(timeout: 10), "no node for \(UITestMapFixture.midTip)")
+        XCTAssertTrue(mid.waitFast(timeout: 10), "no node for \(UITestMapFixture.midTip)")
         XCTAssertFalse(mid.isHittable, "\(UITestMapFixture.midTip) is already on screen -- the fixture is too narrow")
         for _ in 0..<26 { app.typeKey(.rightArrow, modifierFlags: []) }
         XCTAssertTrue(waitForSubject(subject, UITestMapFixture.midTip),

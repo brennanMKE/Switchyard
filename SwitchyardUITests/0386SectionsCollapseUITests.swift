@@ -39,7 +39,7 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         // #0371's defaults: Branches expanded (its rows visible), Remotes and
         // Tags collapsed (their rows absent).
         XCTAssertTrue(
-            app.sidebarRow(named: UITestFixture.sideBranch).waitForExistence(timeout: 30),
+            app.sidebarRow(named: UITestFixture.sideBranch).waitFast(timeout: 30),
             "the sidebar never rendered its Branches rows — the fixture did not load")
         let remoteRow = app.sidebarRow(named: UITestFixture.remoteBranch)
         let tagRow = app.sidebarRow(named: UITestFixture.tag)
@@ -57,12 +57,12 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         // filtering).
         let filter = app.sidebarFilterField()
         XCTAssertTrue(
-            filter.waitForExistence(timeout: 10),
+            filter.waitFast(timeout: 10),
             "no sidebar filter field — #0378's .searchable field never rendered")
         filter.tap()
         filter.typeText("origin")
         XCTAssertTrue(
-            remoteRow.waitForExistence(timeout: 10),
+            remoteRow.waitFast(timeout: 10),
             "filtering did not surface the Remotes match inside the collapsed " +
             "section — #0378 must expand sections while filtering, as specified")
         XCTAssertTrue(
@@ -81,7 +81,7 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         // Narrowing: only matching branch rows remain.
         filter.typeText("spike")
         XCTAssertTrue(
-            app.sidebarRow(named: UITestFixture.sideBranch).waitForExistence(timeout: 10),
+            app.sidebarRow(named: UITestFixture.sideBranch).waitFast(timeout: 10),
             "the matching branch row did not survive the filter")
         XCTAssertTrue(
             app.waitUntilDisappears(app.sidebarRow(named: UITestFixture.filterBranch), timeout: 10),
@@ -109,7 +109,7 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         let sidebar = app.outlines.matching(
             NSPredicate(format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
         XCTAssertTrue(
-            sidebar.waitForExistence(timeout: 10),
+            sidebar.waitFast(timeout: 10),
             "the sidebar Outline never rendered")
         // #0398: each ref section is a DisclosureGroup inside a plain
         // Section now, and the outline renders a 0-height separator row
@@ -127,11 +127,11 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         let remotesHeader = sidebar.cells.containing(
             NSPredicate(format: "label == 'Remotes'")).firstMatch
         XCTAssertTrue(
-            remotesHeader.waitForExistence(timeout: 10),
+            remotesHeader.waitFast(timeout: 10),
             "the Remotes section header row never rendered")
         let remotesDisclosure = remotesHeader.disclosureTriangles.firstMatch
         XCTAssertTrue(
-            remotesDisclosure.waitForExistence(timeout: 10),
+            remotesDisclosure.waitFast(timeout: 10),
             "the Remotes section's disclosure control never rendered — " +
             "#0386's no-chevron measurement would apply again")
         XCTAssertFalse(
@@ -141,7 +141,7 @@ final class Spike0386SectionsCollapseUITests: XCTestCase {
         remotesHeader.hover()
         remotesDisclosure.tap()
         XCTAssertTrue(
-            remoteRow.waitForExistence(timeout: 10),
+            remoteRow.waitFast(timeout: 10),
             "clicking the Remotes disclosure did not expand the section — " +
             "the DisclosureTriangle is not toggling the DisclosureGroup")
         remotesHeader.hover()

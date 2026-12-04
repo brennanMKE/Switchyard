@@ -14,14 +14,14 @@ final class Spike0609UnfoldNeighboursUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithMapFixture()
         let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-        XCTAssertTrue(main.waitForExistence(timeout: 30), "the map did not load")
+        XCTAssertTrue(main.waitFast(timeout: 30), "the map did not load")
         let parent = app.historyRows(containing: "map main 06").firstMatch
         XCTAssertFalse(parent.exists, "“map main 06” is drawn before its child is selected")
         XCTAssertFalse(app.historyRows(containing: UITestMapFixture.foldedMain).firstMatch.exists,
                        "\(UITestMapFixture.foldedMain) is drawn before its run is broken")
 
         app.selectHistoryRow(subject: "map main 07")
-        XCTAssertTrue(parent.waitForExistence(timeout: 10),
+        XCTAssertTrue(parent.waitFast(timeout: 10),
                       "selecting “map main 07” left its first parent in a fold")
         XCTAssertTrue(app.historyRows(containing: UITestMapFixture.foldedMain).firstMatch.exists,
                       "the two commits left under the parent still fold")

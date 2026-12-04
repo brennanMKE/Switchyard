@@ -21,13 +21,13 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
         app.launchArguments = ["-uiTestRepository", UITestRemoteFixture.toolbarRepository, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let branch = app.descendants(matching: .any).matching(identifier: "toolbar-branch").firstMatch
-        XCTAssertTrue(branch.waitForExistence(timeout: 30), "the toolbar has no branch control")
+        XCTAssertTrue(branch.waitFast(timeout: 30), "the toolbar has no branch control")
         XCTAssertTrue(waitForText(branch, UITestRemoteFixture.branch),
                       "the branch control reads “\(branch.label)”, not remote-main")
-        XCTAssertTrue(app.text(containing: "↑1 ↓1 diverged from origin").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "↑1 ↓1 diverged from origin").waitFast(timeout: 30),
                       "the toolbar does not say remote-main is 1 ahead, 1 behind origin")
         let pull = app.remoteButton("pull")
         let push = app.remoteButton("push")
@@ -56,14 +56,14 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
         // The branch menu switches branch, and the toolbar's Undo puts it back.
         branch.click()
         let side = app.menuItems[UITestRemoteFixture.toolbarSide]
-        XCTAssertTrue(side.waitForExistence(timeout: 10), "the branch menu does not list toolbar-side")
+        XCTAssertTrue(side.waitFast(timeout: 10), "the branch menu does not list toolbar-side")
         app.keepScreenshot("0633-branch-menu-light", in: self)
         side.click()
         XCTAssertTrue(repo.wait { repo.headBranch() == UITestRemoteFixture.toolbarSide },
                       "choosing toolbar-side did not switch HEAD (on “\(repo.headBranch())”)")
         XCTAssertTrue(waitForText(branch, UITestRemoteFixture.toolbarSide),
                       "the branch control still reads “\(branch.label)”")
-        XCTAssertTrue(app.text(containing: "no upstream").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "no upstream").waitFast(timeout: 30),
                       "toolbar-side has no upstream, and the toolbar does not say so")
         XCTAssertTrue(waitForLabel(pull, "Pull"), "Pull reads “\(pull.label)” on a branch with no upstream")
 

@@ -8,14 +8,14 @@ final class Spike0430BranchMapMergedUITests: XCTestCase {
     func testMergedLanesAreDimmedAndSaySo() {
         let app = XCUIApplication()
         app.launchWithMapFixture()
-        XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch.waitFast(timeout: 30),
                       "the map did not load")
         func label(_ text: String) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
         }
 
         // The content pass runs after the map appears; give it time.
-        XCTAssertTrue(label("Lane \(UITestMapFixture.squashLanded) (merged)").waitForExistence(timeout: 60),
+        XCTAssertTrue(label("Lane \(UITestMapFixture.squashLanded) (merged)").waitFast(timeout: 60),
                       "the squash-landed lane is not marked merged")
         XCTAssertTrue(label("Lane \(UITestMapFixture.oldBranch) (merged)").exists,
                       "merged-old, an ancestor of map-main, is not marked merged")

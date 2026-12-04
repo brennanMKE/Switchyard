@@ -60,7 +60,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -125,7 +125,7 @@ extension XCUIApplication {
     func selectHistoryRow(subject: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = historyRows(containing: subject).firstMatch
         XCTAssertTrue(
-            row.waitForExistence(timeout: 30),
+            row.waitFast(timeout: 30),
             "No History row for “\(subject)” — the fixture repository did not " +
             "load into the real panes (launch hook, engine load, or window).",
             file: file, line: line)
@@ -133,7 +133,7 @@ extension XCUIApplication {
         let detailHeadline = staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@", subject, subject)).firstMatch
         XCTAssertTrue(
-            detailHeadline.waitForExistence(timeout: 30),
+            detailHeadline.waitFast(timeout: 30),
             "Tapping the “\(subject)” row did not select it — the Detail pane " +
             "never showed the commit, so the menu target below is unbacked.",
             file: file, line: line)
@@ -198,7 +198,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -236,7 +236,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -276,7 +276,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -313,7 +313,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -354,7 +354,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -398,7 +398,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -467,7 +467,7 @@ extension XCUIApplication {
         for attempt in 1...2 {
             dismissBackgroundActivityBanner()
             button.click()
-            if shows.waitForExistence(timeout: timeout) { return true }
+            if shows.waitFast(timeout: timeout) { return true }
             let missed = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             missed.name = "\(name)-missed-\(attempt)"
             missed.lifetime = .keepAlways
@@ -527,7 +527,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)

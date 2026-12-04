@@ -18,7 +18,7 @@ class Spike0619CommitViewSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestChangesFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
         let window = app.windows.firstMatch
         let repo = GitRepo(path: UITestChangesFixture.repositoryPath)
@@ -30,14 +30,14 @@ class Spike0619CommitViewSupport: XCTestCase {
 
         // Map mode: the Detail pane keeps the file lists over the diff.
         let unstagedRow = app.changesRow(tracked, staged: false)
-        XCTAssertTrue(unstagedRow.waitForExistence(timeout: 30), "tracked.txt is not listed beside the map")
+        XCTAssertTrue(unstagedRow.waitFast(timeout: 30), "tracked.txt is not listed beside the map")
         XCTAssertTrue(files.exists && diff.exists, "the Changes view has no file-list or diff column")
         XCTAssertLessThanOrEqual(files.frame.maxY, diff.frame.minY + 2,
                                  "beside the map the diff is no longer under the file lists")
 
         // ⌘2: the Commit view, side by side.
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(window.buttons["sidebar-commit"].waitForExistence(timeout: 10))
+        XCTAssertTrue(window.buttons["sidebar-commit"].waitFast(timeout: 10))
 
         // #0657: measure the columns with a file selected. With none, the
         // diff column holds only the centred "Select a file to see its
@@ -45,10 +45,10 @@ class Spike0619CommitViewSupport: XCTestCase {
         // measured y 293.5, 185 × 16: the text, centred in a 441-pt column
         // at y 81), not to the column.
         let row = app.changesRow(tracked, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Commit view does not list tracked.txt")
+        XCTAssertTrue(row.waitFast(timeout: 10), "the Commit view does not list tracked.txt")
         row.click()
         let added2 = app.staticTexts["+line 02 edited"]
-        XCTAssertTrue(added2.waitForExistence(timeout: 30), "the Commit view's diff does not show line 2's edit")
+        XCTAssertTrue(added2.waitFast(timeout: 30), "the Commit view's diff does not show line 2's edit")
         // #0665: `changes-diff` is an `.accessibilityElement(children:
         // .contain)` VStack, and its accessibility frame is the extent of
         // its children, not the column: the VM measured y 86 / height 435
@@ -98,9 +98,9 @@ class Spike0619CommitViewSupport: XCTestCase {
         app.keepScreenshot("0619-commit-view-\(appearance)", in: self)
 
         added2.click()
-        XCTAssertTrue(stageLines.firstMatch.waitForExistence(timeout: 10), "clicking a line selected nothing")
+        XCTAssertTrue(stageLines.firstMatch.waitFast(timeout: 10), "clicking a line selected nothing")
         stageLines.firstMatch.click()
-        XCTAssertTrue(app.changesRow(tracked, staged: true).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.changesRow(tracked, staged: true).waitFast(timeout: 30),
                       "Stage Lines staged nothing")
         let afterLines = repo.git("diff", "--cached", "--", tracked)
         XCTAssertTrue(afterLines.contains("+line 02 edited"), "the index lacks the staged line: \(afterLines)")
@@ -124,7 +124,7 @@ class Spike0619CommitViewSupport: XCTestCase {
 
         // ⌘1: back to the map, stacked again.
         app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(app.changesRow(tracked, staged: true).waitForExistence(timeout: 10),
+        XCTAssertTrue(app.changesRow(tracked, staged: true).waitFast(timeout: 10),
                       "⌘1 did not show the Changes view beside the map")
         let back = Date().addingTimeInterval(10)
         while !(files.frame.maxY <= diff.frame.minY + 2), Date() < back { usleep(200_000) }

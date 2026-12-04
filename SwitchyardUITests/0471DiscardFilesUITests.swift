@@ -14,7 +14,7 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
         let tracked = app.changesRow(UITestChangesFixture.tracked, staged: false)
         let untracked = app.changesRow(UITestChangesFixture.untracked, staged: false)
         let staged = app.changesRow(UITestChangesFixture.staged, staged: true)
-        XCTAssertTrue(gone.waitForExistence(timeout: 30), "gone.txt is not listed")
+        XCTAssertTrue(gone.waitFast(timeout: 30), "gone.txt is not listed")
         XCTAssertTrue(tracked.exists && untracked.exists && staged.exists, "the fixture's rows are not all listed")
         // Scoped to the window: the dialog's buttons are mirrored on the
         // Touch Bar, and clicking that copy fails (measured in the VM).
@@ -24,9 +24,9 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
         // One file, cancelled: nothing changes.
         gone.rightClick()
         let item = app.menuItems["Discard Changes…"]
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "the row's context menu has no Discard Changes…")
+        XCTAssertTrue(item.waitFast(timeout: 10), "the row's context menu has no Discard Changes…")
         item.click()
-        XCTAssertTrue(discard.waitForExistence(timeout: 10), "Discard Changes… asked nothing")
+        XCTAssertTrue(discard.waitFast(timeout: 10), "Discard Changes… asked nothing")
         let title = app.staticTexts["Discard changes to \(UITestChangesFixture.gone)?"]
         XCTAssertTrue(title.exists, "the dialog does not name gone.txt")
         let dialog = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
@@ -39,9 +39,9 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
 
         // One file, confirmed.
         gone.rightClick()
-        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        XCTAssertTrue(item.waitFast(timeout: 10))
         item.click()
-        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        XCTAssertTrue(discard.waitFast(timeout: 10))
         discard.click()
         XCTAssertTrue(app.waitUntilDisappears(gone, timeout: 30), "Discard left gone.txt in Changes")
 
@@ -49,9 +49,9 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
         // #0620: Discard All… lives in the Changes header's ⋯ menu.
         app.menuButtons["changes-more-menu"].click()
         let discardAll = app.menuItems["Discard All…"]
-        XCTAssertTrue(discardAll.waitForExistence(timeout: 10), "the ⋯ menu has no Discard All…")
+        XCTAssertTrue(discardAll.waitFast(timeout: 10), "the ⋯ menu has no Discard All…")
         discardAll.click()
-        XCTAssertTrue(discard.waitForExistence(timeout: 10), "Discard All… asked nothing")
+        XCTAssertTrue(discard.waitFast(timeout: 10), "Discard All… asked nothing")
         XCTAssertTrue(app.staticTexts["Discard changes to 2 files?"].exists,
                       "Discard All… does not name the two remaining files")
         discard.click()
@@ -69,16 +69,16 @@ final class Spike0471DiscardFilesUITests: XCTestCase {
         staged.click()
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Discard"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Discard")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Discard")
         undo.click()
-        XCTAssertTrue(tracked.waitForExistence(timeout: 30), "Undo Discard did not bring tracked.txt back")
-        XCTAssertTrue(untracked.waitForExistence(timeout: 30), "Undo Discard did not bring new.txt back")
+        XCTAssertTrue(tracked.waitFast(timeout: 30), "Undo Discard did not bring tracked.txt back")
+        XCTAssertTrue(untracked.waitFast(timeout: 30), "Undo Discard did not bring new.txt back")
         XCTAssertFalse(gone.exists, "one Undo undid both discards")
 
         app.menuBars.menuBarItems["Edit"].click()
-        XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        XCTAssertTrue(undo.waitFast(timeout: 10))
         undo.click()
-        XCTAssertTrue(gone.waitForExistence(timeout: 30), "the second Undo Discard did not bring gone.txt back")
+        XCTAssertTrue(gone.waitFast(timeout: 30), "the second Undo Discard did not bring gone.txt back")
 
         let undone = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         undone.name = "changes-discard-undone"

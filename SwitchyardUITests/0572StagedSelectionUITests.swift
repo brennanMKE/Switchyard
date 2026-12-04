@@ -11,15 +11,15 @@ final class Spike0572StagedSelectionUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithSwitchFixture()
         let unstaged = app.changesRow("notes.txt", staged: false)
-        XCTAssertTrue(unstaged.waitForExistence(timeout: 30), "notes.txt is not listed as unstaged")
+        XCTAssertTrue(unstaged.waitFast(timeout: 30), "notes.txt is not listed as unstaged")
         unstaged.click()
         let added = app.staticTexts["+local edit"]
-        XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show notes.txt's edit")
+        XCTAssertTrue(added.waitFast(timeout: 30), "the diff does not show notes.txt's edit")
 
         app.buttons["stage-file-notes.txt"].click()
-        XCTAssertTrue(app.changesRow("notes.txt", staged: true).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.changesRow("notes.txt", staged: true).waitFast(timeout: 30),
                       "notes.txt was not staged")
-        XCTAssertTrue(added.waitForExistence(timeout: 30),
+        XCTAssertTrue(added.waitFast(timeout: 30),
                       "staging the selected file blanked its diff")
         XCTAssertFalse(app.text(containing: "Select a file to see its changes").exists,
                        "the diff pane fell back to its placeholder")

@@ -26,11 +26,11 @@ class Spike0613ToolbarUndoSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path("fixup"), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
         let redo = app.buttons.matching(identifier: "toolbar-redo").firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 30), "the toolbar has no Undo button")
+        XCTAssertTrue(undo.waitFast(timeout: 30), "the toolbar has no Undo button")
         XCTAssertTrue(redo.exists, "the toolbar has no Redo button")
         // A fresh fixture has an empty journal: both disabled, plain titles.
         XCTAssertFalse(undo.isEnabled, "Undo is enabled with nothing to undo")

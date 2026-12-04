@@ -24,11 +24,11 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         app.launchArguments = ["-uiTestRepository", path, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
         let redo = app.buttons.matching(identifier: "toolbar-redo").firstMatch
         let list = app.descendants(matching: .any).matching(identifier: "toolbar-undo-list").firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 30), "the toolbar has no Undo button")
+        XCTAssertTrue(undo.waitFast(timeout: 30), "the toolbar has no Undo button")
 
         // One fold: "stack tip" into "stack split".
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
@@ -83,7 +83,7 @@ class Spike0650StashAndUndoSupport: Spike0624UndoPreviewSupport {
         app.dismissBackgroundActivityBanner()
         let popover = openPreview(app, list: list, row: "Fixup “\(HistoryFixture.stackTip)” · just now · you")
         let button = app.buttons["undo-preview-stash-and-undo"]
-        XCTAssertTrue(button.waitForExistence(timeout: 30), "the preview offers no Stash & Undo")
+        XCTAssertTrue(button.waitFast(timeout: 30), "the preview offers no Stash & Undo")
         XCTAssertFalse(app.buttons["undo-preview-confirm"].exists, "the preview still offers Undo")
         let warning = app.staticTexts.matching(identifier: "undo-preview-warning").firstMatch
         XCTAssertTrue(text(warning).contains("s4.txt"), "the warning reads “\(text(warning))”")

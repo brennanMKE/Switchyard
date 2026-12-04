@@ -16,18 +16,18 @@ class Spike0608QuickViewSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestMapFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
 
         let bubble = app.staticTexts["map-bubble-subject"]
         let quick = app.staticTexts["quick-view-subject"]
         app.selectHistoryRow(subject: UITestMapFixture.mainTip)
-        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "selecting main's tip showed no bubble")
+        XCTAssertTrue(bubble.waitFast(timeout: 10), "selecting main's tip showed no bubble")
         XCTAssertFalse(quick.exists, "Quick View showed before Space")
 
         // Space opens Quick View on the selection.
         app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(quick.waitForExistence(timeout: 10), "Space showed no Quick View")
+        XCTAssertTrue(quick.waitFast(timeout: 10), "Space showed no Quick View")
         XCTAssertEqual(text(quick), UITestMapFixture.mainTip)
         XCTAssertTrue(app.windows.firstMatch.buttons["quick-view-close"].exists, "Quick View has no Map button")
         app.keepScreenshot("0608-quick-view-\(appearance)", in: self)
@@ -55,7 +55,7 @@ class Spike0608QuickViewSupport: XCTestCase {
 
         // The bubble's Quick View button opens it in the window too.
         let button = app.windows.firstMatch.buttons["map-bubble-quickView"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "the bubble has no Quick View button")
+        XCTAssertTrue(button.waitFast(timeout: 10), "the bubble has no Quick View button")
         button.click()
         XCTAssertTrue(waitForText(quick, UITestMapFixture.mainTip), "the bubble's Quick View showed nothing")
         XCTAssertEqual(app.windows.count, 1, "Quick View opened a window")

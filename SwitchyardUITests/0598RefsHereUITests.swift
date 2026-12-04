@@ -42,7 +42,7 @@ final class Spike0598CreateBranchAndTagUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.mainThreeSubject)
         app.chooseCommitMenuItem("Create Branch…")
         var sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "no Create Branch sheet")
+        XCTAssertTrue(sheet.waitFast(timeout: 30), "no Create Branch sheet")
         let branchField = sheet.textFields.firstMatch
         branchField.click()
         branchField.typeText("made-here")
@@ -65,7 +65,7 @@ final class Spike0598CreateBranchAndTagUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.rootSubject)
         app.chooseCommitMenuItem("Add Tag…")
         sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "no Add Tag sheet")
+        XCTAssertTrue(sheet.waitFast(timeout: 30), "no Add Tag sheet")
         let tagField = sheet.textFields.firstMatch
         tagField.click()
         tagField.typeText("v-made-here")

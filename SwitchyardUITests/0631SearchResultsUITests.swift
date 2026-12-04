@@ -22,8 +22,8 @@ class Spike0631SearchResultsSupport: XCTestCase {
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
-        XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.historyRows(containing: UITestMapFixture.mainTip).firstMatch.waitFast(timeout: 30),
                       "the map did not load")
 
         // No filter text, no results column: the map is the whole view.
@@ -31,10 +31,10 @@ class Spike0631SearchResultsSupport: XCTestCase {
         XCTAssertEqual(results.count, 0, "result rows show before anything was searched")
 
         let filter = app.sidebarFilterField()
-        XCTAssertTrue(filter.waitForExistence(timeout: 30), "no filter field")
+        XCTAssertTrue(filter.waitFast(timeout: 30), "no filter field")
         filter.click()
         filter.typeText(Self.query)
-        XCTAssertTrue(app.matchCount("3 matches").waitForExistence(timeout: 10),
+        XCTAssertTrue(app.matchCount("3 matches").waitFast(timeout: 10),
                       "the match bar does not say 3 matches for \"\(Self.query)\"")
 
         // One row per match, each labelled "subject, author, date".
@@ -71,7 +71,7 @@ class Spike0631SearchResultsSupport: XCTestCase {
         resultRow(app, target).click()
 
         let subject = app.staticTexts["map-bubble-subject"]
-        XCTAssertTrue(subject.waitForExistence(timeout: 10), "clicking the \(target) row showed no bubble")
+        XCTAssertTrue(subject.waitFast(timeout: 10), "clicking the \(target) row showed no bubble")
         let selected = NSPredicate { _, _ in self.text(subject) == target }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: nil)],
                                         timeout: 10), .completed,
@@ -79,7 +79,7 @@ class Spike0631SearchResultsSupport: XCTestCase {
         // The click selected a commit, so the Detail pane shows its id; the
         // results column ends at the Detail pane's left edge.
         let detailOid = app.staticTexts["commit-detail-oid"]
-        XCTAssertTrue(detailOid.waitForExistence(timeout: 10),
+        XCTAssertTrue(detailOid.waitFast(timeout: 10),
                       "clicking the \(target) row selected no commit: the Detail pane shows no id")
         XCTAssertLessThanOrEqual(resultRow(app, target).frame.maxX, detailOid.frame.minX,
                                  "the results column runs into the Detail pane")

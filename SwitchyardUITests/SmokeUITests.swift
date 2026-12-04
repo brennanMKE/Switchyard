@@ -33,7 +33,7 @@ final class SmokeUITests: XCTestCase {
 
         let branchText = app.staticTexts[Self.fixtureBranch]
         XCTAssertTrue(
-            branchText.waitForExistence(timeout: 30),
+            branchText.waitFast(timeout: 30),
             "The fixture branch “\(Self.fixtureBranch)” never appeared. Either the " +
             "-uiTestRepository hook did not open \(Self.fixturePath), the summary load " +
             "failed (the window then shows “Couldn't open …”), or the header never " +

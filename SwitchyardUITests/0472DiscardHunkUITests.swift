@@ -9,16 +9,16 @@ final class Spike0472DiscardHunkUITests: XCTestCase {
         app.launchWithChangesFixture()
 
         let row = app.changesRow(UITestChangesFixture.tracked, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "tracked.txt is not listed")
+        XCTAssertTrue(row.waitFast(timeout: 30), "tracked.txt is not listed")
         row.click()
         let discardHunk = app.buttons.matching(
             NSPredicate(format: "title == 'Discard Hunk…' OR label == 'Discard Hunk…'"))
-        XCTAssertTrue(discardHunk.firstMatch.waitForExistence(timeout: 30), "the diff shows no Discard Hunk…")
+        XCTAssertTrue(discardHunk.firstMatch.waitFast(timeout: 30), "the diff shows no Discard Hunk…")
         XCTAssertEqual(discardHunk.count, 2, "tracked.txt's diff should show two hunks")
 
         discardHunk.firstMatch.click()
         let discard = app.windows.firstMatch.buttons.matching(NSPredicate(format: "label == 'Discard' OR title == 'Discard'")).firstMatch
-        XCTAssertTrue(discard.waitForExistence(timeout: 10), "Discard Hunk… asked nothing")
+        XCTAssertTrue(discard.waitFast(timeout: 10), "Discard Hunk… asked nothing")
         XCTAssertTrue(app.staticTexts["Discard this change to \(UITestChangesFixture.tracked)?"].exists,
                       "the dialog does not name tracked.txt")
         discard.click()
@@ -39,7 +39,7 @@ final class Spike0472DiscardHunkUITests: XCTestCase {
         row.click()
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Discard"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Discard")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Discard")
         undo.click()
         let back = Date().addingTimeInterval(30)
         while discardHunk.count != 2, Date() < back { usleep(200_000) }

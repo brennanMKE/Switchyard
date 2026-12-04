@@ -11,14 +11,14 @@ final class Spike0480StageLinesUITests: XCTestCase {
         app.launchWithChangesFixture()
 
         let row = app.changesRow(UITestChangesFixture.tracked, staged: false)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "tracked.txt is not listed")
+        XCTAssertTrue(row.waitFast(timeout: 30), "tracked.txt is not listed")
         row.click()
         // Only the first hunk is on screen in the fixture window; the second
         // (line 18) is below the diff pane's fold, where a click lands
         // elsewhere (measured). Every interaction uses line 2's pair.
         let removed2 = app.staticTexts["-line 02"]
         let added2 = app.staticTexts["+line 02 edited"]
-        XCTAssertTrue(added2.waitForExistence(timeout: 30), "the diff does not show line 2's edit")
+        XCTAssertTrue(added2.waitFast(timeout: 30), "the diff does not show line 2's edit")
         let stageHunk = app.buttons.matching(NSPredicate(format: "title == 'Stage Hunk' OR label == 'Stage Hunk'"))
         let stageLines = app.buttons.matching(NSPredicate(format: "title == 'Stage Lines' OR label == 'Stage Lines'"))
         let discardLines = app.buttons.matching(NSPredicate(format: "title == 'Discard Lines…' OR label == 'Discard Lines…'"))
@@ -27,7 +27,7 @@ final class Spike0480StageLinesUITests: XCTestCase {
 
         // A drag across the pair selects both lines and retitles only that hunk.
         removed2.click(forDuration: 0.3, thenDragTo: added2, withVelocity: .slow, thenHoldForDuration: 0.3)
-        XCTAssertTrue(stageLines.firstMatch.waitForExistence(timeout: 10), "a drag selected nothing")
+        XCTAssertTrue(stageLines.firstMatch.waitFast(timeout: 10), "a drag selected nothing")
         XCTAssertTrue(removed2.isSelected && added2.isSelected, "the drag did not select both lines")
         XCTAssertEqual(stageHunk.count, 1, "only the dragged hunk should be retitled")
         XCTAssertEqual(discardLines.count, 1, "the unstaged side offers Discard Lines…")
@@ -61,7 +61,7 @@ final class Spike0480StageLinesUITests: XCTestCase {
 
         stageLines.firstMatch.click()
         let stagedRow = app.changesRow(UITestChangesFixture.tracked, staged: true)
-        XCTAssertTrue(stagedRow.waitForExistence(timeout: 30), "Stage Lines staged nothing")
+        XCTAssertTrue(stagedRow.waitFast(timeout: 30), "Stage Lines staged nothing")
         // Staging only the added line leaves line 2's removal unstaged, so
         // the unstaged side still has two hunks and the selection is gone.
         let deadline = Date().addingTimeInterval(30)
@@ -71,7 +71,7 @@ final class Spike0480StageLinesUITests: XCTestCase {
 
         // The staged side holds the added line, and no removal.
         stagedRow.click()
-        XCTAssertTrue(app.staticTexts["+line 02 edited"].waitForExistence(timeout: 30),
+        XCTAssertTrue(app.staticTexts["+line 02 edited"].waitFast(timeout: 30),
                       "the staged diff does not show the added line")
         XCTAssertFalse(app.staticTexts["-line 02"].exists, "Stage Lines staged the unselected removal")
         let staged = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())

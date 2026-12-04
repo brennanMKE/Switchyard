@@ -9,7 +9,7 @@ final class Spike0427BranchMapFoldUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithMapFixture()
         let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
-        XCTAssertTrue(main.waitForExistence(timeout: 30), "the map did not load")
+        XCTAssertTrue(main.waitFast(timeout: 30), "the map did not load")
 
         // "map main 06".."04" and the tail "map base 03".."01" fold into
         // threes; "map main 02".."map base 05" into 22.
@@ -28,15 +28,15 @@ final class Spike0427BranchMapFoldUITests: XCTestCase {
         let upper = threes.allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }
         XCTAssertNotNil(upper, "no fold to click")
         upper?.click()
-        XCTAssertTrue(quiet.waitForExistence(timeout: 10), "clicking the fold did not show its commits")
+        XCTAssertTrue(quiet.waitFast(timeout: 10), "clicking the fold did not show its commits")
 
         let deepQuiet = app.historyRows(containing: UITestMapFixture.foldedBase).firstMatch
         XCTAssertFalse(deepQuiet.exists, "\(UITestMapFixture.foldedBase) is drawn although its run is folded")
         let filter = app.sidebarFilterField()
-        XCTAssertTrue(filter.waitForExistence(timeout: 30), "no filter field")
+        XCTAssertTrue(filter.waitFast(timeout: 30), "no filter field")
         filter.click()
         filter.typeText(UITestMapFixture.foldedBase)
-        XCTAssertTrue(deepQuiet.waitForExistence(timeout: 10), "a filter match inside a fold did not open it")
+        XCTAssertTrue(deepQuiet.waitFast(timeout: 10), "a filter match inside a fold did not open it")
         let opened = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         opened.name = "branch-map-unfolded"
         opened.lifetime = .keepAlways

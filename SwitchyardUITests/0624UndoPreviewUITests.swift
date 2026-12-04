@@ -24,9 +24,9 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         app.launchArguments = ["-uiTestRepository", path, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let list = app.descendants(matching: .any).matching(identifier: "toolbar-undo-list").firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 30), "the toolbar has no undo list beside Undo")
+        XCTAssertTrue(list.waitFast(timeout: 30), "the toolbar has no undo list beside Undo")
 
         // One fold: "stack tip" into "stack split".
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
@@ -66,10 +66,10 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         XCTAssertNoThrow(try "edited after the fold\n".write(toFile: edited, atomically: true, encoding: .utf8))
         _ = openPreview(app, list: list, row: rowTitle)
         let warning = app.staticTexts.matching(identifier: "undo-preview-warning").firstMatch
-        XCTAssertTrue(warning.waitForExistence(timeout: 30), "the preview does not warn about s4.txt")
+        XCTAssertTrue(warning.waitFast(timeout: 30), "the preview does not warn about s4.txt")
         XCTAssertTrue(text(warning).contains("s4.txt"), "the warning reads “\(text(warning))”")
         // #0650: Stash & Undo takes Undo's place over a later edit.
-        XCTAssertTrue(app.buttons["undo-preview-stash-and-undo"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["undo-preview-stash-and-undo"].waitFast(timeout: 10),
                       "the preview offers no Stash & Undo over a later edit")
         XCTAssertFalse(app.buttons["undo-preview-confirm"].exists, "Undo is offered over a later edit")
         keepScreen("0624-undo-preview-refused-\(dark ? "dark" : "light")")
@@ -94,12 +94,12 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
                      file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         list.click()
         let item = app.menuItems[row]
-        XCTAssertTrue(item.waitForExistence(timeout: 10),
+        XCTAssertTrue(item.waitFast(timeout: 10),
                       "the list has no “\(row)”; items: \(app.menuItems.allElementsBoundByIndex.map(\.title))",
                       file: file, line: line)
         item.click()
         let heading = app.staticTexts.matching(identifier: "undo-preview-heading").firstMatch
-        XCTAssertTrue(heading.waitForExistence(timeout: 10), "choosing the row opened no preview",
+        XCTAssertTrue(heading.waitFast(timeout: 10), "choosing the row opened no preview",
                       file: file, line: line)
         XCTAssertEqual(text(heading), "Undo Fixup will…", file: file, line: line)
         let loaded = NSPredicate(format: "count > 0")
