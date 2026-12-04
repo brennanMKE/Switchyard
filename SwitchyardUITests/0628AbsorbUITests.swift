@@ -3,8 +3,8 @@
 // #0628 (umbrella #0621, guide §11 decision 50): the Changes view's Fix Up
 // into Earlier Commits… shows which commit receives which staged hunk,
 // then folds it there as one journal entry, and Edit ▸ Undo Absorb puts
-// the branch and the index back. The fixture copies `absorb-light` and
-// `absorb-dark` (scripts/uitest-fixtures/make-history-ops-fixture.sh) are
+// the branch and the index back. The fixture copy `absorb-light`
+// (scripts/uitest-fixtures/make-history-ops-fixture.sh) is
 // on `stack` with s1.txt — "stack one"'s file — changed and staged. The
 // assertions read git, not only the screen. Light and Dark are separate
 // classes: a second launch in one session opens no window (#0606).

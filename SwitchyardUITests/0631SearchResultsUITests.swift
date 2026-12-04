@@ -38,10 +38,8 @@ class Spike0631SearchResultsSupport: XCTestCase {
                       "the match bar does not say 3 matches for \"\(Self.query)\"")
 
         // One row per match, each labelled "subject, author, date".
-        let rowsArrived = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "count == 3"), object: results)
-        XCTAssertEqual(XCTWaiter().wait(for: [rowsArrived], timeout: 10), .completed,
-                       "the results column shows \(results.count) rows, not 3")
+        XCTAssertTrue(pollUntil(timeout: 10) { results.count == 3 },
+                      "the results column shows \(results.count) rows, not 3")
         for subject in Self.matches {
             let row = resultRow(app, subject)
             XCTAssertTrue(row.exists, "no result row for \(subject)")
@@ -72,10 +70,8 @@ class Spike0631SearchResultsSupport: XCTestCase {
 
         let subject = app.staticTexts["map-bubble-subject"]
         XCTAssertTrue(subject.waitFast(timeout: 10), "clicking the \(target) row showed no bubble")
-        let selected = NSPredicate { _, _ in self.text(subject) == target }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: nil)],
-                                        timeout: 10), .completed,
-                       "clicking the \(target) row selected “\(text(subject))”")
+        XCTAssertTrue(pollUntil(timeout: 10) { self.text(subject) == target },
+                      "clicking the \(target) row selected “\(text(subject))”")
         // The click selected a commit, so the Detail pane shows its id; the
         // results column ends at the Detail pane's left edge.
         let detailOid = app.staticTexts["commit-detail-oid"]

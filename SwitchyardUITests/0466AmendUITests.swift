@@ -17,10 +17,8 @@ final class Spike0466AmendUITests: XCTestCase {
         let button = app.buttons["commit-button"]
         XCTAssertTrue(amend.waitFast(timeout: 30), "no Amend checkbox")
         // Disabled until the last commit has been read, then enabled.
-        let enabled = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isEnabled == true"), object: amend)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 30), .completed,
-                       "Amend stayed disabled on an unpushed commit")
+        XCTAssertTrue(pollUntil(timeout: 30) { amend.isEnabled },
+                      "Amend stayed disabled on an unpushed commit")
 
         message.click()
         message.typeText("0466 draft")
@@ -86,9 +84,7 @@ final class Spike0466AmendPushedUITests: XCTestCase {
         // check that counts is that it never turns enabled: a bounded wait
         // for "enabled" that must time out. On the unpushed changes fixture
         // the same checkbox turns enabled well inside this bound.
-        let enabled = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isEnabled == true"), object: amend)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .timedOut,
+        XCTAssertFalse(pollUntil(timeout: 15) { amend.isEnabled },
                        "Amend became enabled on a commit that is already on origin")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())

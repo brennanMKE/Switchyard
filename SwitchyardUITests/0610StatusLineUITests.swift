@@ -74,8 +74,7 @@ class Spike0610StatusLineSupport: XCTestCase {
     @MainActor
     func waitForText(_ element: XCUIElement, _ text: String) -> Bool {
         let matches = NSPredicate(format: "label == %@ OR value == %@", text, text)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)],
-                                timeout: 30) == .completed
+        return pollUntil(timeout: 30) { matches.evaluate(with: element) }
     }
 
     /// The status line's own background follows the appearance: a strip in
