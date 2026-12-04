@@ -761,6 +761,27 @@ run_class() {
   tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label" | tar -x -C "$out"
 }
 
+# run_batch <entry>...: #0681 (umbrella #0678), UITEST_BATCH=1 -- every
+# selected class in ONE `test-without-building` invocation after ONE reset,
+# no SmokeUITests launch. Light appearance only; no tours. Results under
+# $RESULTS_DIR/batch/.
+run_batch() {
+  local label=batch entry classes=() rc output
+  for entry in "$@"; do classes+=( "${entry#* }" ); done
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
+  log "[$label] ${#classes} class(es) in one invocation: ${classes[*]}"
+  set +e
+  output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-batch $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label ${classes[*]}")"
+  rc=$?
+  set -e
+  print -r -- "$output"
+  (( rc > TEST_RC )) && TEST_RC=$rc
+  local out="$RESULTS_DIR/$label" exclude="--exclude UITests-$label.xcresult"
+  mkdir -p "$out"
+  uitest_keep_bundle "$label" "$rc" && exclude=""
+  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label" | tar -x -C "$out"
+}
+
 # #0434: the launch smoke. XCUITest is not how a person starts the app, and
 # it tolerated a Debug build that dies in dyld on an ordinary launch (see
 # issues/0434.md for why). So: build the `Switchyard` scheme Debug and
@@ -843,9 +864,13 @@ log "Selected ${#selected} class(es)$( (( want_launch )) && print -n ' plus the 
 if (( ${#selected} > 0 || want_launch )); then
   start_guest
   if (( ${#selected} > 0 )) && build_for_testing; then
-    for entry in "${selected[@]}"; do
-      run_class ${=entry}
-    done
+    if [[ "${UITEST_BATCH:-0}" == 1 ]]; then
+      run_batch "${selected[@]}"
+    else
+      for entry in "${selected[@]}"; do
+        run_class ${=entry}
+      done
+    fi
   fi
   (( want_launch )) && run_launch_smoke
   log "Boots: $BOOTS, all of one clone ($CLONE)"

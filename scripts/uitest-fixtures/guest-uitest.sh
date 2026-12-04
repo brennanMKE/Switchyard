@@ -112,6 +112,29 @@ case "$cmd" in
     ls -la "$HOME/Library/Saved Application State" >> "$out/processes-$label.txt" 2>&1
     exit $rc
     ;;
+  run-batch)
+    # #0681 (umbrella #0678): several classes in ONE `xcodebuild
+    # test-without-building`, no SmokeUITests launch first. Only safe for
+    # classes that leave the fixtures and the app's defaults as they found
+    # them (or reset them themselves): nothing restores state between classes.
+    (( $# >= 5 )) || { print -r -- "usage: run-batch <src> <derived-data> <out> <label> <class>..." >&2; exit 2; }
+    src="$1" dd="$2" out="$3" label="$4"; shift 4
+    [[ -e "$out" ]] && { print -r -- "run-batch: $out already exists -- every invocation needs its own directory" >&2; exit 2; }
+    mkdir -p "$out"
+    cd "$src" || exit 2
+    only=()
+    for c in "$@"; do only+=( -only-testing:"SwitchyardUITests/$c" ); done
+    xcodebuild test-without-building -project Switchyard.xcodeproj -scheme 'Switchyard UITests' \
+      -destination 'platform=macOS' -derivedDataPath "$dd" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_APP_SANDBOX=NO \
+      -resultBundlePath "$out/UITests-$label.xcresult" \
+      "${only[@]}" \
+      > "$out/xcodebuild-$label.log" 2>&1
+    rc=$?
+    grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
+      "$out/xcodebuild-$label.log"
+    exit $rc
+    ;;
   discard)
     for p in "$@"; do
       [[ "$p" == "$RESULTS_ROOT"/?* ]] || { print -r -- "discard: refusing $p" >&2; exit 1; }
