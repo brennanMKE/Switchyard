@@ -28,7 +28,16 @@ case "$1" in
       fixture-fails:*make-map-fixture*) exit 1 ;;
       fixture-hangs:*make-map-fixture*) touch "$FAKE_TART_DIR/started"; sleep 3; exit 0 ;;
       branch-fails:*symbolic-ref*) exit 1 ;;
-      tests-fail:*xcodebuild*) print "** TEST FAILED **"; exit 65 ;;
+      tests-fail:*run-class*) print "** TEST FAILED **"; exit 65 ;;
+      # #0677: the 2nd run-class call fails like the launch-count quirk; every
+      # other call passes -- so the retry after the reboot passes.
+      quirk-once:*run-class*)
+        print x >> "$FAKE_TART_DIR/run-class-calls"
+        if [[ "$(wc -l < "$FAKE_TART_DIR/run-class-calls" | tr -d ' ')" == 2 ]]; then
+          print "error: -[SwitchyardUITests.X t] : The app launched but opened no window within 60 s"; exit 65
+        fi
+        print "Test Case '-[SwitchyardUITests.X t]' passed (1.0 seconds)." ;;
+      *run-class*) print "Test Case '-[SwitchyardUITests.X t]' passed (1.0 seconds)." ;;
       *symbolic-ref*) print uitest-main ;;
       *"tar -C"*) tar -cf - -T /dev/null ;;
     esac ;;
@@ -93,14 +102,41 @@ run_case fixture-hangs launch term
 check fixture-hangs "script exits 143 (rc=$RC)" '(( RC == 143 ))'
 cleaned fixture-hangs
 
-print -r -- "case 4: xcodebuild fails inside run_spike's set +e window"
+print -r -- "case 4: xcodebuild fails inside run_class's set +e window"
 run_case tests-fail 0382
 check tests-fail "script exits with xcodebuild's 65 (rc=$RC)" '(( RC == 65 ))'
 check tests-fail "the run reached its RESULT summary" 'grep -qF "RESULT: TEST FAILED (exit 65)" "$OUT"'
 cleaned tests-fail
 
+print -r -- "case 5: #0677 -- every selected class runs in ONE clone, built once"
+run_case one-vm history
+check one-vm "script exits 0 (rc=$RC)" '(( RC == 0 ))'
+check one-vm "exactly one clone for 41 classes" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
+check one-vm "exactly one boot" '[[ "$(grep -c "^tart run " "$LOG")" == 1 ]]'
+check one-vm "build-for-testing exactly once" '[[ "$(grep -c "build-for-testing" "$LOG")" == 1 ]]'
+check one-vm "41 test-without-building runs" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 41 ]]'
+check one-vm "a fixture reset before each class" '[[ "$(grep -c "guest-uitest.sh reset" "$LOG")" == 41 ]]'
+check one-vm "fixtures generated once" '[[ "$(grep -c "make-map-fixture" "$LOG")" == 1 ]]'
+cleaned one-vm
+
+print -r -- "case 6: #0677 -- a quirk failure reboots the same clone, retries once, then reboots per class"
+run_case quirk-once changes
+check quirk-once "script exits 0 (rc=$RC)" '(( RC == 0 ))'
+check quirk-once "still one clone" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
+check quirk-once "four boots of it (first, the retry's, one per later class)" '[[ "$(grep -c "^tart run $CLONE " "$LOG")" == 4 ]]'
+check quirk-once "five run-class calls for four classes (one retry)" '[[ "$(grep -c "guest-uitest.sh run-class" "$LOG")" == 5 ]]'
+check quirk-once "the quirk is reported" 'grep -qF "QUIRK CONFIRMED" "$OUT"'
+check quirk-once "the failed attempt is not counted" '! grep -qF "opened no window" "$OUT"'
+check quirk-once "clone deleted exactly once" '[[ "$(grep -cx "tart delete $CLONE" "$LOG")" == 1 ]]'
+
+print -r -- "case 7: #0677 -- a selector that matches nothing boots nothing"
+run_case none nonsense
+check none "script exits 0 (rc=$RC)" '(( RC == 0 ))'
+check none "no clone" '! grep -q "^tart clone " "$LOG"'
+check none "the RESULT line is still printed" 'grep -qF "RESULT: TEST SUCCEEDED (exit 0)" "$OUT"'
+
 if (( failures == 0 )); then
-  print -r -- "CLEANUP TEST PASSED (4 cases: fixture failure, substitution failure, SIGTERM, tolerated test failure)"
+  print -r -- "CLEANUP TEST PASSED (7 cases: fixture failure, substitution failure, SIGTERM, tolerated test failure, one VM per run, quirk reboot, empty selection)"
 else
   print -r -- "CLEANUP TEST FAILED ($failures checks)"
   exit 1

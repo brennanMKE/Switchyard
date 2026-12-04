@@ -2,9 +2,11 @@
 # run-ui-tests-vm.sh — run Switchyard's UI tests inside a disposable Tart VM.
 #
 # UI tests never run on cameron's host (docs/ui-test-automation-vm.md,
-# AGENTS.md Rule 13); they run in a per-run APFS clone of
-# `switchyard-uitest-golden` that is deleted afterwards. The golden image is
-# only ever cloned, never run.
+# AGENTS.md Rule 13); they run in ONE per-run APFS clone of the shared golden
+# that is deleted afterwards (#0677: never a clone per spike). The golden image
+# is only ever cloned, never run.
+#
+# Usage: run-ui-tests-vm.sh [selector...]   (see "What to run" at the bottom)
 #
 # Per run:
 #   1. Preflight: Tart present, golden image present, disk free, memory
@@ -18,15 +20,19 @@
 #      round exercises its own uncommitted work (the reviewer commits after
 #      the round). Post-commit runs leave it empty and the export is pure
 #      HEAD.
-#   3. Clone, boot headless with the export mounted read-only.
-#   4. In the guest: copy the source in, generate the fixture repository
-#      (`git init` + a commit — nothing shared read-write, nothing host-live
-#      touched), then run
-#      `xcodebuild -scheme 'Switchyard UITests' test` (XCUITest) unsigned
-#      (`CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO`, and
-#      `ENABLE_APP_SANDBOX=NO` so the app can read the guest fixture), teeing
-#      the log, with the result bundle captured.
-#   5. Stream the results back to `build/ui-tests/<run-id>/`.
+#   3. One tart-lease for the whole run (status logged first), one clone,
+#      booted headless and silent with the export mounted read-only.
+#   4. In the guest, once: copy the source in, generate every fixture
+#      repository (nothing shared read-write, nothing host-live touched) and
+#      snapshot them, then `xcodebuild build-for-testing` the
+#      'Switchyard UITests' scheme unsigned (`CODE_SIGNING_ALLOWED=NO
+#      CODE_SIGNING_REQUIRED=NO`, and `ENABLE_APP_SANDBOX=NO` so the app can
+#      read the guest fixtures).
+#   5. Per selected class, in the same guest: restore the fixtures, clear the
+#      app's saved state, `xcodebuild test-without-building` that class, and
+#      stream its log back to `build/ui-tests/<run-id>/<label>/` -- its
+#      .xcresult only when the class failed (or is a screenshot tour).
+#      Then the #0434 launch smoke, last.
 #   6. Cleanup on EXIT, on any errexit failure and on HUP/INT/TERM (traps —
 #      see cleanup_and_exit for why EXIT alone is not enough, #0460): stop
 #      and delete the clone, remove the export. SIGKILL skips every trap; the
@@ -78,9 +84,8 @@ GUEST_TOUR_DIR="/Users/$GUEST_USER/tour"
 # app is archived onto the export and installed in the GitUp tour's guests
 # (#0661). GitUp is GPLv3: only its shipped binary is run, never its source.
 GITUP_APP="${UITEST_GITUP_APP:-}"
-# Optional spike filter: pass an issue number (e.g. `0383`) to run just that
-# spike's clone; with no argument all four run, each in its own clone.
-SPIKE_FILTER="${1:-}"
+# Selectors (#0677: any number, the union runs) -- see "What to run" below.
+SELECTORS=( "$@" )
 CLONE=""
 # Scratch lives under the worktree's build/ (gitignored), never /tmp.
 EXPORT="$REPO/build/ui-tests-export/$RUN_ID"
@@ -100,8 +105,8 @@ cleanup() {
   trap - EXIT ZERR INT TERM HUP
   set +e
   log "Cleaning up (exit $rc)"
-  # Release whatever spike-scoped lease is open. Not fatal if missed: leases
-  # are pid-stamped and the next acquire prunes ours.
+  # Release the run's one lease. Not fatal if missed: leases are
+  # pid-stamped and the next acquire prunes ours.
   if [[ -n "${LEASE_ID:-}" ]]; then
     tart-lease release --id "$LEASE_ID" 2>/dev/null || true
     LEASE_ID=""
@@ -130,7 +135,7 @@ PY
 # #0460: zsh 5.9 does NOT run the EXIT trap when errexit fires inside a
 # function, nor when a trap handler calls `exit` while a function is running
 # (measured: `f(){ false; }; f` under `set -e` exits 1 with the EXIT trap
-# silent). Every clone lives inside start_guest/run_spike/run_launch_smoke, so
+# silent). The clone lives inside start_guest/run_class/run_launch_smoke, so
 # the EXIT trap alone leaked the clone on any failing guest command. Errors
 # and signals therefore clean up explicitly and then exit.
 cleanup_and_exit() {
@@ -354,49 +359,293 @@ if [[ -n "$GITUP_APP" ]]; then
   ditto -c -k --keepParent "$GITUP_APP" "$EXPORT/apps/GitUp.app.zip"
 fi
 
-# --- Per-spike clones and runs ---------------------------------------------
+# --- One VM for the whole run (#0677) --------------------------------------
 #
-# Measured round 2, #0395, in the guest (five suite runs plus a four-launch
-# manual probe with a CGWindowList probe): the app under XCUITest opens its
-# window on a session's FIRST TWO launches and on NO later one; a session
-# whose first launch failed never opens one again; direct launches of the
-# same binary never miss — an automation-launch property, not an app defect.
-# The shape that worked every time is a VIRGIN clone whose first launch is
-# the smoke test and whose second is the spike re-derivation. So each spike
-# gets its own fresh clone, with the smoke test riding along as launch #1.
+# Until #0677 every spike got its own clone: lease, clone, boot, copy source,
+# generate every fixture, build, test, delete -- 131 VMs and 4h00m for 55.5
+# minutes of XCUITest (build/logs/ui-test-all-20261202-083350.log), with the
+# lease released and re-taken between spikes so no other project got the slot.
+# Now a run takes ONE lease and ONE clone: boot once, copy the source once,
+# generate the fixtures once and APFS-clone them into a pristine copy, build
+# the app and the UI-test bundle once (`build-for-testing`), then for each
+# selected class: restore the pristine fixtures and clear the app's saved
+# state in the guest, and run `xcodebuild test-without-building` for that
+# class alone. The guest side is scripts/uitest-fixtures/guest-uitest.sh.
+#
+# The launch-count quirk (#0395, UITestSupport.swift): an app under XCUITest
+# opens its window on a session's first two launches and on no later one, so
+# each class still runs as its own `xcodebuild` invocation with SmokeUITests as
+# launch #1 and the class as launch #2 -- the shape measured to always open a
+# window. What #0395 never measured is whether "session" is the xcodebuild test
+# session or the guest's boot. UITEST_REBOOT decides what happens:
+#   auto   (default) -- no reboots; if a class that is not the first since boot
+#          fails with the quirk's signature (uitest_quirk_signature), reboot
+#          THIS clone (no new clone; source, build and fixtures are kept) and
+#          retry that class once. If the retry passes, the quirk is per boot:
+#          from then on the clone is rebooted before every class.
+#   always -- reboot the clone before every class but the first.
+#   never  -- never reboot; a quirk failure is an ordinary failure.
 
 typeset -g TEST_RC=0
 typeset -g CLONE=""
 typeset -g LEASE_ID=""
+typeset -g BOOTS=0
+typeset -g CLASSES_SINCE_BOOT=0
+typeset -g REBOOT_EACH=0
+typeset -g GUEST_APPEARANCE=light
+typeset -g GITUP_INSTALLED=0
+typeset -g REBOOT_MODE="${UITEST_REBOOT:-auto}"
+[[ "$REBOOT_MODE" == (auto|always|never) ]] || fail "UITEST_REBOOT must be auto, always or never (got '$REBOOT_MODE')"
+[[ "$REBOOT_MODE" == always ]] && REBOOT_EACH=1
+GUEST_DD="$GUEST_SRC/build/uitest-dd"
+GUEST_HELPER="$GUEST_SRC/scripts/uitest-fixtures/guest-uitest.sh"
+# Every path a spike can change; snapshotted once, restored before each class.
+GUEST_FIXTURE_PATHS=(
+  $GUEST_FIXTURE $GUEST_MAP_FIXTURE $GUEST_CHANGES_FIXTURE $GUEST_REMOTE_FIXTURE
+  $GUEST_STASH_FIXTURE $GUEST_SWITCH_FIXTURE $GUEST_BLAME_FIXTURE $GUEST_REMOTES_FIXTURE
+  $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE
+  $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE
+  $GUEST_MERGE_FIXTURE $GUEST_TOUR_DIR
+)
 
-# Lease a slot, clone the golden, boot it with the export mounted, copy the
-# source in and generate both fixture repositories. Sets CLONE and LEASE_ID.
+# The spike table: `<issue> <class> <label suffix or -> <group or ->`, in run
+# order. A selector picks a row by issue number, group, class name or label
+# (`spike-<issue>[-<suffix>]`). Two classes under one issue number need a
+# suffix so their results stay apart (#0435). Add a new spike here.
+typeset -ga UITEST_SPIKES=(
+  "0382 Spike0382ContextKeysUITests - -"
+  "0383 Spike0383ArrowsUITests - -"
+  "0385 Spike0385AlertLiveUpdateUITests - -"
+  "0386 Spike0386SectionsCollapseUITests - -"
+  "0401 Spike0401SidebarBranchFocusUITests - -"
+  "0399 Spike0399CompactGraphRowsUITests - -"
+  "0400 Spike0400GraphScreenshotUITests - -"
+  "0406 Spike0406CommitChangesWindowUITests - -"
+  "0403 Spike0403DetailWithoutDiffUITests - -"
+  "0402 Spike0402FilterHighlightsGraphUITests - -"
+  "0415 Spike0415BranchMapUITests - -"
+  "0416 Spike0416OpenShowsRepositoryUITests - -"
+  "0417 Spike0417RepositoryTabsUITests - -"
+  "0427 Spike0427BranchMapFoldUITests - -"
+  "0609 Spike0609UnfoldNeighboursUITests - -"
+  "0429 Spike0429BranchMapRecencyUITests - -"
+  "0430 Spike0430BranchMapMergedUITests - -"
+  "0435 Spike0435LaunchArgumentOpenUITests launch-argument -"
+  "0435 Spike0435PlainLaunchOpenUITests plain -"
+  "0448 Spike0448UndoReachesJournalUITests - -"
+  "0443 Spike0443ChangesListUITests - -"
+  "0444 Spike0444StageHunkUITests - -"
+  "0445 Spike0445CommitUITests - -"
+  "0446 Spike0446WorkingChangesRowUITests - -"
+  "0447 Spike0447RefreshOnActivateUITests - -"
+  "0457 Spike0457FetchPullUITests fetch-pull -"
+  "0457 Spike0457PullRefusedUITests refused -"
+  "0458 Spike0458CancelPushUITests - -"
+  "0459 Spike0459PushUITests - -"
+  "0466 Spike0466AmendUITests amend -"
+  "0466 Spike0466AmendPushedUITests pushed -"
+  "0471 Spike0471DiscardFilesUITests - -"
+  "0472 Spike0472DiscardHunkUITests - -"
+  "0480 Spike0480StageLinesUITests - -"
+  "0494 Spike0494StashChangesUITests - -"
+  "0496 Spike0496StashListUITests - -"
+  "0512 Spike0512SwitchBranchUITests - -"
+  "0520 Spike0520FileHistoryBlameUITests - -"
+  "0525 Spike0525HistorySearchUITests - -"
+  "0533 Spike0533RemoteManagementUITests - -"
+  "0542 Spike0542DiffOptionsUITests - -"
+  "0555 Spike0555LargeHistoryUITests - -"
+  "0556 Spike0556MatchStepUITests - -"
+  "0557 Spike0557MapArrowsUITests - -"
+  "0568 Spike0568ComposerUITests composer -"
+  "0568 Spike0568DraftKeptUITests draft -"
+  "0570 Spike0570UndoAfterCommitUITests - -"
+  "0571 Spike0571SidebarStatusUITests - -"
+  "0572 Spike0572StagedSelectionUITests - -"
+  "0574 Spike0574HeaderAndDiffLayoutUITests - -"
+  "0573 Spike0573RecoverWindowUITests - -"
+  "0578 Spike0578MergeFastForwardableUITests ff history"
+  "0578 Spike0578MergeDivergedUITests diverged history"
+  "0582 Spike0582FixupWithParentUITests - history"
+  "0591 Spike0591GitAssertionsUITests - history"
+  "0592 Spike0592MergeFastForwardableUITests ff history"
+  "0592 Spike0592MergeDivergedUITests diverged history"
+  "0592 Spike0592MergeConflictUITests conflict history"
+  "0593 Spike0593RebaseOntoUITests clean history"
+  "0593 Spike0593RebaseConflictUITests conflict history"
+  "0594 Spike0594CherryPickUITests cherry-pick history"
+  "0594 Spike0594RevertUITests revert history"
+  "0595 Spike0595SquashUITests squash history"
+  "0595 Spike0595FixupTipUITests fixup history"
+  "0596 Spike0596SwapWithParentUITests swap-parent history"
+  "0596 Spike0596SwapWithChildUITests swap-child history"
+  "0596 Spike0596DeleteUITests delete history"
+  "0597 Spike0597EditMessageUITests edit-message history"
+  "0597 Spike0597SplitUITests split history"
+  "0598 Spike0598SetBranchTipUITests set-tip history"
+  "0598 Spike0598CreateBranchAndTagUITests refs history"
+  "0604 Spike0604DisabledReasonUITests - history"
+  "0606 Spike0606CommitBubbleLightUITests light map"
+  "0606 Spike0606CommitBubbleDarkUITests dark map"
+  "0641 Spike0641BubbleDateLightUITests light map"
+  "0641 Spike0641BubbleDateDarkUITests dark map"
+  "0613 Spike0613ToolbarUndoLightUITests light history"
+  "0613 Spike0613ToolbarUndoDarkUITests dark history"
+  "0623 Spike0623UndoListLightUITests light history"
+  "0623 Spike0623UndoListDarkUITests dark history"
+  "0624 Spike0624UndoPreviewLightUITests light history"
+  "0624 Spike0624UndoPreviewDarkUITests dark history"
+  "0625 Spike0625UndoRefusalLightUITests light history"
+  "0625 Spike0625UndoRefusalDarkUITests dark history"
+  "0650 Spike0650StashAndUndoLightUITests light history"
+  "0650 Spike0650StashAndUndoDarkUITests dark history"
+  "0615 Spike0615BubbleFixupLightUITests bubble history"
+  "0615 Spike0615KeyFixupDarkUITests key history"
+  "0626 Spike0626FixupPreviewLightUITests light history"
+  "0626 Spike0626FixupPreviewDarkUITests dark history"
+  "0616 Spike0616RepeatFixupMenuLightUITests menu history"
+  "0616 Spike0616RepeatFixupKeyDarkUITests key history"
+  "0628 Spike0628AbsorbLightUITests light history"
+  "0628 Spike0628AbsorbDarkUITests dark history"
+  "0635 Spike0635DiffLegibilityLightUITests light -"
+  "0635 Spike0635DiffLegibilityDarkUITests dark -"
+  "0610 Spike0610StatusLineLightUITests light map"
+  "0610 Spike0610StatusLineDarkUITests dark map"
+  "0607 Spike0607MapArrowsLightUITests light map"
+  "0607 Spike0607MapArrowsDarkUITests dark map"
+  "0648 Spike0648BubbleInPaneLightUITests light map"
+  "0648 Spike0648BubbleInPaneDarkUITests dark map"
+  "0608 Spike0608QuickViewLightUITests light map"
+  "0608 Spike0608QuickViewDarkUITests dark map"
+  "0636 Spike0636CommitDetailMetadataLightUITests light -"
+  "0636 Spike0636CommitDetailMetadataDarkUITests dark -"
+  "0644 Spike0644CommitDetailDateLightUITests light -"
+  "0644 Spike0644CommitDetailDateDarkUITests dark -"
+  "0634 Spike0634SidebarLightUITests light -"
+  "0634 Spike0634SidebarDarkUITests dark -"
+  "0633 Spike0633ToolbarLightUITests light -"
+  "0633 Spike0633ToolbarDarkUITests dark -"
+  "0614 Spike0614StatusLineUndoLightUITests light history"
+  "0614 Spike0614StatusLineUndoDarkUITests dark history"
+  "0639 Spike0639DiffTintLightUITests light -"
+  "0639 Spike0639DiffTintDarkUITests dark -"
+  "0611 Spike0611MapLabelsLightUITests light map"
+  "0611 Spike0611MapLabelsDarkUITests dark map"
+  "0618 Spike0618ContentModeLightUITests light map"
+  "0618 Spike0618ContentModeDarkUITests dark map"
+  "0619 Spike0619CommitViewLightUITests light changes"
+  "0619 Spike0619CommitViewDarkUITests dark changes"
+  "0620 Spike0620CommitButtonLightUITests light changes"
+  "0620 Spike0620CommitButtonDarkUITests dark changes"
+  "0630 Spike0630InspectorFullWidthLightUITests light -"
+  "0630 Spike0630InspectorFullWidthDarkUITests dark -"
+  "0631 Spike0631SearchResultsLightUITests light map"
+  "0631 Spike0631SearchResultsDarkUITests dark map"
+  "0640 Spike0640AdaptiveColoursLightUITests light map"
+  "0640 Spike0640AdaptiveColoursDarkUITests dark map"
+)
+
+# uitest_select <selector>...: prints `<label> <class>` for every selected
+# spike, once each, in table order. No selector selects every row (never the
+# tours). `tour`, `tour-gitup` and `tour-both` add the screenshot tours, which
+# run only when named (#0638, #0649). Pure: reads only UITEST_SPIKES.
+uitest_select() {
+  local entry number class suffix group label sel hit
+  for entry in "${UITEST_SPIKES[@]}"; do
+    read -r number class suffix group <<< "$entry"
+    [[ "$suffix" == - ]] && suffix=""
+    [[ "$group" == - ]] && group=""
+    label="spike-$number${suffix:+-$suffix}"
+    hit=$(( $# == 0 ))
+    for sel in "$@"; do
+      if [[ "$sel" == "$number" || "$sel" == "$class" || "$sel" == "$label" \
+            || ( -n "$group" && "$sel" == "$group" ) ]]; then
+        hit=1
+      fi
+    done
+    (( hit )) && print -r -- "$label $class"
+  done
+  if (( ${@[(Ie)tour]} || ${@[(Ie)tour-both]} )); then
+    print -r -- "spike-0638-tour-light Spike0638TourLightUITests"
+    print -r -- "spike-0638-tour-dark Spike0638TourDarkUITests"
+  fi
+  if (( ${@[(Ie)tour-gitup]} || ${@[(Ie)tour-both]} )); then
+    print -r -- "spike-0649-tour-gitup-light Spike0649GitUpTourLightUITests"
+    print -r -- "spike-0649-tour-gitup-dark Spike0649GitUpTourDarkUITests"
+  fi
+  return 0
+}
+
+# uitest_wants_launch <selector>...: 0 when the #0434 launch smoke runs --
+# with no selector, or when one of them is `launch`.
+uitest_wants_launch() {
+  (( $# == 0 || ${@[(Ie)launch]} ))
+}
+
+# uitest_keep_bundle <label> <rc>: 0 when the class's .xcresult is pulled
+# and kept -- the class failed, it is a screenshot tour (screenshot-tour-vm.sh
+# reads its attachments), or UITEST_KEEP_BUNDLES=1. A passing class keeps
+# only its log: build/ui-tests/ had grown to 9.5 GB over 15 runs.
+uitest_keep_bundle() {
+  local label="$1" rc="$2"
+  (( rc != 0 )) && return 0
+  [[ "$label" == spike-0638-* || "$label" == spike-0649-* ]] && return 0
+  [[ "${UITEST_KEEP_BUNDLES:-0}" == 1 ]]
+}
+
+# uitest_quirk_signature: reads a class's filtered output on stdin; 0 when it
+# failed the way the launch-count quirk fails -- the smoke launch (#1) never
+# showed the fixture branch, or the class's launch opened no window.
+uitest_quirk_signature() {
+  grep -qE "opened no window within|SmokeUITests testLaunchWithUITestRepositoryShowsFixtureBranch\]' failed"
+}
+
+# Boot CLONE with the export mounted read-only; wait until it answers.
+boot_guest() {
+  BOOTS=$(( BOOTS + 1 ))
+  CLASSES_SINCE_BOOT=0
+  log "Booting $CLONE (boot $BOOTS; headless, silent, export mounted read-only)"
+  tart run "$CLONE" --no-graphics --no-audio --dir=run:"$EXPORT":ro >"$EXPORT/tart-run-$BOOTS.log" 2>&1 &
+  local boot_deadline=$(( SECONDS + BOOT_TIMEOUT_SECS ))
+  until tart exec "$CLONE" true >/dev/null 2>&1; do
+    (( SECONDS < boot_deadline )) || fail "guest not reachable within ${BOOT_TIMEOUT_SECS}s (see $EXPORT/tart-run-$BOOTS.log — kept until cleanup)"
+    sleep 5
+  done
+}
+
+# Same clone, same disk: the source, the build and the pristine fixtures survive.
+reboot_guest() {
+  log "Rebooting $CLONE (UITEST_REBOOT=$REBOOT_MODE)"
+  tart stop "$CLONE" >/dev/null 2>&1 || true
+  boot_guest
+}
+
+# Lease ONE slot for the whole run, clone the golden once, boot it, copy the
+# source in, generate every fixture and snapshot them. Sets CLONE and LEASE_ID.
 start_guest() {
-  local index="$1" label="$2"
+  # See Homelab protocols/tart-lease/PROTOCOL.md. One lease, released in
+  # cleanup; the status first so a waiting project is visible in the log.
+  if command -v tart-lease >/dev/null; then
+    log "tart-lease status (anyone queued here waits for this whole run):"
+    tart-lease status 2>&1 | sed 's/^/    /' || true
+    LEASE_ID=$(tart-lease acquire --label "switchyard-uitests-$RUN_ID" --pid $$)
+  fi
+
   # Owner-stamped name, `switchyard-uitest-<YYYYMMDD>-<HHMMSS>-<pid>-<index>`:
   # the stale sweep reads <pid> back and deletes the clone only once this run
   # is dead (#0424), so a concurrent run never deletes it.
-  # A lease per spike, not one for the whole run: the spikes are serial and a
-  # full pass is ~20 minutes, which would shut every other repo out. Between
-  # spikes another session can take the slot.
-  # See Homelab protocols/tart-lease/PROTOCOL.md
-  if command -v tart-lease >/dev/null; then
-    LEASE_ID=$(tart-lease acquire --label "switchyard-$label" --pid $$)
-  fi
-
+  local index=1
   CLONE="switchyard-uitest-$(date +%Y%m%d-%H%M%S)-$$-$index"
-  log "[$label] Cloning $GOLDEN → $CLONE"
+  log "Cloning $GOLDEN → $CLONE (the only clone this run makes)"
   tart clone "$GOLDEN" "$CLONE"
-  log "[$label] Booting $CLONE (headless, export mounted read-only)"
-  tart run "$CLONE" --no-graphics --dir=run:"$EXPORT":ro >"$EXPORT/tart-run-$label.log" 2>&1 &
-  local boot_deadline=$(( SECONDS + BOOT_TIMEOUT_SECS ))
-  until tart exec "$CLONE" true >/dev/null 2>&1; do
-    (( SECONDS < boot_deadline )) || fail "[$label] guest not reachable within ${BOOT_TIMEOUT_SECS}s (see $EXPORT/tart-run-$label.log — kept until cleanup)"
-    sleep 5
-  done
-  log "[$label] Guest reachable; copying source, generating the fixture"
-  tart exec "$CLONE" /bin/zsh -lc "rm -rf $GUEST_SRC $GUEST_RESULTS $GUEST_FIXTURE $GUEST_MAP_FIXTURE $GUEST_CHANGES_FIXTURE $GUEST_REMOTE_FIXTURE $GUEST_STASH_FIXTURE $GUEST_SWITCH_FIXTURE $GUEST_BLAME_FIXTURE $GUEST_REMOTES_FIXTURE $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE && mkdir -p $GUEST_RESULTS"
+  boot_guest
+  log "Guest reachable; copying source, generating the fixtures once"
+  tart exec "$CLONE" /bin/zsh -lc "rm -rf ${GUEST_SRC:?} ${GUEST_RESULTS:?} ${GUEST_FIXTURE_PATHS[*]} && mkdir -p $GUEST_RESULTS"
   tart exec "$CLONE" /bin/zsh -lc "cp -R '/Volumes/My Shared Files/run/src' $GUEST_SRC"
+  # #0668's lesson, for every generator: no automatic gc or maintenance while
+  # the fixtures are written, so nothing detached is still writing into a
+  # repository when the snapshot below copies it.
+  local nogc="export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false;"
 # The fixture the spike re-derivations (#0395 round 2) drive:
 #   - four commits with distinctive subjects (History rows to select;
 #     the chain's third commit has a non-root parent, so both
@@ -408,8 +657,8 @@ start_guest() {
 #     filter-narrowing assertions);
 #   - a remote-tracking ref and a tag (the sidebar's Remotes and Tags
 #     sections start collapsed and must expand to show them).
-tart exec "$CLONE" /bin/zsh -lc \
-  "git init --initial-branch=$GUEST_FIXTURE_BRANCH $GUEST_FIXTURE && \
+  tart exec "$CLONE" /bin/zsh -lc \
+  "$nogc git init --initial-branch=$GUEST_FIXTURE_BRANCH $GUEST_FIXTURE && \
    git -C $GUEST_FIXTURE config user.email uitest@example.invalid && \
    git -C $GUEST_FIXTURE config user.name 'Switchyard UI Test' && \
    cd $GUEST_FIXTURE && \
@@ -421,120 +670,156 @@ tart exec "$CLONE" /bin/zsh -lc \
    git update-ref refs/remotes/origin/uitest-side HEAD && \
    git tag v0.1"
   # #0410: the branch-map fixture, from its own script in the export.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-map-fixture.sh $GUEST_MAP_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-map-fixture.sh $GUEST_MAP_FIXTURE"
   # #0442: the Changes-view fixture — a dirty working tree.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-changes-fixture.sh $GUEST_CHANGES_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-changes-fixture.sh $GUEST_CHANGES_FIXTURE"
   # #0455: the Fetch/Pull/Push fixture — a bare remote and four clones.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-remote-fixture.sh $GUEST_REMOTE_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-remote-fixture.sh $GUEST_REMOTE_FIXTURE"
   # #0496: the stash fixture — two stashes and a clean tree.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-stash-fixture.sh $GUEST_STASH_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-stash-fixture.sh $GUEST_STASH_FIXTURE"
   # #0512: the switch fixture — a dirty switch-main, three branches, a
   # remote branch and a tag.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-switch-fixture.sh $GUEST_SWITCH_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-switch-fixture.sh $GUEST_SWITCH_FIXTURE"
   # #0520: the file history and blame fixture — a renamed file, edited in
   # the working tree.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-blame-fixture.sh $GUEST_BLAME_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-blame-fixture.sh $GUEST_BLAME_FIXTURE"
   # #0533: the remote-management fixture — a clone with a stale
   # remote-tracking branch, and a second bare repository to add.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-remotes-fixture.sh $GUEST_REMOTES_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-remotes-fixture.sh $GUEST_REMOTES_FIXTURE"
   # #0542: the diff options fixture — a re-indent, an edit and a
   # whitespace-only file in the working tree, and a whitespace-only commit.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-diffopts-fixture.sh $GUEST_DIFFOPTS_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-diffopts-fixture.sh $GUEST_DIFFOPTS_FIXTURE"
   # #0555: the large-history fixture — 6,002 commits and 1,000 tags.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-large-history-fixture.sh $GUEST_LARGE_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-large-history-fixture.sh $GUEST_LARGE_FIXTURE"
   # #0568: the commit composer fixture — three authors, a commit.template
   # and a staged file.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-composer-fixture.sh $GUEST_COMPOSER_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-composer-fixture.sh $GUEST_COMPOSER_FIXTURE"
   # #0582: the Fixup with Parent fixture — four commits on fixup-main and a
   # staged file.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-fixup-fixture.sh $GUEST_FIXUP_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-fixup-fixture.sh $GUEST_FIXUP_FIXTURE"
   # #0578: the merge fixture — docs2 adds a file; ff/ and diverged/ shapes.
-  tart exec "$CLONE" /bin/zsh -lc "rm -rf $GUEST_MERGE_FIXTURE && zsh $GUEST_SRC/scripts/uitest-fixtures/make-merge-fixture.sh $GUEST_MERGE_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-merge-fixture.sh $GUEST_MERGE_FIXTURE"
   # #0591: the history-operation fixture — main plus seven branches, one
   # repository copy per history spike class.
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-history-ops-fixture.sh $GUEST_HISTORY_FIXTURE"
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-history-ops-fixture.sh $GUEST_HISTORY_FIXTURE"
   # #0638: the tour repository, when this run exported one.
   if [[ -n "$TOUR_REPO" ]]; then
-    tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
-  fi
-  # #0649: GitUp, installed where Launch Services finds it by bundle id
-  # (co.gitup.mac), with no quarantine flag to raise a first-open dialog.
-  # #0661: extracted from the export's archive, and only in the GitUp tour's
-  # own guests -- a GitUp failure must not take Switchyard's tours with it
-  # (`--app both` runs those first, and their bundles are pulled before
-  # any GitUp guest starts).
-  if [[ -n "$GITUP_APP" && "$label" == spike-0649-* ]]; then
-    tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto -x -k '/Volumes/My Shared Files/run/apps/GitUp.app.zip' /Applications && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
-  fi
-  # #0670: GitUp takes no appearance flag and follows the system, and
-  # `defaults write -g AppleInterfaceStyle Dark` from the runner left the
-  # guest Light — so each GitUp tour guest switches its session appearance
-  # here, before the runner starts. A failure is logged, not fatal: the
-  # spike's luminance check is what fails the run.
-  if [[ "$label" == spike-0649-*-(light|dark) ]]; then
-    tart exec "$CLONE" /bin/zsh -lc "mkdir -p $GUEST_SRC/build && xcrun clang -o $GUEST_SRC/build/set-appearance $GUEST_SRC/scripts/uitest-fixtures/set-appearance.c && $GUEST_SRC/build/set-appearance ${label##*-}" \
-      || log "[$label] WARNING: could not switch the guest to ${label##*-} — the spike's luminance check will fail"
+    tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
   fi
   local actual_branch
   actual_branch="$(tart exec "$CLONE" /bin/zsh -lc "git -C $GUEST_FIXTURE symbolic-ref --short HEAD" | tr -d '[:space:]')"
   [[ "$actual_branch" == "$GUEST_FIXTURE_BRANCH" ]] \
-    || fail "[$label] guest fixture branch is '$actual_branch', expected '$GUEST_FIXTURE_BRANCH'"
+    || fail "guest fixture branch is '$actual_branch', expected '$GUEST_FIXTURE_BRANCH'"
+  log "Snapshotting the fixtures (APFS clones; restored before every class)"
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER snapshot ${GUEST_FIXTURE_PATHS[*]}"
 }
 
-# Stop and delete the clone, then give the lease back.
-stop_guest() {
-  tart stop "$CLONE" >/dev/null 2>&1 || true
-  tart delete "$CLONE" >/dev/null 2>&1 || true
-  CLONE=""
+# Build the Debug app and the UI-test bundle once. 0 on success; on failure
+# the log is pulled and its tail printed.
+build_for_testing() {
+  log "Building the app and UI tests once (build-for-testing)"
+  set +e
+  tart exec "$CLONE" /bin/zsh -lc \
+    "cd $GUEST_SRC && xcodebuild build-for-testing -project Switchyard.xcodeproj -scheme 'Switchyard UITests' \
+       -destination 'platform=macOS' -derivedDataPath $GUEST_DD \
+       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_APP_SANDBOX=NO \
+       > $GUEST_RESULTS/xcodebuild-build-for-testing.log 2>&1"
+  local rc=$?
+  set -e
+  (( rc == 0 )) && return 0
+  local out="$RESULTS_DIR/build-for-testing"
+  mkdir -p "$out"
+  tart exec "$CLONE" /bin/zsh -lc "cat $GUEST_RESULTS/xcodebuild-build-for-testing.log" > "$out/xcodebuild-build-for-testing.log" || true
+  log "BUILD FAILED (exit $rc) — no class can run; tail of $out/xcodebuild-build-for-testing.log:"
+  tail -40 "$out/xcodebuild-build-for-testing.log" || true
+  (( rc > TEST_RC )) && TEST_RC=$rc
+  return "$rc"
+}
 
-  if [[ -n "${LEASE_ID:-}" ]]; then
-    tart-lease release --id "$LEASE_ID" 2>/dev/null || true
-    LEASE_ID=""
+# Per-class guest state: the GitUp tour's app and the system appearance
+# (#0649, #0661, #0670). Switchyard's Dark classes use `-uiTestDarkAppearance`
+# (#0606), so only the GitUp tour changes the system appearance, and the
+# class after it gets Light back.
+prepare_class() {
+  local label="$1" want=light
+  # #0649/#0661: GitUp, installed where Launch Services finds it by bundle id
+  # (co.gitup.mac), with no quarantine flag to raise a first-open dialog --
+  # once, before the first GitUp class, so a GitUp failure cannot take the
+  # Switchyard tours (which run first and are already pulled) with it.
+  if [[ -n "$GITUP_APP" && "$label" == spike-0649-* ]] && (( ! GITUP_INSTALLED )); then
+    tart exec "$CLONE" /bin/zsh -lc "rm -rf /Applications/GitUp.app && ditto -x -k '/Volumes/My Shared Files/run/apps/GitUp.app.zip' /Applications && xattr -dr com.apple.quarantine /Applications/GitUp.app && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/GitUp.app"
+    GITUP_INSTALLED=1
+  fi
+  [[ "$label" == spike-0649-*-(light|dark) ]] && want="${label##*-}"
+  if [[ "$want" != "$GUEST_APPEARANCE" ]]; then
+    # #0670: GitUp follows the system; `defaults write -g` left the guest
+    # Light. A failure is logged, not fatal: the spike's luminance check is
+    # what fails the run.
+    if tart exec "$CLONE" /bin/zsh -lc "mkdir -p $GUEST_SRC/build && { [[ -x $GUEST_SRC/build/set-appearance ]] || xcrun clang -o $GUEST_SRC/build/set-appearance $GUEST_SRC/scripts/uitest-fixtures/set-appearance.c; } && $GUEST_SRC/build/set-appearance $want"; then
+      GUEST_APPEARANCE="$want"
+    else
+      log "[$label] WARNING: could not switch the guest to $want — the spike's luminance check will fail"
+    fi
   fi
 }
 
-run_spike() {
-  local index="$1" label="$2"; shift 2
-  local tests="" t
-  for t in "$@"; do tests="$tests -only-testing:'SwitchyardUITests/$t'"; done
-  start_guest "$index" "$label"
-
-  log "[$label] Running UI tests in the guest (XCUITest inside the VM only)"
-  # pipefail so the rc is xcodebuild's exit, not tee's. The smoke test is
-  # launch #1 of the fresh session; the spike's launch is #2 — from a
-  # session's third launch the app opens no window at all.
-  set +e
-  local rc
-  tart exec "$CLONE" /bin/zsh -lc \
-    "set -o pipefail; cd $GUEST_SRC && xcodebuild -project Switchyard.xcodeproj -scheme 'Switchyard UITests' \
-       -destination 'platform=macOS' \
-       CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_APP_SANDBOX=NO \
-       -resultBundlePath $GUEST_RESULTS/UITests-$label.xcresult test \
-       -only-testing:'SwitchyardUITests/SmokeUITests' \
-       $tests 2>&1 | tee $GUEST_RESULTS/xcodebuild-$label.log"
-  rc=$?
-  set -e
+# run_class <label> <class>: one `test-without-building` invocation for one
+# class (SmokeUITests as launch #1), after a fixture and app-state reset.
+# Prints the class's Test Case lines (what ui-test.sh counts) only for the
+# attempt that stands, then pulls its log -- and its .xcresult only when
+# uitest_keep_bundle says so.
+run_class() {
+  local label="$1" class="$2" attempt=1 rc output
+  while :; do
+    if (( REBOOT_EACH && CLASSES_SINCE_BOOT > 0 )); then
+      reboot_guest
+    fi
+    prepare_class "$label"
+    tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
+    log "[$label] $class (attempt $attempt; class $(( CLASSES_SINCE_BOOT + 1 )) since boot $BOOTS)"
+    set +e
+    output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-class $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label $class")"
+    rc=$?
+    set -e
+    CLASSES_SINCE_BOOT=$(( CLASSES_SINCE_BOOT + 1 ))
+    if [[ "$REBOOT_MODE" == auto ]] && (( rc != 0 && attempt == 1 && CLASSES_SINCE_BOOT > 1 && ! REBOOT_EACH )) \
+       && print -r -- "$output" | uitest_quirk_signature; then
+      log "[$label] QUIRK? failed (exit $rc) with the launch-count signature as class $CLASSES_SINCE_BOOT since boot — rebooting this clone and retrying once"
+      tart exec "$CLONE" /bin/zsh -lc "mv $GUEST_RESULTS/$label $GUEST_RESULTS/$label-attempt1" || true
+      reboot_guest
+      attempt=2
+      continue
+    fi
+    break
+  done
+  if (( attempt == 2 )); then
+    if (( rc == 0 )); then
+      REBOOT_EACH=1
+      log "QUIRK CONFIRMED: the launch-count quirk is per boot — rebooting this clone before every remaining class (UITEST_REBOOT=always skips the probe)"
+    else
+      log "[$label] the retry after a reboot failed too (exit $rc) — not the per-boot quirk; counted as a failure"
+    fi
+  fi
+  print -r -- "$output"
   (( rc > TEST_RC )) && TEST_RC=$rc
 
-  local out="$RESULTS_DIR/$label"
+  local out="$RESULTS_DIR/$label" exclude="--exclude UITests-$label.xcresult"
   mkdir -p "$out"
-  log "[$label] Pulling results into $out"
-  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS -cf - ." | tar -x -C "$out"
-  grep -E 'Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)' \
-    "$out/xcodebuild-$label.log" | tail -6 || true
-
-  stop_guest
+  uitest_keep_bundle "$label" "$rc" && exclude=""
+  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label $GUEST_RESULTS/$label-attempt1" | tar -x -C "$out"
 }
 
 # #0434: the launch smoke. XCUITest is not how a person starts the app, and
 # it tolerated a Debug build that dies in dyld on an ordinary launch (see
-# issues/0434.md for why). So, in its own clone: build the `Switchyard`
-# scheme Debug and unsigned exactly as a person does, `open` it on the
-# fixture, and require the process alive 10 s later with no new crash report
-# in the guest's ~/Library/Logs/DiagnosticReports.
+# issues/0434.md for why). So: build the `Switchyard` scheme Debug and
+# unsigned exactly as a person does (its own derived data, without the UI
+# tests' ENABLE_APP_SANDBOX=NO), `open` it on the fixture, and require the
+# process alive 10 s later with no new crash report in the guest's
+# ~/Library/Logs/DiagnosticReports. It runs LAST, after every XCUITest class,
+# so a direct launch can never count against the XCUITest launch quirk.
 run_launch_smoke() {
   local label="launch-smoke"
-  start_guest 0 "$label"
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]} && mkdir -p $GUEST_RESULTS/$label"
   log "[$label] Building the Debug Switchyard scheme unsigned and opening it"
   set +e
   local rc
@@ -542,7 +827,7 @@ run_launch_smoke() {
     cd $GUEST_SRC
     xcodebuild build -project Switchyard.xcodeproj -scheme Switchyard -destination 'platform=macOS' \
       -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-      > $GUEST_RESULTS/xcodebuild-$label.log 2>&1 \
+      > $GUEST_RESULTS/$label/xcodebuild-$label.log 2>&1 \
       || { echo 'LAUNCH SMOKE FAILED: xcodebuild build failed'; exit 1; }
     app=$GUEST_SRC/build/dd/Build/Products/Debug/Switchyard.app
     # The golden image runs with SIP disabled, and a SIP-disabled Mac waives the
@@ -563,7 +848,7 @@ run_launch_smoke() {
     sleep 10
     alive=\$(pgrep -x Switchyard)
     after=\$(ls \$reports | grep -c '^Switchyard')
-    cp \$reports/Switchyard*(N) $GUEST_RESULTS/
+    cp \$reports/Switchyard*(N) $GUEST_RESULTS/$label/
     pkill -x Switchyard
     echo \"pid=\${alive:-none} crash-reports-before=\$before after=\$after\"
     if [[ -n \$alive ]] && (( after == before )); then
@@ -580,178 +865,38 @@ run_launch_smoke() {
   local out="$RESULTS_DIR/$label"
   mkdir -p "$out"
   cp "$EXPORT/launch-smoke.out" "$out/launch-smoke.out"
-  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS -cf - ." | tar -x -C "$out"
-
-  stop_guest
+  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label -cf - ." | tar -x -C "$out"
 }
 
-# Which spikes to run: all four by default; the arguments filter by issue
-# number (e.g. `./run-ui-tests-vm.sh 0383` runs just that one) so a round
-# can spend its command budget one clone at a time.
-# An optional third argument suffixes the results label, so two classes under
-# one issue number keep separate results (#0435) instead of the second
-# overwriting the first's `spike-NNNN/` bundle and log.
-# An optional fourth argument names a group (#0591: `history`), so
-# `./run-ui-tests-vm.sh history` runs every spike in it, each in its own clone.
-run_spike_if_selected() {
-  local number="$1"; shift
-  if [[ -z "$SPIKE_FILTER" ]] || [[ "$SPIKE_FILTER" == "$number" ]] \
-     || [[ -n "${3:-}" && "$SPIKE_FILTER" == "$3" ]]; then
-    run_spike "$number" "spike-$number${2:+-$2}" SmokeUITests "$1"
-  fi
-}
-if [[ -z "$SPIKE_FILTER" ]] || [[ "$SPIKE_FILTER" == "launch" ]]; then
-  run_launch_smoke
-fi
-run_spike_if_selected 0382 Spike0382ContextKeysUITests
-run_spike_if_selected 0383 Spike0383ArrowsUITests
-run_spike_if_selected 0385 Spike0385AlertLiveUpdateUITests
-run_spike_if_selected 0386 Spike0386SectionsCollapseUITests
-run_spike_if_selected 0401 Spike0401SidebarBranchFocusUITests
-run_spike_if_selected 0399 Spike0399CompactGraphRowsUITests
-run_spike_if_selected 0400 Spike0400GraphScreenshotUITests
-run_spike_if_selected 0406 Spike0406CommitChangesWindowUITests
-run_spike_if_selected 0403 Spike0403DetailWithoutDiffUITests
-run_spike_if_selected 0402 Spike0402FilterHighlightsGraphUITests
-run_spike_if_selected 0415 Spike0415BranchMapUITests
-run_spike_if_selected 0416 Spike0416OpenShowsRepositoryUITests
-run_spike_if_selected 0417 Spike0417RepositoryTabsUITests
-run_spike_if_selected 0427 Spike0427BranchMapFoldUITests
-run_spike_if_selected 0609 Spike0609UnfoldNeighboursUITests
-run_spike_if_selected 0429 Spike0429BranchMapRecencyUITests
-run_spike_if_selected 0430 Spike0430BranchMapMergedUITests
-run_spike_if_selected 0435 Spike0435LaunchArgumentOpenUITests launch-argument
-run_spike_if_selected 0435 Spike0435PlainLaunchOpenUITests plain
-run_spike_if_selected 0448 Spike0448UndoReachesJournalUITests
-run_spike_if_selected 0443 Spike0443ChangesListUITests
-run_spike_if_selected 0444 Spike0444StageHunkUITests
-run_spike_if_selected 0445 Spike0445CommitUITests
-run_spike_if_selected 0446 Spike0446WorkingChangesRowUITests
-run_spike_if_selected 0447 Spike0447RefreshOnActivateUITests
-run_spike_if_selected 0457 Spike0457FetchPullUITests fetch-pull
-run_spike_if_selected 0457 Spike0457PullRefusedUITests refused
-run_spike_if_selected 0458 Spike0458CancelPushUITests
-run_spike_if_selected 0459 Spike0459PushUITests
-run_spike_if_selected 0466 Spike0466AmendUITests amend
-run_spike_if_selected 0466 Spike0466AmendPushedUITests pushed
-run_spike_if_selected 0471 Spike0471DiscardFilesUITests
-run_spike_if_selected 0472 Spike0472DiscardHunkUITests
-run_spike_if_selected 0480 Spike0480StageLinesUITests
-run_spike_if_selected 0494 Spike0494StashChangesUITests
-run_spike_if_selected 0496 Spike0496StashListUITests
-run_spike_if_selected 0512 Spike0512SwitchBranchUITests
-run_spike_if_selected 0520 Spike0520FileHistoryBlameUITests
-run_spike_if_selected 0525 Spike0525HistorySearchUITests
-run_spike_if_selected 0533 Spike0533RemoteManagementUITests
-run_spike_if_selected 0542 Spike0542DiffOptionsUITests
-run_spike_if_selected 0555 Spike0555LargeHistoryUITests
-run_spike_if_selected 0556 Spike0556MatchStepUITests
-run_spike_if_selected 0557 Spike0557MapArrowsUITests
-run_spike_if_selected 0568 Spike0568ComposerUITests composer
-run_spike_if_selected 0568 Spike0568DraftKeptUITests draft
-run_spike_if_selected 0570 Spike0570UndoAfterCommitUITests
-run_spike_if_selected 0571 Spike0571SidebarStatusUITests
-run_spike_if_selected 0572 Spike0572StagedSelectionUITests
-run_spike_if_selected 0574 Spike0574HeaderAndDiffLayoutUITests
-run_spike_if_selected 0573 Spike0573RecoverWindowUITests
-run_spike_if_selected 0578 Spike0578MergeFastForwardableUITests ff history
-run_spike_if_selected 0578 Spike0578MergeDivergedUITests diverged history
-run_spike_if_selected 0582 Spike0582FixupWithParentUITests "" history
+# --- What to run ------------------------------------------------------------
+#
+# Selectors (any number; the union runs, each class once): an issue number
+# (`0383`), a group (`history`, `map`, `changes`), a class name (what
+# ui-test.sh lists as failed), a label (`spike-0606-dark`), `launch` (the
+# launch smoke), or `tour`/`tour-gitup`/`tour-both` (scripts/screenshot-tour-vm.sh).
+# No selector runs every spike plus the launch smoke, never the tours.
 
-# #0590: the history-operation suite — `./scripts/run-ui-tests-vm.sh history`.
-run_spike_if_selected 0591 Spike0591GitAssertionsUITests "" history
-run_spike_if_selected 0592 Spike0592MergeFastForwardableUITests ff history
-run_spike_if_selected 0592 Spike0592MergeDivergedUITests diverged history
-run_spike_if_selected 0592 Spike0592MergeConflictUITests conflict history
-run_spike_if_selected 0593 Spike0593RebaseOntoUITests clean history
-run_spike_if_selected 0593 Spike0593RebaseConflictUITests conflict history
-run_spike_if_selected 0594 Spike0594CherryPickUITests cherry-pick history
-run_spike_if_selected 0594 Spike0594RevertUITests revert history
-run_spike_if_selected 0595 Spike0595SquashUITests squash history
-run_spike_if_selected 0595 Spike0595FixupTipUITests fixup history
-run_spike_if_selected 0596 Spike0596SwapWithParentUITests swap-parent history
-run_spike_if_selected 0596 Spike0596SwapWithChildUITests swap-child history
-run_spike_if_selected 0596 Spike0596DeleteUITests delete history
-run_spike_if_selected 0597 Spike0597EditMessageUITests edit-message history
-run_spike_if_selected 0597 Spike0597SplitUITests split history
-run_spike_if_selected 0598 Spike0598SetBranchTipUITests set-tip history
-run_spike_if_selected 0598 Spike0598CreateBranchAndTagUITests refs history
-run_spike_if_selected 0604 Spike0604DisabledReasonUITests "" history
-run_spike_if_selected 0606 Spike0606CommitBubbleLightUITests light map
-run_spike_if_selected 0606 Spike0606CommitBubbleDarkUITests dark map
-run_spike_if_selected 0641 Spike0641BubbleDateLightUITests light map
-run_spike_if_selected 0641 Spike0641BubbleDateDarkUITests dark map
-run_spike_if_selected 0613 Spike0613ToolbarUndoLightUITests light history
-run_spike_if_selected 0613 Spike0613ToolbarUndoDarkUITests dark history
-run_spike_if_selected 0623 Spike0623UndoListLightUITests light history
-run_spike_if_selected 0623 Spike0623UndoListDarkUITests dark history
-run_spike_if_selected 0624 Spike0624UndoPreviewLightUITests light history
-run_spike_if_selected 0624 Spike0624UndoPreviewDarkUITests dark history
-run_spike_if_selected 0625 Spike0625UndoRefusalLightUITests light history
-run_spike_if_selected 0625 Spike0625UndoRefusalDarkUITests dark history
-run_spike_if_selected 0650 Spike0650StashAndUndoLightUITests light history
-run_spike_if_selected 0650 Spike0650StashAndUndoDarkUITests dark history
-run_spike_if_selected 0615 Spike0615BubbleFixupLightUITests bubble history
-run_spike_if_selected 0615 Spike0615KeyFixupDarkUITests key history
-run_spike_if_selected 0626 Spike0626FixupPreviewLightUITests light history
-run_spike_if_selected 0626 Spike0626FixupPreviewDarkUITests dark history
-run_spike_if_selected 0616 Spike0616RepeatFixupMenuLightUITests menu history
-run_spike_if_selected 0616 Spike0616RepeatFixupKeyDarkUITests key history
-run_spike_if_selected 0628 Spike0628AbsorbLightUITests light history
-run_spike_if_selected 0628 Spike0628AbsorbDarkUITests dark history
-run_spike_if_selected 0635 Spike0635DiffLegibilityLightUITests light
-run_spike_if_selected 0635 Spike0635DiffLegibilityDarkUITests dark
-run_spike_if_selected 0610 Spike0610StatusLineLightUITests light map
-run_spike_if_selected 0610 Spike0610StatusLineDarkUITests dark map
-run_spike_if_selected 0607 Spike0607MapArrowsLightUITests light map
-run_spike_if_selected 0607 Spike0607MapArrowsDarkUITests dark map
-run_spike_if_selected 0648 Spike0648BubbleInPaneLightUITests light map
-run_spike_if_selected 0648 Spike0648BubbleInPaneDarkUITests dark map
-run_spike_if_selected 0608 Spike0608QuickViewLightUITests light map
-run_spike_if_selected 0608 Spike0608QuickViewDarkUITests dark map
-run_spike_if_selected 0636 Spike0636CommitDetailMetadataLightUITests light
-run_spike_if_selected 0636 Spike0636CommitDetailMetadataDarkUITests dark
-run_spike_if_selected 0644 Spike0644CommitDetailDateLightUITests light
-run_spike_if_selected 0644 Spike0644CommitDetailDateDarkUITests dark
-run_spike_if_selected 0634 Spike0634SidebarLightUITests light
-run_spike_if_selected 0634 Spike0634SidebarDarkUITests dark
-run_spike_if_selected 0633 Spike0633ToolbarLightUITests light
-run_spike_if_selected 0633 Spike0633ToolbarDarkUITests dark
-run_spike_if_selected 0614 Spike0614StatusLineUndoLightUITests light history
-run_spike_if_selected 0614 Spike0614StatusLineUndoDarkUITests dark history
-run_spike_if_selected 0639 Spike0639DiffTintLightUITests light
-run_spike_if_selected 0639 Spike0639DiffTintDarkUITests dark
-run_spike_if_selected 0611 Spike0611MapLabelsLightUITests light map
-run_spike_if_selected 0611 Spike0611MapLabelsDarkUITests dark map
-run_spike_if_selected 0618 Spike0618ContentModeLightUITests light map
-run_spike_if_selected 0618 Spike0618ContentModeDarkUITests dark map
-run_spike_if_selected 0619 Spike0619CommitViewLightUITests light changes
-run_spike_if_selected 0619 Spike0619CommitViewDarkUITests dark changes
-run_spike_if_selected 0620 Spike0620CommitButtonLightUITests light changes
-run_spike_if_selected 0620 Spike0620CommitButtonDarkUITests dark changes
-run_spike_if_selected 0630 Spike0630InspectorFullWidthLightUITests light
-run_spike_if_selected 0630 Spike0630InspectorFullWidthDarkUITests dark
-run_spike_if_selected 0631 Spike0631SearchResultsLightUITests light map
-run_spike_if_selected 0631 Spike0631SearchResultsDarkUITests dark map
-run_spike_if_selected 0640 Spike0640AdaptiveColoursLightUITests light map
-run_spike_if_selected 0640 Spike0640AdaptiveColoursDarkUITests dark map
-
-# #0638: the screenshot tour runs only when asked for by name — through
-# scripts/screenshot-tour-vm.sh, which exports the repository it tours.
-# #0649: `tour` is Switchyard's, `tour-gitup` GitUp's, `tour-both` all four.
-# Labels are `spike-NNNN-…`: screenshot-tour-vm.sh reads each bundle from
-# build/ui-tests/<run>/<label>/UITests-<label>.xcresult.
-if [[ "$SPIKE_FILTER" == (tour|tour-gitup|tour-both) ]]; then
+if (( ${SELECTORS[(Ie)tour]} || ${SELECTORS[(Ie)tour-gitup]} || ${SELECTORS[(Ie)tour-both]} )); then
   [[ -n "$TOUR_REPO" ]] || fail "the tour needs UITEST_TOUR_REPO — run scripts/screenshot-tour-vm.sh"
 fi
-if [[ "$SPIKE_FILTER" == (tour|tour-both) ]]; then
-  run_spike 0638 spike-0638-tour-light Spike0638TourLightUITests
-  run_spike 0638 spike-0638-tour-dark Spike0638TourDarkUITests
-fi
-if [[ "$SPIKE_FILTER" == (tour-gitup|tour-both) ]]; then
+if (( ${SELECTORS[(Ie)tour-gitup]} || ${SELECTORS[(Ie)tour-both]} )); then
   [[ -n "$GITUP_APP" ]] || fail "the GitUp tour needs UITEST_GITUP_APP — run scripts/screenshot-tour-vm.sh --app gitup"
-  run_spike 0649 spike-0649-tour-gitup-light Spike0649GitUpTourLightUITests
-  run_spike 0649 spike-0649-tour-gitup-dark Spike0649GitUpTourDarkUITests
+fi
+
+selected=( ${(f)"$(uitest_select "${SELECTORS[@]}")"} )
+want_launch=0
+uitest_wants_launch "${SELECTORS[@]}" && want_launch=1
+log "Selected ${#selected} class(es)$( (( want_launch )) && print -n ' plus the launch smoke') for '${SELECTORS[*]:-all}'"
+
+if (( ${#selected} > 0 || want_launch )); then
+  start_guest
+  if (( ${#selected} > 0 )) && build_for_testing; then
+    for entry in "${selected[@]}"; do
+      run_class ${=entry}
+    done
+  fi
+  (( want_launch )) && run_launch_smoke
+  log "Boots: $BOOTS, all of one clone ($CLONE)"
 fi
 
 print ""
@@ -770,6 +915,6 @@ for log_file in "$RESULTS_DIR"/spike-*/xcodebuild-*.log(N); do
   grep -E 'Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)' "$log_file" | tail -8 || true
 done
 print ""
-log "Results and bundles: $RESULTS_DIR/"
+log "Results: $RESULTS_DIR/ (an .xcresult is kept only for a failed class or a tour)"
 
 exit "$TEST_RC"
