@@ -14,6 +14,13 @@
 #                        state, recent documents, its state directory,
 #                        pasteboard), and restore each path from $PRISTINE.
 #                        A path with no snapshot is just removed.
+#   reset-between <path>...
+#                        #0681: `reset` minus the UI-test runner, which is
+#                        the caller -- SwitchyardUITests/BatchReset.swift
+#                        runs this before every class of a batch.
+#   arm <path>...        #0681: write $ARMED, the script BatchReset runs
+#                        (`reset-between` for these paths). `disarm`
+#                        removes it.
 #   run-class <src> <derived-data> <out> <label> <class>
 #                        `xcodebuild test-without-building` for SmokeUITests
 #                        (launch #1, the launch-count quirk) plus <class>;
@@ -25,6 +32,10 @@
 #                        ui-test.sh read; exits with xcodebuild's status.
 #                        <out> must not exist yet: every invocation gets its
 #                        own directory (#0677 round 2).
+#   run-batch <src> <derived-data> <out> <label> <class>...
+#                        #0681: the classes in ONE `test-without-building`,
+#                        no SmokeUITests; otherwise as run-class. Needs
+#                        `arm` first, or nothing resets between classes.
 #   discard <path>...    Remove result directories under $RESULTS_ROOT.
 #
 # Fixtures are restored to the paths they were generated at, so absolute
@@ -34,6 +45,61 @@ set -uo pipefail
 PRISTINE="/Users/admin/uitest-pristine"
 RESULTS_ROOT="/Users/admin/results"
 APP_ID="co.sstools.Switchyard"
+# #0681: must match BatchReset.armedScript in SwitchyardUITests/BatchReset.swift.
+ARMED="/Users/admin/uitest-batch-reset.zsh"
+
+# reset_state <kill-runner 0|1> <path>...: the body of `reset`.
+reset_state() {
+  local runner="$1" p; shift
+  pkill -x Switchyard
+  pkill -x 'System Settings'
+  (( runner )) && pkill -f 'SwitchyardUITests-Runner'
+  for i in {1..50}; do
+    pgrep -x Switchyard >/dev/null || pgrep -x 'System Settings' >/dev/null \
+      || { (( runner )) && pgrep -f 'SwitchyardUITests-Runner' >/dev/null; } || break
+    sleep 0.2
+  done
+  pkill -9 -x Switchyard
+  pkill -9 -x 'System Settings'
+  (( runner )) && pkill -9 -f 'SwitchyardUITests-Runner'
+  defaults delete "$APP_ID" >/dev/null 2>&1
+  # #0677 round 2, the launch-count quirk's cause (measured 2026-12-04):
+  # XCUITest kills the app, AppKit keeps restorable "crash" state through
+  # talagentd (it survived this reset's delete of ~/Library/Saved
+  # Application State), and the next launch logs hasPersistentStateToRestore=1, restores
+  # nothing (the WindowGroup has .restorationBehavior(.disabled)) and so
+  # opens no window. Ignoring persisted state makes every launch a fresh one.
+  defaults write "$APP_ID" ApplePersistenceIgnoreState -bool YES
+  rm -rf "$HOME/Library/Saved Application State/$APP_ID.savedState"
+  rm -rf "$HOME/Library/Saved Application State/com.apple.systempreferences.savedState"
+  rm -rf "$HOME/.local/state/switchyard"
+  rm -f "$HOME/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/$APP_ID".sfl*(N)
+  pbcopy < /dev/null
+  for p in "$@"; do
+    [[ "$p" == /Users/admin/?* ]] || { print -r -- "reset: refusing $p" >&2; return 1; }
+    rm -rf "$p"
+    if [[ -e "$PRISTINE/${p:t}" ]]; then
+      cp -Rpc "$PRISTINE/${p:t}" "$p" || { print -r -- "reset: could not restore $p" >&2; return 1; }
+    fi
+  done
+  return 0
+}
+
+# leftovers <out> <label>: what the class(es) left behind -- the state a
+# fresh clone never had. Diagnostics only: never fails anything.
+leftovers() {
+  local out="$1" label="$2" root
+  {
+    for root in "$HOME" "$(getconf DARWIN_USER_DIR)"; do
+      find "$root" -xdev \
+        \( -path "$HOME/src" -o -path "$RESULTS_ROOT" -o -path "$PRISTINE" -o -path "$HOME/uitest-*" \
+           -o -path "$HOME/Library/Developer" \) -prune -o -newer "$out/.started" -print 2>/dev/null | head -400
+    done
+  } > "$out/home-changes-$label.txt"
+  ps -axo pid,etime,comm | grep -iE 'switchyard|system settings|xctest|testmanagerd|notificationcenter' \
+    | grep -v grep > "$out/processes-$label.txt"
+  ls -la "$HOME/Library/Saved Application State" >> "$out/processes-$label.txt" 2>&1
+}
 
 cmd="${1:-}"
 (( $# > 0 )) && shift
@@ -48,38 +114,19 @@ case "$cmd" in
     done
     ;;
   reset)
-    pkill -x Switchyard
-    pkill -x 'System Settings'
-    pkill -f 'SwitchyardUITests-Runner'
-    for i in {1..50}; do
-      pgrep -x Switchyard >/dev/null || pgrep -x 'System Settings' >/dev/null \
-        || pgrep -f 'SwitchyardUITests-Runner' >/dev/null || break
-      sleep 0.2
-    done
-    pkill -9 -x Switchyard
-    pkill -9 -x 'System Settings'
-    pkill -9 -f 'SwitchyardUITests-Runner'
-    defaults delete "$APP_ID" >/dev/null 2>&1
-    # #0677 round 2, the launch-count quirk's cause (measured 2026-12-04):
-    # XCUITest kills the app, AppKit keeps restorable "crash" state through
-    # talagentd (it survived this reset's delete of ~/Library/Saved
-    # Application State), and the next launch logs hasPersistentStateToRestore=1, restores
-    # nothing (the WindowGroup has .restorationBehavior(.disabled)) and so
-    # opens no window. Ignoring persisted state makes every launch a fresh one.
-    defaults write "$APP_ID" ApplePersistenceIgnoreState -bool YES
-    rm -rf "$HOME/Library/Saved Application State/$APP_ID.savedState"
-    rm -rf "$HOME/Library/Saved Application State/com.apple.systempreferences.savedState"
-    rm -rf "$HOME/.local/state/switchyard"
-    rm -f "$HOME/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/$APP_ID".sfl*(N)
-    pbcopy < /dev/null
-    for p in "$@"; do
-      [[ "$p" == /Users/admin/?* ]] || { print -r -- "reset: refusing $p" >&2; exit 1; }
-      rm -rf "$p"
-      if [[ -e "$PRISTINE/${p:t}" ]]; then
-        cp -Rpc "$PRISTINE/${p:t}" "$p" || { print -r -- "reset: could not restore $p" >&2; exit 1; }
-      fi
-    done
-    exit 0
+    reset_state 1 "$@"
+    exit $?
+    ;;
+  reset-between)
+    reset_state 0 "$@"
+    exit $?
+    ;;
+  arm)
+    (( $# > 0 )) || { print -r -- "usage: arm <path>..." >&2; exit 2; }
+    print -r -- "exec /bin/zsh ${0:A} reset-between ${(q)@}" > "$ARMED"
+    ;;
+  disarm)
+    rm -f "$ARMED"
     ;;
   run-class)
     (( $# == 5 )) || { print -r -- "usage: run-class <src> <derived-data> <out> <label> <class>" >&2; exit 2; }
@@ -98,18 +145,34 @@ case "$cmd" in
     rc=$?
     grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
       "$out/xcodebuild-$label.log"
-    # What the class left behind -- the state a fresh clone never had.
-    # Diagnostics only: never fails the class.
-    {
-      for root in "$HOME" "$(getconf DARWIN_USER_DIR)"; do
-        find "$root" -xdev \
-          \( -path "$HOME/src" -o -path "$RESULTS_ROOT" -o -path "$PRISTINE" -o -path "$HOME/uitest-*" \
-             -o -path "$HOME/Library/Developer" \) -prune -o -newer "$out/.started" -print 2>/dev/null | head -400
-      done
-    } > "$out/home-changes-$label.txt"
-    ps -axo pid,etime,comm | grep -iE 'switchyard|system settings|xctest|testmanagerd|notificationcenter' \
-      | grep -v grep > "$out/processes-$label.txt"
-    ls -la "$HOME/Library/Saved Application State" >> "$out/processes-$label.txt" 2>&1
+    leftovers "$out" "$label"
+    exit $rc
+    ;;
+  run-batch)
+    # #0681 (umbrella #0678): several classes in ONE `xcodebuild
+    # test-without-building`, no SmokeUITests launch first (#0677 round 2's
+    # ApplePersistenceIgnoreState ended the launch-count quirk; measured
+    # 2026-12-04, 10 classes, 10 windows). BatchReset.swift resets the
+    # fixtures and the app's state before each class through `arm`'s script.
+    (( $# >= 5 )) || { print -r -- "usage: run-batch <src> <derived-data> <out> <label> <class>..." >&2; exit 2; }
+    src="$1" dd="$2" out="$3" label="$4"; shift 4
+    [[ -e "$out" ]] && { print -r -- "run-batch: $out already exists -- every invocation needs its own directory" >&2; exit 2; }
+    [[ -f "$ARMED" ]] || { print -r -- "run-batch: not armed ($ARMED missing) -- nothing would reset between classes" >&2; exit 2; }
+    mkdir -p "$out"
+    touch "$out/.started"
+    cd "$src" || exit 2
+    only=()
+    for c in "$@"; do only+=( -only-testing:"SwitchyardUITests/$c" ); done
+    xcodebuild test-without-building -project Switchyard.xcodeproj -scheme 'Switchyard UITests' \
+      -destination 'platform=macOS' -derivedDataPath "$dd" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ENABLE_APP_SANDBOX=NO \
+      -resultBundlePath "$out/UITests-$label.xcresult" \
+      "${only[@]}" \
+      > "$out/xcodebuild-$label.log" 2>&1
+    rc=$?
+    grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|BATCH RESET|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
+      "$out/xcodebuild-$label.log"
+    leftovers "$out" "$label"
     exit $rc
     ;;
   discard)
@@ -119,7 +182,7 @@ case "$cmd" in
     done
     ;;
   *)
-    print -r -- "usage: guest-uitest.sh snapshot|reset|run-class|discard …" >&2
+    print -r -- "usage: guest-uitest.sh snapshot|reset|reset-between|arm|disarm|run-class|run-batch|discard …" >&2
     exit 2
     ;;
 esac

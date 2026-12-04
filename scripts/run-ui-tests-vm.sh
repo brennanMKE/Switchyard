@@ -28,10 +28,15 @@
 #      'Switchyard UITests' scheme unsigned (`CODE_SIGNING_ALLOWED=NO
 #      CODE_SIGNING_REQUIRED=NO`, and `ENABLE_APP_SANDBOX=NO` so the app can
 #      read the guest fixtures).
-#   5. Per selected class, in the same guest: restore the fixtures, clear the
-#      app's saved state, `xcodebuild test-without-building` that class, and
-#      stream its log back to `build/ui-tests/<run-id>/<label>/` -- its
-#      .xcresult only when the class failed (or is a screenshot tour).
+#   5. #0681: the selected classes in batches of up to UITEST_BATCH_SIZE
+#      (default 20), one `xcodebuild test-without-building` per batch, with
+#      the fixtures restored and the app's saved state cleared before EVERY
+#      class by the test runner itself (SwitchyardUITests/BatchReset.swift,
+#      armed by guest-uitest.sh). Logs come back to
+#      `build/ui-tests/<run-id>/batch-NN/` -- the .xcresult only when the
+#      batch failed. Screenshot tours, and every class under
+#      UITEST_PER_CLASS=1, run one invocation each as before #0681 (fixture
+#      reset, SmokeUITests, the class) in `build/ui-tests/<run-id>/<label>/`.
 #      Then the #0434 launch smoke, last.
 #   6. Cleanup on EXIT, on any errexit failure and on HUP/INT/TERM (traps —
 #      see cleanup_and_exit for why EXIT alone is not enough, #0460): stop
@@ -379,6 +384,14 @@ fi
 # reboots: the guest reset before every class (guest-uitest.sh reset) is what
 # makes each class start like a fresh clone, and every class gets exactly one
 # attempt with its own result directory.
+#
+# #0681: the quirk was AppKit restored state, and the reset's
+# ApplePersistenceIgnoreState ended it (measured 2026-12-04: 10 classes, one
+# invocation, no smoke, 10 windows). So classes now run in batches with no
+# SmokeUITests, and the reset moved into the test runner: BatchReset.swift
+# runs guest-uitest.sh reset-between before every class. UITEST_PER_CLASS=1
+# brings back one invocation per class (with the smoke) for bisecting a
+# leak between classes.
 
 typeset -g TEST_RC=0
 typeset -g CLONE=""
@@ -565,6 +578,46 @@ uitest_select() {
   return 0
 }
 
+# uitest_plan <batch-size> <entry>...: how the selected `<label> <class>`
+# entries run (#0681), one line per xcodebuild invocation, in order:
+# `per-class <label> <class>` or `batch <label> <class> [<label> <class>]...`.
+# Consecutive classes share a batch of at most <batch-size>; a screenshot
+# tour (it photographs per class, and the GitUp tour switches the system
+# appearance) always runs per class, as does everything under
+# UITEST_PER_CLASS=1. Pure: decides only.
+uitest_plan() {
+  local size="$1" entry label pending=() n=0; shift
+  for entry in "$@"; do
+    label="${entry%% *}"
+    if [[ "${UITEST_PER_CLASS:-0}" == 1 || "$label" == spike-0638-* || "$label" == spike-0649-* ]]; then
+      (( n )) && print -r -- "batch ${pending[*]}"
+      pending=() n=0
+      print -r -- "per-class $entry"
+      continue
+    fi
+    pending+=( "$entry" ) n=$(( n + 1 ))
+    if (( n >= size )); then
+      print -r -- "batch ${pending[*]}"
+      pending=() n=0
+    fi
+  done
+  (( n )) && print -r -- "batch ${pending[*]}"
+  return 0
+}
+
+# uitest_unreported <output> <class>...: a failed `Test Case` line for every
+# class whose name never appears in a `Test Case` line of <output> -- a batch
+# that hung, was killed or crashed past the class (#0681). ui-test.sh counts
+# these as failures and puts the class in its rerun line. Pure.
+uitest_unreported() {
+  local output="$1" class; shift
+  for class in "$@"; do
+    print -r -- "$output" | grep -qE "^Test Case '-\[SwitchyardUITests\.$class " && continue
+    print -r -- "Test Case '-[SwitchyardUITests.$class notRun]' failed (0.000 seconds). (#0681: no result in its batch)"
+  done
+  return 0
+}
+
 # uitest_wants_launch <selector>...: 0 when the #0434 launch smoke runs --
 # with no selector, or when one of them is `launch`.
 uitest_wants_launch() {
@@ -746,13 +799,45 @@ prepare_class() {
 run_class() {
   local label="$1" class="$2" rc output
   prepare_class "$label"
-  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
+  # disarm: a per-class run resets between invocations, as before #0681.
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER disarm && zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
   log "[$label] $class"
   set +e
   output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-class $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label $class")"
   rc=$?
   set -e
   print -r -- "$output"
+  (( rc > TEST_RC )) && TEST_RC=$rc
+
+  local out="$RESULTS_DIR/$label" exclude="--exclude UITests-$label.xcresult"
+  mkdir -p "$out"
+  uitest_keep_bundle "$label" "$rc" && exclude=""
+  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label" | tar -x -C "$out"
+}
+
+# run_batch <label> <entry-label> <class> [<entry-label> <class>]...: #0681 --
+# the classes in ONE `test-without-building` invocation with no SmokeUITests
+# launch, in guest directory $GUEST_RESULTS/<label>. The runner's BatchReset
+# restores the fixtures and the app's state before each class (armed here);
+# the reset in front kills any runner a previous invocation left. Prints every
+# class's Test Case lines plus a failed one for any class that reported
+# nothing, then pulls the batch's log -- its .xcresult only on failure.
+run_batch() {
+  local label="$1" classes=() rc output missing; shift
+  prepare_class "$1"
+  while (( $# >= 2 )); do classes+=( "$2" ); shift 2; done
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]} && zsh $GUEST_HELPER arm ${GUEST_FIXTURE_PATHS[*]}"
+  log "[$label] ${#classes} class(es) in one invocation: ${classes[*]}"
+  set +e
+  output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-batch $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label ${classes[*]}")"
+  rc=$?
+  set -e
+  print -r -- "$output"
+  missing="$(uitest_unreported "$output" "${classes[@]}")"
+  if [[ -n "$missing" ]]; then
+    print -r -- "$missing"
+    (( rc == 0 )) && rc=1
+  fi
   (( rc > TEST_RC )) && TEST_RC=$rc
 
   local out="$RESULTS_DIR/$label" exclude="--exclude UITests-$label.xcresult"
@@ -843,8 +928,14 @@ log "Selected ${#selected} class(es)$( (( want_launch )) && print -n ' plus the 
 if (( ${#selected} > 0 || want_launch )); then
   start_guest
   if (( ${#selected} > 0 )) && build_for_testing; then
-    for entry in "${selected[@]}"; do
-      run_class ${=entry}
+    batch_index=0
+    for step in ${(f)"$(uitest_plan "${UITEST_BATCH_SIZE:-20}" "${selected[@]}")"}; do
+      if [[ "$step" == per-class\ * ]]; then
+        run_class ${=step#per-class }
+      else
+        batch_index=$(( batch_index + 1 ))
+        run_batch "batch-$(printf %02d $batch_index)" ${=step#batch }
+      fi
     done
   fi
   (( want_launch )) && run_launch_smoke
@@ -866,7 +957,13 @@ for log_file in "$RESULTS_DIR"/spike-*/xcodebuild-*.log(N); do
   print -r -- "--- $(basename "$log_file")"
   grep -E 'Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)' "$log_file" | tail -8 || true
 done
+# #0681: a batch's log holds many classes -- its failures and verdict only.
+for log_file in "$RESULTS_DIR"/batch-*/xcodebuild-*.log(N); do
+  [[ -f "$log_file" ]] || continue
+  print -r -- "--- $(basename "$log_file") ($(grep -cE "^Test Case '.*' passed" "$log_file" || true) passed)"
+  grep -E "^Test Case '.*' failed|TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" "$log_file" || true
+done
 print ""
-log "Results: $RESULTS_DIR/ (an .xcresult is kept only for a failed class or a tour)"
+log "Results: $RESULTS_DIR/ (an .xcresult is kept only for a failed batch or class, or a tour)"
 
 exit "$TEST_RC"
