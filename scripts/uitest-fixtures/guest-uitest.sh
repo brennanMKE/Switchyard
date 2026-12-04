@@ -8,16 +8,23 @@
 #
 #   snapshot <path>...   APFS-clone each fixture path into $PRISTINE (once,
 #                        right after the fixtures are generated).
-#   reset <path>...      Quit the app, clear what it persists (defaults,
-#                        saved window state, recent documents, pasteboard),
-#                        and restore each path from $PRISTINE. A path with no
-#                        snapshot is just removed.
+#   reset <path>...      Quit the app, the UI-test runner and System
+#                        Settings (a banner click opens it, #0677 round 2),
+#                        clear what the app persists (defaults, saved window
+#                        state, recent documents, its state directory,
+#                        pasteboard), and restore each path from $PRISTINE.
+#                        A path with no snapshot is just removed.
 #   run-class <src> <derived-data> <out> <label> <class>
 #                        `xcodebuild test-without-building` for SmokeUITests
 #                        (launch #1, the launch-count quirk) plus <class>;
-#                        full log and .xcresult in <out>; prints only the
-#                        lines run-ui-tests-vm.sh and ui-test.sh read; exits
-#                        with xcodebuild's status.
+#                        full log and .xcresult in <out>, plus what the class
+#                        left behind (home-changes-<label>.txt: files under
+#                        $HOME and the per-user temp dir written during the
+#                        class; processes-<label>.txt: what is still running);
+#                        prints only the lines run-ui-tests-vm.sh and
+#                        ui-test.sh read; exits with xcodebuild's status.
+#                        <out> must not exist yet: every invocation gets its
+#                        own directory (#0677 round 2).
 #   discard <path>...    Remove result directories under $RESULTS_ROOT.
 #
 # Fixtures are restored to the paths they were generated at, so absolute
@@ -42,10 +49,20 @@ case "$cmd" in
     ;;
   reset)
     pkill -x Switchyard
-    for i in {1..50}; do pgrep -x Switchyard >/dev/null || break; sleep 0.2; done
+    pkill -x 'System Settings'
+    pkill -f 'SwitchyardUITests-Runner'
+    for i in {1..50}; do
+      pgrep -x Switchyard >/dev/null || pgrep -x 'System Settings' >/dev/null \
+        || pgrep -f 'SwitchyardUITests-Runner' >/dev/null || break
+      sleep 0.2
+    done
     pkill -9 -x Switchyard
+    pkill -9 -x 'System Settings'
+    pkill -9 -f 'SwitchyardUITests-Runner'
     defaults delete "$APP_ID" >/dev/null 2>&1
     rm -rf "$HOME/Library/Saved Application State/$APP_ID.savedState"
+    rm -rf "$HOME/Library/Saved Application State/com.apple.systempreferences.savedState"
+    rm -rf "$HOME/.local/state/switchyard"
     rm -f "$HOME/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/$APP_ID".sfl*(N)
     pbcopy < /dev/null
     for p in "$@"; do
@@ -60,7 +77,9 @@ case "$cmd" in
   run-class)
     (( $# == 5 )) || { print -r -- "usage: run-class <src> <derived-data> <out> <label> <class>" >&2; exit 2; }
     src="$1" dd="$2" out="$3" label="$4" class="$5"
+    [[ -e "$out" ]] && { print -r -- "run-class: $out already exists -- every invocation needs its own directory" >&2; exit 2; }
     mkdir -p "$out"
+    touch "$out/.started"
     cd "$src" || exit 2
     xcodebuild test-without-building -project Switchyard.xcodeproj -scheme 'Switchyard UITests' \
       -destination 'platform=macOS' -derivedDataPath "$dd" \
@@ -72,6 +91,17 @@ case "$cmd" in
     rc=$?
     grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
       "$out/xcodebuild-$label.log"
+    # What the class left behind -- the state a fresh clone never had.
+    # Diagnostics only: never fails the class.
+    {
+      for root in "$HOME" "$(getconf DARWIN_USER_DIR)"; do
+        find "$root" -xdev -newer "$out/.started" \
+          \( -path "$HOME/src" -o -path "$RESULTS_ROOT" -o -path "$PRISTINE" -o -path "$HOME/uitest-*" \
+             -o -path "$HOME/Library/Developer" \) -prune -o -print 2>/dev/null | head -400
+      done
+    } > "$out/home-changes-$label.txt"
+    ps -axo pid,etime,comm | grep -iE 'switchyard|system settings|xctest|testmanagerd|notificationcenter' \
+      | grep -v grep > "$out/processes-$label.txt"
     exit $rc
     ;;
   discard)

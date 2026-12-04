@@ -435,14 +435,24 @@ extension XCUIApplication {
         let banner = XCUIApplication(bundleIdentifier: "com.apple.notificationcenterui")
             .groups.matching(NSPredicate(
                 format: "label BEGINSWITH %@", "Login Items, App Background Activity")).firstMatch
+        // #0677 round 2: the click opens System Settings ▸ Login Items, which
+        // can come up AFTER `activate()` -- measured 2026-12-04 in the guest:
+        // it was still the frontmost window 10 s later ("Found 1 interrupting
+        // element: Window … from Application 'com.apple.systempreferences'").
+        // So wait for it, quit it, and only then bring the app back.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.systempreferences")
         if banner.exists {
             banner.click()
             XCTAssertTrue(waitUntilDisappears(banner, timeout: 10),
                           "the App Background Activity banner stayed up after a click", file: file, line: line)
+            _ = settings.wait(for: .runningForeground, timeout: 5)
         }
-        activate()
-        XCTAssertTrue(wait(for: .runningForeground, timeout: 10),
-                      "the app is not frontmost after dismissing the banner", file: file, line: line)
+        for _ in 1...3 {
+            if settings.state != .notRunning { settings.terminate() }
+            activate()
+            if wait(for: .runningForeground, timeout: 5) { return }
+        }
+        XCTFail("the app is not frontmost after dismissing the banner", file: file, line: line)
     }
 
     /// Clicks `button` until `shows` appears, at most twice, dismissing the

@@ -372,31 +372,20 @@ fi
 # state in the guest, and run `xcodebuild test-without-building` for that
 # class alone. The guest side is scripts/uitest-fixtures/guest-uitest.sh.
 #
-# The launch-count quirk (#0395, UITestSupport.swift): an app under XCUITest
-# opens its window on a session's first two launches and on no later one, so
-# each class still runs as its own `xcodebuild` invocation with SmokeUITests as
-# launch #1 and the class as launch #2 -- the shape measured to always open a
-# window. What #0395 never measured is whether "session" is the xcodebuild test
-# session or the guest's boot. UITEST_REBOOT decides what happens:
-#   auto   (default) -- no reboots; if a class that is not the first since boot
-#          fails with the quirk's signature (uitest_quirk_signature), reboot
-#          THIS clone (no new clone; source, build and fixtures are kept) and
-#          retry that class once. If the retry passes, the quirk is per boot:
-#          from then on the clone is rebooted before every class.
-#   always -- reboot the clone before every class but the first.
-#   never  -- never reboot; a quirk failure is an ordinary failure.
+# The launch-count quirk (#0395, UITestSupport.swift): each class runs as its
+# own `xcodebuild` invocation with SmokeUITests as launch #1 and the class as
+# launch #2. #0677 round 2 measured that a reboot does NOT reset the quirk (the
+# first session after each of two reboots failed at launch #1), so nothing here
+# reboots: the guest reset before every class (guest-uitest.sh reset) is what
+# makes each class start like a fresh clone, and every class gets exactly one
+# attempt with its own result directory.
 
 typeset -g TEST_RC=0
 typeset -g CLONE=""
 typeset -g LEASE_ID=""
 typeset -g BOOTS=0
-typeset -g CLASSES_SINCE_BOOT=0
-typeset -g REBOOT_EACH=0
 typeset -g GUEST_APPEARANCE=light
 typeset -g GITUP_INSTALLED=0
-typeset -g REBOOT_MODE="${UITEST_REBOOT:-auto}"
-[[ "$REBOOT_MODE" == (auto|always|never) ]] || fail "UITEST_REBOOT must be auto, always or never (got '$REBOOT_MODE')"
-[[ "$REBOOT_MODE" == always ]] && REBOOT_EACH=1
 GUEST_DD="$GUEST_SRC/build/uitest-dd"
 GUEST_HELPER="$GUEST_SRC/scripts/uitest-fixtures/guest-uitest.sh"
 # Every path a spike can change; snapshotted once, restored before each class.
@@ -593,17 +582,9 @@ uitest_keep_bundle() {
   [[ "${UITEST_KEEP_BUNDLES:-0}" == 1 ]]
 }
 
-# uitest_quirk_signature: reads a class's filtered output on stdin; 0 when it
-# failed the way the launch-count quirk fails -- the smoke launch (#1) never
-# showed the fixture branch, or the class's launch opened no window.
-uitest_quirk_signature() {
-  grep -qE "opened no window within|SmokeUITests testLaunchWithUITestRepositoryShowsFixtureBranch\]' failed"
-}
-
 # Boot CLONE with the export mounted read-only; wait until it answers.
 boot_guest() {
   BOOTS=$(( BOOTS + 1 ))
-  CLASSES_SINCE_BOOT=0
   log "Booting $CLONE (boot $BOOTS; headless, silent, export mounted read-only)"
   tart run "$CLONE" --no-graphics --no-audio --dir=run:"$EXPORT":ro >"$EXPORT/tart-run-$BOOTS.log" 2>&1 &
   local boot_deadline=$(( SECONDS + BOOT_TIMEOUT_SECS ))
@@ -611,13 +592,6 @@ boot_guest() {
     (( SECONDS < boot_deadline )) || fail "guest not reachable within ${BOOT_TIMEOUT_SECS}s (see $EXPORT/tart-run-$BOOTS.log — kept until cleanup)"
     sleep 5
   done
-}
-
-# Same clone, same disk: the source, the build and the pristine fixtures survive.
-reboot_guest() {
-  log "Rebooting $CLONE (UITEST_REBOOT=$REBOOT_MODE)"
-  tart stop "$CLONE" >/dev/null 2>&1 || true
-  boot_guest
 }
 
 # Lease ONE slot for the whole run, clone the golden once, boot it, copy the
@@ -764,49 +738,27 @@ prepare_class() {
 }
 
 # run_class <label> <class>: one `test-without-building` invocation for one
-# class (SmokeUITests as launch #1), after a fixture and app-state reset.
-# Prints the class's Test Case lines (what ui-test.sh counts) only for the
-# attempt that stands, then pulls its log -- and its .xcresult only when
-# uitest_keep_bundle says so.
+# class (SmokeUITests as launch #1), after a fixture and app-state reset, in
+# its own guest directory $GUEST_RESULTS/<label> (each label runs once per
+# run; guest-uitest.sh refuses a directory that exists). Prints the class's
+# Test Case lines (what ui-test.sh counts), then pulls its log and its
+# leftovers report -- and its .xcresult only when uitest_keep_bundle says so.
 run_class() {
-  local label="$1" class="$2" attempt=1 rc output
-  while :; do
-    if (( REBOOT_EACH && CLASSES_SINCE_BOOT > 0 )); then
-      reboot_guest
-    fi
-    prepare_class "$label"
-    tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
-    log "[$label] $class (attempt $attempt; class $(( CLASSES_SINCE_BOOT + 1 )) since boot $BOOTS)"
-    set +e
-    output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-class $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label $class")"
-    rc=$?
-    set -e
-    CLASSES_SINCE_BOOT=$(( CLASSES_SINCE_BOOT + 1 ))
-    if [[ "$REBOOT_MODE" == auto ]] && (( rc != 0 && attempt == 1 && CLASSES_SINCE_BOOT > 1 && ! REBOOT_EACH )) \
-       && print -r -- "$output" | uitest_quirk_signature; then
-      log "[$label] QUIRK? failed (exit $rc) with the launch-count signature as class $CLASSES_SINCE_BOOT since boot — rebooting this clone and retrying once"
-      tart exec "$CLONE" /bin/zsh -lc "mv $GUEST_RESULTS/$label $GUEST_RESULTS/$label-attempt1" || true
-      reboot_guest
-      attempt=2
-      continue
-    fi
-    break
-  done
-  if (( attempt == 2 )); then
-    if (( rc == 0 )); then
-      REBOOT_EACH=1
-      log "QUIRK CONFIRMED: the launch-count quirk is per boot — rebooting this clone before every remaining class (UITEST_REBOOT=always skips the probe)"
-    else
-      log "[$label] the retry after a reboot failed too (exit $rc) — not the per-boot quirk; counted as a failure"
-    fi
-  fi
+  local label="$1" class="$2" rc output
+  prepare_class "$label"
+  tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER reset ${GUEST_FIXTURE_PATHS[*]}"
+  log "[$label] $class"
+  set +e
+  output="$(tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER run-class $GUEST_SRC $GUEST_DD $GUEST_RESULTS/$label $label $class")"
+  rc=$?
+  set -e
   print -r -- "$output"
   (( rc > TEST_RC )) && TEST_RC=$rc
 
   local out="$RESULTS_DIR/$label" exclude="--exclude UITests-$label.xcresult"
   mkdir -p "$out"
   uitest_keep_bundle "$label" "$rc" && exclude=""
-  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label $GUEST_RESULTS/$label-attempt1" | tar -x -C "$out"
+  tart exec "$CLONE" /bin/zsh -lc "tar -C $GUEST_RESULTS/$label $exclude -cf - . && zsh $GUEST_HELPER discard $GUEST_RESULTS/$label" | tar -x -C "$out"
 }
 
 # #0434: the launch smoke. XCUITest is not how a person starts the app, and
