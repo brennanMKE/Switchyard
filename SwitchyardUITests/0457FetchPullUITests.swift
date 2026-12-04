@@ -9,11 +9,11 @@ final class Spike0457FetchPullUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithRemoteFixture(UITestRemoteFixture.pullRepository)
         let upToDate = "up to date with \(UITestRemoteFixture.upstream)"
-        XCTAssertTrue(app.text(containing: upToDate).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: upToDate).waitFast(timeout: 30),
                       "the header does not start up to date")
 
         let fetch = app.remoteButton("fetch")
-        XCTAssertTrue(fetch.waitForExistence(timeout: 10), "no Fetch button in the toolbar")
+        XCTAssertTrue(fetch.waitFast(timeout: 10), "no Fetch button in the toolbar")
         XCTAssertTrue(fetch.isEnabled, "Fetch is disabled with a remote configured")
         // #0655: Fetch, Pull and Push sit under the "App Background Activity"
         // banner (#0432). In the M10 run the Pull click at {875, 41} landed on
@@ -33,7 +33,7 @@ final class Spike0457FetchPullUITests: XCTestCase {
                                 name: "pull", test: self),
             "after Pull the header is not up to date")
         let pulled = app.historyRows(containing: UITestRemoteFixture.remoteSubject).firstMatch
-        XCTAssertTrue(pulled.waitForExistence(timeout: 60), "Pull did not bring the remote commit into History")
+        XCTAssertTrue(pulled.waitFast(timeout: 60), "Pull did not bring the remote commit into History")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "remote-pulled"
@@ -44,13 +44,13 @@ final class Spike0457FetchPullUITests: XCTestCase {
         app.selectHistoryRow(subject: UITestRemoteFixture.remoteSubject)
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Pull"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Pull")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Pull")
         undo.click()
         // Undo Pull restores the state before the pull, and that state
         // already had the fetch: the branch is 1 behind again, and the
         // remote commit stays in History as origin's.
         XCTAssertTrue(
-            app.text(containing: "1 behind \(UITestRemoteFixture.upstream)").waitForExistence(timeout: 30),
+            app.text(containing: "1 behind \(UITestRemoteFixture.upstream)").waitFast(timeout: 30),
             "after Undo Pull the header does not say 1 behind")
     }
 }
@@ -63,11 +63,11 @@ final class Spike0457PullRefusedUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithRemoteFixture(UITestRemoteFixture.divergedRepository)
         let pull = app.remoteButton("pull")
-        XCTAssertTrue(pull.waitForExistence(timeout: 30), "no Pull button in the toolbar")
+        XCTAssertTrue(pull.waitFast(timeout: 30), "no Pull button in the toolbar")
         pull.click()
 
         let title = app.text(containing: "Couldn’t Pull")
-        XCTAssertTrue(title.waitForExistence(timeout: 60), "no Couldn’t Pull alert")
+        XCTAssertTrue(title.waitFast(timeout: 60), "no Couldn’t Pull alert")
         XCTAssertTrue(app.text(containing: "Not possible to fast-forward").exists,
                       "the alert does not show git's fatal line")
         XCTAssertTrue(app.text(containing: "have diverged").exists, "the alert does not explain")
@@ -79,7 +79,7 @@ final class Spike0457PullRefusedUITests: XCTestCase {
         // Return presses the alert's default OK (a `buttons["OK"]` query
         // also matches the Touch Bar's copy, which cannot be clicked).
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.text(containing: "1 ahead, 1 behind").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "1 ahead, 1 behind").waitFast(timeout: 30),
                       "after the refused Pull the header does not show the divergence it fetched")
     }
 }

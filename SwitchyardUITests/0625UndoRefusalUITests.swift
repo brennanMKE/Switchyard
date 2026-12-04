@@ -24,11 +24,11 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
         app.launchArguments = ["-uiTestRepository", path, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let window = app.windows.firstMatch
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
         let redo = app.buttons.matching(identifier: "toolbar-redo").firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 30), "the toolbar has no Undo button")
+        XCTAssertTrue(undo.waitFast(timeout: 30), "the toolbar has no Undo button")
 
         // One fold: "stack tip" into "stack split".
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
@@ -56,7 +56,7 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
         keepScreen("0625-later-changes-\(appearance)")
         alert.buttons["Show Changes"].click()
         XCTAssertTrue(app.waitUntilDisappears(alert, timeout: 10), "the alert stayed open after Show Changes")
-        XCTAssertTrue(window.textViews["commit-message"].waitForExistence(timeout: 10),
+        XCTAssertTrue(window.textViews["commit-message"].waitFast(timeout: 10),
                       "Show Changes did not open the Commit view")
         XCTAssertTrue(window.buttons["sidebar-commit"].isSelected, "Show Changes did not select the Commit row")
 
@@ -104,7 +104,7 @@ class Spike0625UndoRefusalSupport: Spike0613ToolbarUndoSupport {
     func refusalAlert(_ app: XCUIApplication, title: String,
                       file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let alert = app.sheets.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no refusal alert appeared", file: file, line: line)
+        XCTAssertTrue(alert.waitFast(timeout: 30), "no refusal alert appeared", file: file, line: line)
         XCTAssertTrue(alertText(alert, contains: title), "the alert is not titled “\(title)”",
                       file: file, line: line)
         return alert

@@ -70,7 +70,7 @@ final class Spike0596DeleteUITests: XCTestCase {
         app.selectHistoryRow(subject: HistoryFixture.stackTwo)
         app.chooseCommitMenuItem("Delete Commit…")
         let confirm = app.windowButton("Delete Commit")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "no Delete Commit confirmation")
+        XCTAssertTrue(confirm.waitFast(timeout: 10), "no Delete Commit confirmation")
         app.keepScreenshot("0596-delete-confirm", in: self)
         confirm.click()
 

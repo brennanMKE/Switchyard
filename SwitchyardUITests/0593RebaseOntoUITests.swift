@@ -50,16 +50,16 @@ final class Spike0593RebaseConflictUITests: XCTestCase {
         XCTAssertTrue(repo.wait { !repo.conflictedPaths().isEmpty }, "the rebase never stopped on a conflict")
         XCTAssertEqual(repo.conflictedPaths(), ["shared.txt"])
         let alert = app.staticTexts["Couldn’t Rebase Branch"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no “Couldn’t Rebase Branch” alert")
+        XCTAssertTrue(alert.waitFast(timeout: 30), "no “Couldn’t Rebase Branch” alert")
         app.keepScreenshot("0593-conflict-alert", in: self)
         app.dismissAlert()
 
         let abort = app.windowButton("Abort")
-        XCTAssertTrue(abort.waitForExistence(timeout: 30), "the header shows no Abort for the rebase")
+        XCTAssertTrue(abort.waitFast(timeout: 30), "the header shows no Abort for the rebase")
         app.keepScreenshot("0593-conflict-header", in: self)
         abort.click()
         let confirm = app.windowButton("Abort Cherry-pick")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "no “Abort Cherry-pick” confirmation")
+        XCTAssertTrue(confirm.waitFast(timeout: 10), "no “Abort Cherry-pick” confirmation")
         confirm.click()
 
         // Abort is a journal undo, then `cherry-pick --abort`: wait for the

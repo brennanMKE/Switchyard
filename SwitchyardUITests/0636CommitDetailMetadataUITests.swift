@@ -29,11 +29,11 @@ class Spike0636CommitDetailMetadataSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         app.selectHistoryRow(subject: Self.subject)
         let trailerRows = app.staticTexts.matching(identifier: "commit-detail-trailer")
-        XCTAssertTrue(trailerRows.firstMatch.waitForExistence(timeout: 30), "the Detail pane shows no trailers")
+        XCTAssertTrue(trailerRows.firstMatch.waitFast(timeout: 30), "the Detail pane shows no trailers")
 
         // Trailers once: two trailer rows, and no body text repeating them.
         XCTAssertEqual(trailerRows.count, 2, "expected one row per trailer")

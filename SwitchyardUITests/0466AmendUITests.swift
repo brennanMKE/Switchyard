@@ -11,11 +11,11 @@ final class Spike0466AmendUITests: XCTestCase {
         app.launchWithChangesFixture()
 
         let staged = app.changesRow(UITestChangesFixture.staged, staged: true)
-        XCTAssertTrue(staged.waitForExistence(timeout: 30), "staged.txt is not listed as staged")
+        XCTAssertTrue(staged.waitFast(timeout: 30), "staged.txt is not listed as staged")
         let message = app.textViews["commit-message"]
         let amend = app.checkBoxes["amend-checkbox"]
         let button = app.buttons["commit-button"]
-        XCTAssertTrue(amend.waitForExistence(timeout: 30), "no Amend checkbox")
+        XCTAssertTrue(amend.waitFast(timeout: 30), "no Amend checkbox")
         // Disabled until the last commit has been read, then enabled.
         let enabled = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isEnabled == true"), object: amend)
@@ -39,7 +39,7 @@ final class Spike0466AmendUITests: XCTestCase {
         button.click()
 
         let amended = app.historyRows(containing: "0466 amended base commit").firstMatch
-        XCTAssertTrue(amended.waitForExistence(timeout: 30), "the amended commit is not in History")
+        XCTAssertTrue(amended.waitFast(timeout: 30), "the amended commit is not in History")
         let base = app.historyRows(containing: UITestChangesFixture.baseSubject).firstMatch
         XCTAssertTrue(app.waitUntilDisappears(base, timeout: 30),
                       "the replaced commit is still in History: Amend added a commit")
@@ -56,13 +56,13 @@ final class Spike0466AmendUITests: XCTestCase {
         app.changesRow(UITestChangesFixture.untracked, staged: false).click()
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Amend"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Amend")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Amend")
         undo.click()
         XCTAssertTrue(app.historyRows(containing: UITestChangesFixture.baseSubject).firstMatch
-            .waitForExistence(timeout: 30), "Undo Amend did not bring the old commit back")
+            .waitFast(timeout: 30), "Undo Amend did not bring the old commit back")
         XCTAssertTrue(app.waitUntilDisappears(amended, timeout: 30), "the amended commit is still in History")
         XCTAssertTrue(
-            app.changesRow(UITestChangesFixture.staged, staged: true).waitForExistence(timeout: 30),
+            app.changesRow(UITestChangesFixture.staged, staged: true).waitFast(timeout: 30),
             "Undo Amend did not put staged.txt back in Staged Changes")
 
         let undone = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
@@ -80,7 +80,7 @@ final class Spike0466AmendPushedUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithRemoteFixture(UITestRemoteFixture.pullRepository)
         let amend = app.checkBoxes["amend-checkbox"]
-        XCTAssertTrue(amend.waitForExistence(timeout: 30), "no Amend checkbox")
+        XCTAssertTrue(amend.waitFast(timeout: 30), "no Amend checkbox")
         XCTAssertFalse(amend.isEnabled, "Amend is enabled on a commit that is already on origin")
         // The checkbox is also disabled while the target loads, so the
         // check that counts is that it never turns enabled: a bounded wait

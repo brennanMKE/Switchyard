@@ -40,17 +40,17 @@ final class Spike0385AlertLiveUpdateUITests: XCTestCase {
 
         // The sheet: title, name field, Create button.
         XCTAssertTrue(
-            app.staticTexts["Create Branch"].waitForExistence(timeout: 10),
+            app.staticTexts["Create Branch"].waitFast(timeout: 10),
             "the Create Branch sheet never appeared after the menu item")
         let create = app.buttons["Create"]
-        XCTAssertTrue(create.waitForExistence(timeout: 10), "no Create button in the sheet")
+        XCTAssertTrue(create.waitFast(timeout: 10), "no Create button in the sheet")
         XCTAssertFalse(
             create.isEnabled,
             "Create must start DISABLED while the name field is empty — the " +
             "spike's first live state")
 
         let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "no branch-name field in the sheet")
+        XCTAssertTrue(field.waitFast(timeout: 10), "no branch-name field in the sheet")
         field.tap()
         field.typeText("u")
         XCTAssertTrue(

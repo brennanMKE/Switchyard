@@ -20,15 +20,15 @@ class Spike0611MapLabelsSupport: XCTestCase {
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
 
         // The remote-only lane's label sits beside its leader, above its tip.
         let remoteLabel = app.staticTexts.matching(NSPredicate(
             format: "label == %@ OR value == %@", "Lane origin/remote-topic", "Lane origin/remote-topic")).firstMatch
-        XCTAssertTrue(remoteLabel.waitForExistence(timeout: 30), "no lane label for origin/remote-topic")
+        XCTAssertTrue(remoteLabel.waitFast(timeout: 30), "no lane label for origin/remote-topic")
         let node = app.historyRows(containing: "remote topic commit").firstMatch
-        XCTAssertTrue(node.waitForExistence(timeout: 10), "no node for remote topic commit")
+        XCTAssertTrue(node.waitFast(timeout: 10), "no node for remote topic commit")
         let offset = remoteLabel.frame.minX - node.frame.midX
         XCTAssertTrue(offset >= 2 && offset <= 8,
                       "the label does not start just right of its lane (label \(remoteLabel.frame), node \(node.frame))")
@@ -57,7 +57,7 @@ class Spike0611MapLabelsSupport: XCTestCase {
 
         // The legend, on the window's background in either appearance.
         let legend = window.descendants(matching: .any).matching(identifier: "map-legend").firstMatch
-        XCTAssertTrue(legend.waitForExistence(timeout: 10), "no legend for the dashed remote-only lane")
+        XCTAssertTrue(legend.waitFast(timeout: 10), "no legend for the dashed remote-only lane")
         XCTAssertTrue(legend.label.contains("remote only"), "the legend reads “\(legend.label)”")
         let shot = window.screenshot()
         let attachment = XCTAttachment(screenshot: shot)

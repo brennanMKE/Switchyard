@@ -21,7 +21,7 @@ class Spike0614StatusLineUndoSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path("fixup"), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
         let message = app.staticTexts.matching(identifier: "status-line-message").firstMatch
         let link = app.descendants(matching: .any).matching(identifier: "status-line-link").firstMatch

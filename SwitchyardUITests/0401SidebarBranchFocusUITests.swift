@@ -9,14 +9,14 @@ final class Spike0401SidebarBranchFocusUITests: XCTestCase {
         app.launchWithFixtureRepository()
 
         let row = app.sidebarRow(named: UITestFixture.olderBranch)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no sidebar row for beta-older")
+        XCTAssertTrue(row.waitFast(timeout: 30), "no sidebar row for beta-older")
         row.tap()
 
         let headline = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             UITestFixture.secondSubject, UITestFixture.secondSubject)).firstMatch
         XCTAssertTrue(
-            headline.waitForExistence(timeout: 30),
+            headline.waitFast(timeout: 30),
             "clicking beta-older did not show its tip commit (0382 second commit) in the Detail pane")
     }
 }

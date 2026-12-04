@@ -23,12 +23,12 @@ class Spike0626FixupPreviewSupport: Spike0615BubbleActionsSupport {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path(copy), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let window = app.windows.firstMatch
 
         app.selectHistoryRow(subject: HistoryFixture.stackTwo)
         let fixup = bubbleButton(app, "map-bubble-fixupIntoParent")
-        XCTAssertTrue(fixup.waitForExistence(timeout: 10), "the bubble has no Fixup button")
+        XCTAssertTrue(fixup.waitFast(timeout: 10), "the bubble has no Fixup button")
         XCTAssertTrue(fixup.isEnabled, "Fixup is disabled on “stack two”")
         let bracket = window.descendants(matching: .any).matching(identifier: "map-fixup-bracket").firstMatch
         let rings = window.descendants(matching: .any).matching(identifier: "map-fixup-rewritten")
@@ -36,7 +36,7 @@ class Spike0626FixupPreviewSupport: Spike0615BubbleActionsSupport {
 
         // 1. Hover: the bracket names the fold, and the two commits above are ringed.
         fixup.hover()
-        XCTAssertTrue(bracket.waitForExistence(timeout: 10), "hovering Fixup drew no preview")
+        XCTAssertTrue(bracket.waitFast(timeout: 10), "hovering Fixup drew no preview")
         XCTAssertEqual(
             bracket.label,
             "Fixup preview: “\(HistoryFixture.stackTwo)” folds into “\(HistoryFixture.stackOne)”; "

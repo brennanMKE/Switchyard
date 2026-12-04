@@ -84,10 +84,10 @@ class Spike0638TourSupport: XCTestCase {
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
 
         // 01: the map, with the working copy's changes listed beside it.
-        XCTAssertTrue(app.historyRows(containing: TourFixture.tipSubject).firstMatch.waitForExistence(timeout: 60),
+        XCTAssertTrue(app.historyRows(containing: TourFixture.tipSubject).firstMatch.waitFast(timeout: 60),
                       "the map never showed “\(TourFixture.tipSubject)”")
         capture(.map, window)
 
@@ -95,20 +95,20 @@ class Spike0638TourSupport: XCTestCase {
         let workingRow = app.buttons["working-changes-row"]
         if workingRow.exists { workingRow.click() }
         let unstaged = app.changesRow(TourFixture.unstaged, staged: false)
-        XCTAssertTrue(unstaged.waitForExistence(timeout: 30), "no unstaged \(TourFixture.unstaged) row")
+        XCTAssertTrue(unstaged.waitFast(timeout: 30), "no unstaged \(TourFixture.unstaged) row")
         unstaged.click()
-        XCTAssertTrue(app.text(containing: "Tour unstaged line").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "Tour unstaged line").waitFast(timeout: 30),
                       "the unstaged diff did not show")
         capture(.unstagedDiff, window)
 
         // 03: the staged file's diff, and a message in the composer.
         let staged = app.changesRow(TourFixture.staged, staged: true)
-        XCTAssertTrue(staged.waitForExistence(timeout: 30), "no staged \(TourFixture.staged) row")
+        XCTAssertTrue(staged.waitFast(timeout: 30), "no staged \(TourFixture.staged) row")
         staged.click()
-        XCTAssertTrue(app.text(containing: "Tour staged line").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "Tour staged line").waitFast(timeout: 30),
                       "the staged diff did not show")
         let editor = app.textViews["commit-message"]
-        if editor.waitForExistence(timeout: 10) {
+        if editor.waitFast(timeout: 10) {
             editor.click()
             editor.typeText("Tighten the agent guide wording")
         } else {
@@ -119,13 +119,13 @@ class Spike0638TourSupport: XCTestCase {
         // 04: the unstaged file's history.
         unstaged.rightClick()
         let showHistory = app.menuItems["Show History"]
-        if showHistory.waitForExistence(timeout: 10) {
+        if showHistory.waitFast(timeout: 10) {
             showHistory.click()
         } else {
             XCTFail("the row's menu has no Show History")
             app.typeKey(.escape, modifierFlags: [])
         }
-        XCTAssertTrue(app.fileInspectorPath().waitForExistence(timeout: 30), "Show History opened no inspector")
+        XCTAssertTrue(app.fileInspectorPath().waitFast(timeout: 30), "Show History opened no inspector")
         capture(.fileHistory, window)
 
         // 05: its blame, then back.
@@ -133,7 +133,7 @@ class Spike0638TourSupport: XCTestCase {
         // Background Activity" banner (#0432) -- the M10 tour's click opened
         // System Settings. Click past it, as #0660 does for 0520's spike.
         let blameSegment = window.radioButtons["Blame"]
-        XCTAssertTrue(blameSegment.waitForExistence(timeout: 10), "no Blame segment")
+        XCTAssertTrue(blameSegment.waitFast(timeout: 10), "no Blame segment")
         XCTAssertTrue(app.clickPastBanner(blameSegment, until: app.text(containing: "Not Committed Yet"),
                                           timeout: 60, name: "tour-blame", test: self),
                       "the blame shows no uncommitted line")
@@ -145,17 +145,17 @@ class Spike0638TourSupport: XCTestCase {
         // sections below it are on screen.
         toggleSidebarSection(app, "Branches")
         toggleSidebarSection(app, "Tags")
-        XCTAssertTrue(app.text(containing: "tour stash").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "tour stash").waitFast(timeout: 30),
                       "the sidebar lists no “tour stash”")
         capture(.sidebarStashesAndTags, window)
 
         // 07: Stash Changes… — the tree must be clean before the merge.
         let stash = app.buttons["stash-changes"]
         if workingRow.exists { workingRow.click() }
-        XCTAssertTrue(stash.waitForExistence(timeout: 30), "no Stash Changes…")
+        XCTAssertTrue(stash.waitFast(timeout: 30), "no Stash Changes…")
         stash.click()
         let stashMessage = app.textFields["stash-message"]
-        if stashMessage.waitForExistence(timeout: 10) {
+        if stashMessage.waitFast(timeout: 10) {
             stashMessage.click()
             stashMessage.typeText("tour working copy")
         } else {
@@ -167,7 +167,7 @@ class Spike0638TourSupport: XCTestCase {
 
         // 08: the tip's bubble and detail.
         app.selectHistoryRow(subject: TourFixture.tipSubject)
-        XCTAssertTrue(app.staticTexts["map-bubble-subject"].waitForExistence(timeout: 10), "no bubble on the tip")
+        XCTAssertTrue(app.staticTexts["map-bubble-subject"].waitFast(timeout: 10), "no bubble on the tip")
         capture(.commitBubbleAndDetail, window)
 
         // 09: its changes window, then closed.
@@ -175,7 +175,7 @@ class Spike0638TourSupport: XCTestCase {
         tipRow.doubleClick()
         let changesWindow = app.windows.matching(NSPredicate(
             format: "title CONTAINS %@", TourFixture.tipSubject)).firstMatch
-        if changesWindow.waitForExistence(timeout: 30) {
+        if changesWindow.waitFast(timeout: 30) {
             capture(.commitChangesWindow, changesWindow)
             changesWindow.typeKey("w", modifierFlags: .command)
             XCTAssertTrue(app.waitUntilDisappears(changesWindow, timeout: 10), "⌘W left the changes window open")
@@ -187,13 +187,13 @@ class Spike0638TourSupport: XCTestCase {
         // 10: Fixup with Parent from the bubble folds the tip into its parent.
         app.selectHistoryRow(subject: TourFixture.tipSubject)
         let fixup = window.buttons["map-bubble-fixupIntoParent"]
-        XCTAssertTrue(fixup.waitForExistence(timeout: 10), "the bubble has no Fixup button")
+        XCTAssertTrue(fixup.waitFast(timeout: 10), "the bubble has no Fixup button")
         fixup.click()
         XCTAssertTrue(
             repo.wait { repo.oid("HEAD") != tip && repo.parents(of: "HEAD") == [grandparent] },
             "the fixup never landed")
         XCTAssertEqual(repo.message(of: "HEAD"), TourFixture.addSubject, "the fixup did not keep the parent's message")
-        XCTAssertTrue(app.historyRows(containing: TourFixture.addSubject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.historyRows(containing: TourFixture.addSubject).firstMatch.waitFast(timeout: 30),
                       "the map never showed the folded commit")
         // #0675: git lands the fold before the app reloads, and the parent's
         // row was on the map before the fold — the Dark tour captured
@@ -204,7 +204,7 @@ class Spike0638TourSupport: XCTestCase {
                       "“Folding into parent…” never cleared")
         let undoFixup = app.buttons.matching(NSPredicate(
             format: "identifier == %@ AND label == %@", "toolbar-undo", "Undo Fixup")).firstMatch
-        XCTAssertTrue(undoFixup.waitForExistence(timeout: 30), "the toolbar Undo never read “Undo Fixup”")
+        XCTAssertTrue(undoFixup.waitFast(timeout: 30), "the toolbar Undo never read “Undo Fixup”")
         XCTAssertTrue(app.waitUntilDisappears(app.historyRows(containing: TourFixture.tipSubject).firstMatch,
                                               timeout: 30),
                       "the map still shows “\(TourFixture.tipSubject)” after the fold")
@@ -212,11 +212,11 @@ class Spike0638TourSupport: XCTestCase {
 
         // 11: the toolbar's Undo puts both commits back.
         let undo = app.buttons.matching(identifier: "toolbar-undo").firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 30), "the toolbar has no Undo")
+        XCTAssertTrue(undo.waitFast(timeout: 30), "the toolbar has no Undo")
         undo.click()
         XCTAssertTrue(repo.wait { repo.oid("HEAD") == tip && repo.oid("HEAD~1") == parent },
                       "Undo did not restore the tip")
-        XCTAssertTrue(app.historyRows(containing: TourFixture.tipSubject).firstMatch.waitForExistence(timeout: 30),
+        XCTAssertTrue(app.historyRows(containing: TourFixture.tipSubject).firstMatch.waitFast(timeout: 30),
                       "the map never showed the restored tip")
         capture(.mapAfterUndo, window)
 
@@ -225,11 +225,11 @@ class Spike0638TourSupport: XCTestCase {
         app.chooseCommitMenuItem("Merge into Current Branch")
         XCTAssertTrue(repo.wait { repo.isMidMerge() }, "no merge in progress: MERGE_HEAD never appeared")
         XCTAssertEqual(repo.conflictedPaths(), ["TOUR.md"])
-        XCTAssertTrue(app.staticTexts["Couldn’t Merge Branch"].waitForExistence(timeout: 30),
+        XCTAssertTrue(app.staticTexts["Couldn’t Merge Branch"].waitFast(timeout: 30),
                       "no “Couldn’t Merge Branch” alert")
         capture(.conflictAlert, window)
         app.dismissAlert()
-        XCTAssertTrue(app.windowButton("Abort").waitForExistence(timeout: 30), "the header shows no Abort")
+        XCTAssertTrue(app.windowButton("Abort").waitFast(timeout: 30), "the header shows no Abort")
         capture(.conflictHeader, window)
 
         XCTAssertEqual(captured, Screen.allCases, "the tour skipped or reordered a screen")
@@ -243,7 +243,7 @@ class Spike0638TourSupport: XCTestCase {
             NSPredicate(format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
         let header = sidebar.cells.containing(NSPredicate(format: "label == %@", title)).firstMatch
         let disclosure = header.disclosureTriangles.firstMatch
-        guard disclosure.waitForExistence(timeout: 10) else {
+        guard disclosure.waitFast(timeout: 10) else {
             XCTFail("the sidebar's \(title) section has no disclosure control")
             return
         }

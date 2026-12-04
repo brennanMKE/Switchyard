@@ -20,18 +20,18 @@ final class Spike0573RecoverWindowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithFixtureRepository()
         let header = app.header(beginningWith: "On branch \(UITestFixture.branch)")
-        XCTAssertTrue(header.waitForExistence(timeout: 30), "the fixture did not open")
+        XCTAssertTrue(header.waitFast(timeout: 30), "the fixture did not open")
 
         let repo = UITestFixture.repositoryPath
         let moved = repo + "-moved"
         try FileManager.default.moveItem(atPath: repo, toPath: moved)
         deactivateAndReturn(app)
-        XCTAssertTrue(app.text(containing: "Couldn't open").waitForExistence(timeout: 30),
+        XCTAssertTrue(app.text(containing: "Couldn't open").waitFast(timeout: 30),
                       "the refresh did not notice the repository was gone")
 
         try FileManager.default.moveItem(atPath: moved, toPath: repo)
         deactivateAndReturn(app)
-        XCTAssertTrue(header.waitForExistence(timeout: 30),
+        XCTAssertTrue(header.waitFast(timeout: 30),
                       "the window stayed on Couldn't open after the repository came back")
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "0573-recovered"

@@ -20,17 +20,17 @@ class Spike0639DiffTintSupport: XCTestCase {
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
 
         let code = app.changesRow(UITestDiffOptionsFixture.code, staged: false)
-        XCTAssertTrue(code.waitForExistence(timeout: 30), "code.txt is not listed")
+        XCTAssertTrue(code.waitFast(timeout: 30), "code.txt is not listed")
         code.click()
         // The hunk's first edit: `foo();` (old line 12) became `if ready {`
         // (new line 12).
         let added = app.staticTexts["+if ready {"]
         let removed = app.staticTexts["-foo();"]
-        XCTAssertTrue(added.waitForExistence(timeout: 30), "the diff does not show the addition")
+        XCTAssertTrue(added.waitFast(timeout: 30), "the diff does not show the addition")
         XCTAssertTrue(removed.exists, "the diff does not show the removal")
         let gutters = app.staticTexts.matching(identifier: "diff-line-numbers")
         func gutter(_ reads: String) -> XCUIElement {

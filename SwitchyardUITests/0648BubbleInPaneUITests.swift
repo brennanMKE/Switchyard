@@ -18,11 +18,11 @@ class Spike0648BubbleInPaneSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestMapFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let subject = app.staticTexts["map-bubble-subject"]
         app.selectHistoryRow(subject: UITestMapFixture.mainTip)
-        XCTAssertTrue(subject.waitForExistence(timeout: 10), "selecting main's tip showed no bubble")
+        XCTAssertTrue(subject.waitFast(timeout: 10), "selecting main's tip showed no bubble")
         let bubble = bubbleElement(in: app)
         XCTAssertTrue(bubble.exists, "the bubble has no “map-bubble” element")
         let pane = app.scrollViews.containing(.staticText, identifier: "map-bubble-subject").firstMatch
@@ -44,7 +44,7 @@ class Spike0648BubbleInPaneSupport: XCTestCase {
     @MainActor
     func bubbleElement(in app: XCUIApplication) -> XCUIElement {
         let group = app.groups["map-bubble"]
-        if group.waitForExistence(timeout: 5) { return group }
+        if group.waitFast(timeout: 5) { return group }
         return app.otherElements["map-bubble"]
     }
 

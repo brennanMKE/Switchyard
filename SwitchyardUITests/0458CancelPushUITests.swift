@@ -8,12 +8,12 @@ final class Spike0458CancelPushUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithRemoteFixture(UITestRemoteFixture.slowPushRepository)
         let ahead = "1 ahead of \(UITestRemoteFixture.upstream)"
-        XCTAssertTrue(app.text(containing: ahead).waitForExistence(timeout: 30), "the fixture is not 1 ahead")
+        XCTAssertTrue(app.text(containing: ahead).waitFast(timeout: 30), "the fixture is not 1 ahead")
 
         app.remoteButton("push").click()
-        XCTAssertTrue(app.text(containing: "Pushing…").waitForExistence(timeout: 10), "no Pushing… progress line")
+        XCTAssertTrue(app.text(containing: "Pushing…").waitFast(timeout: 10), "no Pushing… progress line")
         let cancel = app.buttons.matching(identifier: "remote-cancel").firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "no Cancel button beside Pushing…")
+        XCTAssertTrue(cancel.waitFast(timeout: 10), "no Cancel button beside Pushing…")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "remote-pushing-cancel"

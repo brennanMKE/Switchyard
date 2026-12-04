@@ -9,7 +9,7 @@ final class Spike0400GraphScreenshotUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchWithFixtureRepository()
         let row = app.historyRows(containing: UITestFixture.tipSubject).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "the graph did not load")
+        XCTAssertTrue(row.waitFast(timeout: 30), "the graph did not load")
 
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.name = "graph"

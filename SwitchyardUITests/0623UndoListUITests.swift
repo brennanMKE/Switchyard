@@ -19,10 +19,10 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path("fixup"), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         let list = app.descendants(matching: .any).matching(identifier: "toolbar-undo-list").firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 30), "the toolbar has no undo list beside Undo")
+        XCTAssertTrue(list.waitFast(timeout: 30), "the toolbar has no undo list beside Undo")
 
         // Two folds, each waited for in git before the next.
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
@@ -41,7 +41,7 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         // the second fold folded "stack split", the first "stack tip".
         let newest = app.menuItems["Fixup “\(HistoryFixture.stackSplit)” · just now · you"]
         let older = app.menuItems["Fixup “\(HistoryFixture.stackTip)” · just now · you — Undo 2 steps"]
-        XCTAssertTrue(newest.waitForExistence(timeout: 10),
+        XCTAssertTrue(newest.waitFast(timeout: 10),
                       "the list has no newest Fixup row; items: \(app.menuItems.allElementsBoundByIndex.map(\.title))")
         XCTAssertTrue(older.exists,
                       "the list has no “Undo 2 steps” row; items: \(app.menuItems.allElementsBoundByIndex.map(\.title))")
@@ -50,7 +50,7 @@ class Spike0623UndoListSupport: Spike0613ToolbarUndoSupport {
         older.click()
         // #0624: a row opens "Undo 2 Steps will…"; its Undo button runs the walk.
         let confirm = app.buttons["undo-preview-confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "choosing the row opened no preview")
+        XCTAssertTrue(confirm.waitFast(timeout: 10), "choosing the row opened no preview")
         XCTAssertEqual(confirm.label, "Undo 2 Steps")
         XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isEnabled == true"), object: confirm)], timeout: 30) == .completed,

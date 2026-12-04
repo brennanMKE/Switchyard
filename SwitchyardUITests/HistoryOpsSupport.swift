@@ -40,7 +40,7 @@ extension XCUIApplication {
         launch()
         let tree = debugDescription
         XCTAssertTrue(
-            windows.firstMatch.waitForExistence(timeout: 60),
+            windows.firstMatch.waitFast(timeout: 60),
             "The app launched but opened no window within 60 s — its element " +
             "tree starts with: \(String(tree.prefix(1200)))",
             file: #filePath, line: #line)
@@ -86,7 +86,7 @@ extension XCUIApplication {
         while true {
             menuBars.menuBarItems[menu].click()
             let item = menuBars.menuItems[title]
-            guard item.waitForExistence(timeout: 10) else {
+            guard item.waitFast(timeout: 10) else {
                 let offered = offeredPrefix.map { prefix in
                     "; it offers \(menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", prefix)).allElementsBoundByIndex.map(\.title))"
                 } ?? ""
@@ -129,7 +129,7 @@ extension XCUIApplication {
     func dismissAlert(file: StaticString = #filePath, line: UInt = #line) {
         let alert = sheets.firstMatch
         let ok = alert.buttons["OK"]
-        XCTAssertTrue(ok.waitForExistence(timeout: 10), "the alert has no OK button", file: file, line: line)
+        XCTAssertTrue(ok.waitFast(timeout: 10), "the alert has no OK button", file: file, line: line)
         ok.click()
         XCTAssertTrue(waitUntilDisappears(alert, timeout: 10), "the alert stayed open after OK",
                       file: file, line: line)

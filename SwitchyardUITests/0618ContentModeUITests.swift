@@ -24,41 +24,41 @@ class Spike0618ContentModeSupport: XCTestCase {
         app.launchArguments = ["-uiTestRepository", UITestMapFixture.repositoryPath, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
         let appearance = dark ? "dark" : "light"
         let window = app.windows.firstMatch
 
         let mapRow = window.buttons["sidebar-map"]
         let commitRow = window.buttons["sidebar-commit"]
-        XCTAssertTrue(mapRow.waitForExistence(timeout: 30), "the sidebar has no Map row")
+        XCTAssertTrue(mapRow.waitFast(timeout: 30), "the sidebar has no Map row")
         XCTAssertTrue(commitRow.exists, "the sidebar has no Commit row")
         XCTAssertTrue(mapRow.isSelected, "the window did not open on the map")
 
         let badge = window.staticTexts["sidebar-commit-badge"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 30), "the Commit row has no badge")
+        XCTAssertTrue(badge.waitFast(timeout: 30), "the Commit row has no badge")
         XCTAssertEqual(text(badge), "1", "the badge does not count the one untracked file")
 
         // Select a commit on the map and note where its bubble sits.
         let bubble = app.staticTexts["map-bubble-subject"]
         app.selectHistoryRow(subject: UITestMapFixture.mainTip)
-        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "selecting main's tip showed no bubble")
+        XCTAssertTrue(bubble.waitFast(timeout: 10), "selecting main's tip showed no bubble")
         let bubbleFrame = bubble.frame
         app.keepScreenshot("0618-map-\(appearance)", in: self)
 
         // ⌘2 shows the Commit view and hides the map.
         let message = window.textViews["commit-message"]
         app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(message.waitForExistence(timeout: 10), "⌘2 did not show the Commit view")
+        XCTAssertTrue(message.waitFast(timeout: 10), "⌘2 did not show the Commit view")
         XCTAssertTrue(commitRow.isSelected, "⌘2 did not select the Commit row")
         XCTAssertFalse(mapRow.isSelected, "the Map row is still selected in Commit")
         XCTAssertTrue(waitForGone(bubble), "the map still shows beside the Commit view")
-        XCTAssertTrue(app.changesRow("0618-badge.txt", staged: false).waitForExistence(timeout: 10),
+        XCTAssertTrue(app.changesRow("0618-badge.txt", staged: false).waitFast(timeout: 10),
                       "the Commit view does not list the untracked file")
         app.keepScreenshot("0618-commit-\(appearance)", in: self)
 
         // ⌘1 returns to the map: same selection, same scroll position.
         app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "⌘1 did not show the map")
+        XCTAssertTrue(bubble.waitFast(timeout: 10), "⌘1 did not show the map")
         XCTAssertTrue(waitForGone(message), "the Commit view still shows on the map")
         XCTAssertTrue(mapRow.isSelected, "⌘1 did not select the Map row")
         XCTAssertEqual(text(bubble), UITestMapFixture.mainTip, "the map lost its selection")
@@ -66,9 +66,9 @@ class Spike0618ContentModeSupport: XCTestCase {
 
         // The sidebar rows switch too.
         commitRow.click()
-        XCTAssertTrue(message.waitForExistence(timeout: 10), "the Commit row did not show the Commit view")
+        XCTAssertTrue(message.waitFast(timeout: 10), "the Commit row did not show the Commit view")
         mapRow.click()
-        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "the Map row did not show the map")
+        XCTAssertTrue(bubble.waitFast(timeout: 10), "the Map row did not show the map")
         XCTAssertEqual(text(bubble), UITestMapFixture.mainTip, "the Map row lost the selection")
         XCTAssertEqual(bubble.frame, bubbleFrame, "the Map row lost the scroll position")
     }

@@ -29,10 +29,10 @@ class MergeIntoCurrentBranchSpike: XCTestCase {
         app.selectHistoryRow(subject: UITestMergeFixture.docsSubject)
         app.menuBars.menuBarItems["Commit"].click()
         let merge = app.menuBars.menuItems["Merge into Current Branch"]
-        XCTAssertTrue(merge.waitForExistence(timeout: 10), "the Commit menu has no Merge into Current Branch")
+        XCTAssertTrue(merge.waitFast(timeout: 10), "the Commit menu has no Merge into Current Branch")
         merge.click()
         let mergeRow = app.historyRows(containing: UITestMergeFixture.mergeSubject).firstMatch
-        XCTAssertTrue(mergeRow.waitForExistence(timeout: 30), "Merge into Current Branch wrote no merge commit")
+        XCTAssertTrue(mergeRow.waitFast(timeout: 30), "Merge into Current Branch wrote no merge commit")
 
         // Git: a merge of the old HEAD and docs2's tip, holding docs.md.
         let parents = UITestGit.run(["rev-list", "--parents", "-n", "1", "HEAD"], in: repo)
@@ -54,7 +54,7 @@ class MergeIntoCurrentBranchSpike: XCTestCase {
 
         // The window: the merge commit is selected and lists docs.md.
         let listed = app.staticTexts.matching(identifier: "commit-file-\(UITestMergeFixture.file)").firstMatch
-        XCTAssertTrue(listed.waitForExistence(timeout: 30),
+        XCTAssertTrue(listed.waitFast(timeout: 30),
                       "the Detail pane lists no docs.md for the merge commit — the report's “no file change”")
         let merged = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         merged.name = "0578-\(shape)-merged"
@@ -64,7 +64,7 @@ class MergeIntoCurrentBranchSpike: XCTestCase {
         // Undo: one journal step back to the pre-merge state.
         app.menuBars.menuBarItems["Edit"].click()
         let undo = app.menuBars.menuItems["Undo Merge"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "the Edit menu offers no Undo Merge")
+        XCTAssertTrue(undo.waitFast(timeout: 10), "the Edit menu offers no Undo Merge")
         undo.click()
         XCTAssertTrue(app.waitUntilDisappears(mergeRow, timeout: 30), "Undo Merge left the merge commit in History")
         XCTAssertEqual(UITestGit.run(["rev-parse", "HEAD"], in: repo).trimmed, before,

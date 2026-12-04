@@ -31,7 +31,7 @@ class Spike0616RepeatFixupSupport: Spike0606CommitBubbleSupport {
         app.launchArguments = ["-uiTestRepository", HistoryFixture.path(copy), "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
         app.launch()
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 60), "the app opened no window")
+        XCTAssertTrue(app.windows.firstMatch.waitFast(timeout: 60), "the app opened no window")
 
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
         let subject = app.staticTexts["map-bubble-subject"]
