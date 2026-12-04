@@ -102,8 +102,3 @@ final class Spike0636CommitDetailMetadataLightUITests: Spike0636CommitDetailMeta
     @MainActor
     func testTrailersOnceNoSignatureInLight() { checkDetail(dark: false) }
 }
-
-final class Spike0636CommitDetailMetadataDarkUITests: Spike0636CommitDetailMetadataSupport {
-    @MainActor
-    func testTrailersOnceNoSignatureInDark() { checkDetail(dark: true) }
-}

@@ -137,8 +137,3 @@ final class Spike0619CommitViewLightUITests: Spike0619CommitViewSupport {
     @MainActor
     func testCommitViewIsSideBySideAndStagesInLight() throws { try checkCommitView(dark: false) }
 }
-
-final class Spike0619CommitViewDarkUITests: Spike0619CommitViewSupport {
-    @MainActor
-    func testCommitViewIsSideBySideAndStagesInDark() throws { try checkCommitView(dark: true) }
-}

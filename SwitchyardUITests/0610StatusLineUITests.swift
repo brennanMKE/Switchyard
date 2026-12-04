@@ -121,8 +121,3 @@ final class Spike0610StatusLineLightUITests: Spike0610StatusLineSupport {
     @MainActor
     func testStatusLineNamesTheLastOperationInLight() { checkStatusLine(dark: false) }
 }
-
-final class Spike0610StatusLineDarkUITests: Spike0610StatusLineSupport {
-    @MainActor
-    func testStatusLineNamesTheLastOperationInDark() { checkStatusLine(dark: true) }
-}

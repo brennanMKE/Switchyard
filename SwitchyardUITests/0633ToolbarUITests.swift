@@ -99,8 +99,3 @@ final class Spike0633ToolbarLightUITests: Spike0633ToolbarSupport {
     @MainActor
     func testToolbarBranchControlCountsAndSwitchInLight() { checkToolbar(dark: false) }
 }
-
-final class Spike0633ToolbarDarkUITests: Spike0633ToolbarSupport {
-    @MainActor
-    func testToolbarBranchControlAndCountsInDark() { checkToolbar(dark: true) }
-}

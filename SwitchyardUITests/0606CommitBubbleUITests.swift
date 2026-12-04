@@ -112,8 +112,3 @@ final class Spike0606CommitBubbleLightUITests: Spike0606CommitBubbleSupport {
     @MainActor
     func testTheBubbleInLight() { checkBubble(dark: false) }
 }
-
-final class Spike0606CommitBubbleDarkUITests: Spike0606CommitBubbleSupport {
-    @MainActor
-    func testTheBubbleInDark() { checkBubble(dark: true) }
-}

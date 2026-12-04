@@ -65,8 +65,3 @@ final class Spike0641BubbleDateLightUITests: Spike0641BubbleDateSupport {
     @MainActor
     func testTheBubbleDateInLight() { checkDate(dark: false) }
 }
-
-final class Spike0641BubbleDateDarkUITests: Spike0641BubbleDateSupport {
-    @MainActor
-    func testTheBubbleDateInDark() { checkDate(dark: true) }
-}

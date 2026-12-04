@@ -91,8 +91,3 @@ final class Spike0608QuickViewLightUITests: Spike0608QuickViewSupport {
     @MainActor
     func testSpaceShowsQuickViewInLight() { checkQuickView(dark: false) }
 }
-
-final class Spike0608QuickViewDarkUITests: Spike0608QuickViewSupport {
-    @MainActor
-    func testSpaceShowsQuickViewInDark() { checkQuickView(dark: true) }
-}

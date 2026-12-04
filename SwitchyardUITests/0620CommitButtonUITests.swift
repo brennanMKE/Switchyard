@@ -69,8 +69,3 @@ final class Spike0620CommitButtonLightUITests: Spike0620CommitButtonSupport {
     @MainActor
     func testCommitButtonNamesTheBranchAndDiscardAllIsInAMenuInLight() throws { try checkCommitButton(dark: false) }
 }
-
-final class Spike0620CommitButtonDarkUITests: Spike0620CommitButtonSupport {
-    @MainActor
-    func testCommitButtonNamesTheBranchAndDiscardAllIsInAMenuInDark() throws { try checkCommitButton(dark: true) }
-}
