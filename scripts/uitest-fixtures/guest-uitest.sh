@@ -60,6 +60,13 @@ case "$cmd" in
     pkill -9 -x 'System Settings'
     pkill -9 -f 'SwitchyardUITests-Runner'
     defaults delete "$APP_ID" >/dev/null 2>&1
+    # #0677 round 2, the launch-count quirk's cause (measured 2026-12-04):
+    # XCUITest kills the app, AppKit keeps restorable "crash" state through
+    # talagentd (it survived this reset's delete of ~/Library/Saved
+    # Application State), and the next launch logs hasPersistentStateToRestore=1, restores
+    # nothing (the WindowGroup has .restorationBehavior(.disabled)) and so
+    # opens no window. Ignoring persisted state makes every launch a fresh one.
+    defaults write "$APP_ID" ApplePersistenceIgnoreState -bool YES
     rm -rf "$HOME/Library/Saved Application State/$APP_ID.savedState"
     rm -rf "$HOME/Library/Saved Application State/com.apple.systempreferences.savedState"
     rm -rf "$HOME/.local/state/switchyard"
@@ -95,13 +102,14 @@ case "$cmd" in
     # Diagnostics only: never fails the class.
     {
       for root in "$HOME" "$(getconf DARWIN_USER_DIR)"; do
-        find "$root" -xdev -newer "$out/.started" \
+        find "$root" -xdev \
           \( -path "$HOME/src" -o -path "$RESULTS_ROOT" -o -path "$PRISTINE" -o -path "$HOME/uitest-*" \
-             -o -path "$HOME/Library/Developer" \) -prune -o -print 2>/dev/null | head -400
+             -o -path "$HOME/Library/Developer" \) -prune -o -newer "$out/.started" -print 2>/dev/null | head -400
       done
     } > "$out/home-changes-$label.txt"
     ps -axo pid,etime,comm | grep -iE 'switchyard|system settings|xctest|testmanagerd|notificationcenter' \
       | grep -v grep > "$out/processes-$label.txt"
+    ls -la "$HOME/Library/Saved Application State" >> "$out/processes-$label.txt" 2>&1
     exit $rc
     ;;
   discard)
