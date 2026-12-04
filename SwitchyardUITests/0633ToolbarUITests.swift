@@ -83,15 +83,12 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
     @MainActor
     func waitForText(_ element: XCUIElement, _ text: String) -> Bool {
         let matches = NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@", text, text)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)],
-                                timeout: 30) == .completed
+        return pollUntil(timeout: 30) { matches.evaluate(with: element) }
     }
 
     @MainActor
     func waitForEnabled(_ element: XCUIElement) -> Bool {
-        let enabled = NSPredicate(format: "isEnabled == true")
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: element)],
-                                timeout: 30) == .completed
+        pollUntil(timeout: 30) { element.isEnabled }
     }
 }
 

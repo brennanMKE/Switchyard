@@ -49,10 +49,8 @@ class Spike0616RepeatFixupSupport: Spike0606CommitBubbleSupport {
                     && repo.oid("stack~\(3 - step)") == base },
                 "fold \(step + 1) never landed on “\(survivor)” — before:\n\(beforeGraph)\nafter:\n\(repo.graph("stack"))")
             landed.append(repo.oid("stack"))
-            let followed = NSPredicate { _, _ in self.text(subject) == survivor }
-            XCTAssertEqual(
-                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: followed, object: nil)], timeout: 15),
-                .completed,
+            XCTAssertTrue(
+                pollUntil(timeout: 15) { self.text(subject) == survivor },
                 "after fold \(step + 1) the bubble names “\(self.text(subject))”, not the folded “\(survivor)”")
             XCTAssertTrue(subject.isHittable, "after fold \(step + 1) the folded commit's bubble is not in view")
         }

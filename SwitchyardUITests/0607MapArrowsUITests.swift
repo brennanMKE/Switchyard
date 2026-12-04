@@ -68,9 +68,7 @@ class Spike0607MapArrowsSupport: XCTestCase {
     /// Waits until the bubble's subject reads `expected`.
     @MainActor
     func waitForSubject(_ subject: XCUIElement, _ expected: String) -> Bool {
-        let matches = NSPredicate { _, _ in self.text(subject) == expected }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { self.text(subject) == expected }
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.

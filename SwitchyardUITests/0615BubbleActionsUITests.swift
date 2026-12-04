@@ -55,9 +55,8 @@ class Spike0615BubbleActionsSupport: Spike0606CommitBubbleSupport {
         // The tip: every rewrite button is enabled.
         app.selectHistoryRow(subject: HistoryFixture.stackTip)
         let subject = app.staticTexts["map-bubble-subject"]
-        let followed = NSPredicate { _, _ in self.text(subject) == HistoryFixture.stackTip }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: followed, object: nil)],
-                                        timeout: 10), .completed, "the bubble does not name “stack tip”")
+        XCTAssertTrue(pollUntil(timeout: 10) { self.text(subject) == HistoryFixture.stackTip },
+                      "the bubble does not name “stack tip”")
         XCTAssertTrue(squashButton.isEnabled, "Squash is disabled on the tip")
 
         // Light or Dark: the bubble's background follows the appearance,

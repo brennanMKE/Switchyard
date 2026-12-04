@@ -66,16 +66,12 @@ class Spike0608QuickViewSupport: XCTestCase {
 
     @MainActor
     func waitForText(_ element: XCUIElement, _ expected: String) -> Bool {
-        let matches = NSPredicate { _, _ in self.text(element) == expected }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { self.text(element) == expected }
     }
 
     @MainActor
     func waitForGone(_ element: XCUIElement) -> Bool {
-        let gone = NSPredicate { _, _ in !element.exists }
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)],
-                                timeout: 10) == .completed
+        pollUntil(timeout: 10) { !element.exists }
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.

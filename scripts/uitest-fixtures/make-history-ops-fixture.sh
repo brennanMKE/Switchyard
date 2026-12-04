@@ -15,8 +15,8 @@
 #   <dir>/edit-message  <dir>/split                              -> on stack
 #   <dir>/bubble-fixup  <dir>/key-fixup                          -> on stack (#0615)
 #   <dir>/repeat-fixup-menu  <dir>/repeat-fixup-key              -> on stack (#0616)
-#   <dir>/fixup-preview-light  <dir>/fixup-preview-dark          -> on stack (#0626)
-#   <dir>/absorb-light  <dir>/absorb-dark                        -> on stack, with
+#   <dir>/fixup-preview-light                                    -> on stack (#0626)
+#   <dir>/absorb-light                                           -> on stack, with
 #                   s1.txt ("stack one"'s file) changed to "one absorbed"
 #                   and staged (#0628)
 #
@@ -124,7 +124,7 @@ for spec in merge-ff:main merge-true:main merge-conflict:main cherry-pick:main \
             squash:stack fixup:stack swap:stack delete:stack edit-message:stack split:stack \
             bubble-fixup:stack key-fixup:stack \
             repeat-fixup-menu:stack repeat-fixup-key:stack \
-            fixup-preview-light:stack fixup-preview-dark:stack; do
+            fixup-preview-light:stack; do
   name="${spec%%:*}"
   branch="${spec#*:}"
   cp -R base "$name"
@@ -133,7 +133,7 @@ done
 
 # #0628: Fix Up into Earlier Commits… needs a staged change whose lines one
 # earlier commit last touched — s1.txt's only line, from "stack one".
-for name in absorb-light absorb-dark; do
+for name in absorb-light; do
   cp -R base "$name"
   git -C "$name" switch -q stack
   print -r -- "one absorbed" > "$name/s1.txt"

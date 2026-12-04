@@ -102,9 +102,8 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
         XCTAssertTrue(heading.waitFast(timeout: 10), "choosing the row opened no preview",
                       file: file, line: line)
         XCTAssertEqual(text(heading), "Undo Fixup will…", file: file, line: line)
-        let loaded = NSPredicate(format: "count > 0")
         let lines = app.staticTexts.matching(identifier: "undo-preview-line")
-        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: loaded, object: lines)], timeout: 30)
+        _ = pollUntil(timeout: 30) { lines.count > 0 }
         return app.popovers.firstMatch
     }
 
@@ -120,8 +119,7 @@ class Spike0624UndoPreviewSupport: Spike0613ToolbarUndoSupport {
 
     @MainActor
     func waitForEnabled(_ element: XCUIElement) -> Bool {
-        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"),
-                                                          object: element)], timeout: 30) == .completed
+        pollUntil(timeout: 30) { element.isEnabled }
     }
 
     /// The whole screen — a popover is its own window, outside the

@@ -72,10 +72,8 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         firstLink.click()
         let node = app.historyRows(containing: UITestBlameFixture.firstSubject).firstMatch
         XCTAssertTrue(node.waitFast(timeout: 30), "no History row for the first commit")
-        let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: node)
-        wait(for: [selected], timeout: 30)
-        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: path)
-        wait(for: [closed], timeout: 30)
+        XCTAssertTrue(pollUntil(timeout: 30) { node.isSelected }, "the first commit's History row never selected")
+        XCTAssertTrue(pollUntil(timeout: 30) { !path.exists }, "the inspector did not close")
         let headline = app.staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@",
             UITestBlameFixture.firstSubject, UITestBlameFixture.firstSubject)).firstMatch
