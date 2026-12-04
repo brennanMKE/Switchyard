@@ -8,11 +8,11 @@
 # class, each with the branch that spike needs checked out:
 #
 #   <dir>/merge-ff  <dir>/merge-true  <dir>/merge-conflict  <dir>/cherry-pick
-#   <dir>/revert    <dir>/set-tip     <dir>/refs                 -> on main
+#   <dir>/main-ops (#0684's main chain)                          -> on main
 #   <dir>/rebase                                                 -> on rebase-topic
 #   <dir>/rebase-conflict                                        -> on clash-topic
-#   <dir>/squash  <dir>/fixup  <dir>/swap  <dir>/delete
-#   <dir>/edit-message  <dir>/split                              -> on stack
+#   <dir>/squash  <dir>/fixup                                    -> on stack
+#   <dir>/stack-ops (#0684's stack chain)                        -> on stack
 #   <dir>/bubble-fixup  <dir>/key-fixup                          -> on stack (#0615)
 #   <dir>/repeat-fixup-menu  <dir>/repeat-fixup-key              -> on stack (#0616)
 #   <dir>/fixup-preview-light                                    -> on stack (#0626)
@@ -118,10 +118,9 @@ commit "stack tip" s4.txt "tip"
 git switch -q main
 
 cd "$dir"
-for spec in merge-ff:main merge-true:main merge-conflict:main cherry-pick:main \
-            revert:main set-tip:main refs:main \
+for spec in merge-ff:main merge-true:main merge-conflict:main cherry-pick:main main-ops:main \
             rebase:rebase-topic rebase-conflict:clash-topic \
-            squash:stack fixup:stack swap:stack delete:stack edit-message:stack split:stack \
+            squash:stack fixup:stack stack-ops:stack \
             bubble-fixup:stack key-fixup:stack \
             repeat-fixup-menu:stack repeat-fixup-key:stack \
             fixup-preview-light:stack; do

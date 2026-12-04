@@ -121,20 +121,20 @@ cleaned tests-fail
 print -r -- "case 5: #0677/#0681 -- every selected class runs in ONE clone, built once, in batches of 20"
 run_case one-vm history
 check one-vm "script exits 0 (rc=$RC)" '(( RC == 0 ))'
-check one-vm "exactly one clone for 33 classes" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
+check one-vm "exactly one clone for 24 classes" '[[ "$(grep -c "^tart clone " "$LOG")" == 1 ]]'
 check one-vm "exactly one boot" '[[ "$(grep -c "^tart run " "$LOG")" == 1 ]]'
 check one-vm "build-for-testing exactly once" '[[ "$(grep -c "build-for-testing" "$LOG")" == 1 ]]'
-check one-vm "2 test-without-building runs for 33 classes (20+13)" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 2 ]]'
+check one-vm "2 test-without-building runs for 24 classes (20+4)" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 2 ]]'
 check one-vm "no per-class run, so no SmokeUITests" '! grep -q "guest-uitest.sh run-class" "$LOG"'
 check one-vm "a reset and an arm before each batch" '[[ "$(grep -c "guest-uitest.sh reset .* && zsh [^ ]*guest-uitest.sh arm " "$LOG")" == 2 ]]'
-check one-vm "every class reported passed once" '[[ "$(grep -c "^Test Case .* passed" "$OUT")" == 33 ]]'
+check one-vm "every class reported passed once" '[[ "$(grep -c "^Test Case .* passed" "$OUT")" == 24 ]]'
 check one-vm "batch results under batch-01..02" '[[ "$(grep -oE "results/batch-0[1-2] " "$LOG" | sort -u | grep -c .)" == 2 ]]'
 check one-vm "fixtures generated once" '[[ "$(grep -c "make-map-fixture" "$LOG")" == 1 ]]'
 cleaned one-vm
 
 print -r -- "case 5b: #0681 -- UITEST_BATCH_SIZE sets the batch size"
 UITEST_BATCH_SIZE=50 run_case size history
-check size "one test-without-building for 33 classes" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 1 ]]'
+check size "one test-without-building for 24 classes" '[[ "$(grep -c "guest-uitest.sh run-batch" "$LOG")" == 1 ]]'
 cleaned size
 
 print -r -- "case 5c: #0681 -- a batch that dies after its first class reports every other class failed"

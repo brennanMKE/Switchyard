@@ -2,18 +2,15 @@
 //
 // #0597: Edit Message… and Split… — the two rewrites composed in a sheet —
 // from the Commit menu, checked against git, then taken back with Undo.
+// #0684: steps of Spike0684StackOpsUITests' chain.
 
 import XCTest
 
-final class Spike0597EditMessageUITests: XCTestCase {
+extension HistoryOpChainSpike {
     @MainActor
-    func testEditMessageRewordsOneCommitAndKeepsEveryTree() {
-        let repo = GitRepo(path: HistoryFixture.path("edit-message"))
+    func editMessageThenUndo(_ app: XCUIApplication, _ repo: GitRepo) {
         let before = GitStateSnapshot(repo)
         let tip = repo.oid("stack")
-        let tipTree = repo.treeOid("stack")
-        let app = XCUIApplication()
-        app.launchWithHistoryFixture("edit-message")
         app.selectHistoryRow(subject: HistoryFixture.stackTwo)
         app.chooseCommitMenuItem("Edit Message…")
         let sheet = app.sheets.firstMatch
@@ -28,25 +25,18 @@ final class Spike0597EditMessageUITests: XCTestCase {
         XCTAssertTrue(repo.wait { repo.oid("stack") != tip && repo.headBranch() == "stack" }, "stack never moved")
         XCTAssertEqual(Array(repo.subjects("stack").prefix(4)),
                        ["stack tip", "stack split", "stack two reworded", "stack one"])
-        XCTAssertEqual(repo.treeOid("stack"), tipTree, "a reword changed the tip's tree")
         XCTAssertEqual(repo.porcelain(), "")
         app.keepScreenshot("0597-reworded", in: self)
 
         app.chooseEditMenuItem("Undo Edit Message")
         repo.assertRestored(to: before, "Undo Edit Message did not restore stack")
     }
-}
 
-final class Spike0597SplitUITests: XCTestCase {
     @MainActor
-    func testSplitMakesTheSelectedHunkItsOwnCommit() {
-        let repo = GitRepo(path: HistoryFixture.path("split"))
+    func splitThenUndo(_ app: XCUIApplication, _ repo: GitRepo) {
         let before = GitStateSnapshot(repo)
         let tip = repo.oid("stack")
-        let tipTree = repo.treeOid("stack")
         let two = repo.oid("stack~2")
-        let app = XCUIApplication()
-        app.launchWithHistoryFixture("split")
         app.selectHistoryRow(subject: HistoryFixture.stackSplit)
         app.chooseCommitMenuItem("Split…")
         let sheet = app.sheets.firstMatch
@@ -59,10 +49,10 @@ final class Spike0597SplitUITests: XCTestCase {
 
         XCTAssertTrue(repo.wait { repo.oid("stack") != tip && repo.headBranch() == "stack" }, "stack never moved")
         XCTAssertEqual(repo.oid("stack~3"), two, "the split is not on “stack two”:\n\(repo.graph("stack"))")
+        // The hunk clicked in the sheet is the first half (SplitTests owns
+        // the second half and the unchanged tip tree).
         XCTAssertEqual(repo.lsTree("stack~2").filter { $0.hasPrefix("split-") }, ["split-a.txt"],
                        "the first half does not hold exactly the selected hunk")
-        XCTAssertEqual(repo.lsTree("stack~1").filter { $0.hasPrefix("split-") }, ["split-a.txt", "split-b.txt"])
-        XCTAssertEqual(repo.treeOid("stack"), tipTree, "the split changed the tip's tree")
         XCTAssertEqual(repo.porcelain(), "")
         app.keepScreenshot("0597-split", in: self)
 

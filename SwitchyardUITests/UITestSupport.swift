@@ -126,13 +126,19 @@ extension XCUIApplication {
             "No History row for “\(subject)” — the fixture repository did not " +
             "load into the real panes (launch hook, engine load, or window).",
             file: file, line: line)
-        row.tap()
         let detailHeadline = staticTexts.matching(NSPredicate(
             format: "value == %@ OR label == %@", subject, subject)).firstMatch
-        XCTAssertTrue(
-            detailHeadline.waitFast(timeout: 30),
-            "Tapping the “\(subject)” row did not select it — the Detail pane " +
-            "never showed the commit, so the menu target below is unbacked.",
+        // #0684: up to three taps, 10 s apart. Straight after an Undo the
+        // History reloads and can replace the row under the first tap (seen
+        // once in four VM runs, #0596), so a tap that selected nothing is
+        // retried on the row as it now is.
+        for _ in 1...3 {
+            historyRows(containing: subject).firstMatch.tap()
+            if detailHeadline.waitFast(timeout: 10) { return }
+        }
+        XCTFail(
+            "Tapping the “\(subject)” row three times did not select it — the " +
+            "Detail pane never showed the commit, so the menu target below is unbacked.",
             file: file, line: line)
     }
 }

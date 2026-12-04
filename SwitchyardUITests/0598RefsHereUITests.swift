@@ -1,18 +1,17 @@
 // 0598RefsHereUITests.swift
 //
 // #0598: Set Branch Tip Here…, Create Branch… and Add Tag… from the Commit
-// menu, checked against git, then taken back with Edit ▸ Undo.
+// menu, checked against git, then taken back with Edit ▸ Undo. #0684: steps
+// of Spike0684MainOpsUITests' chain; createBranchAndTagThenUndo runs last,
+// because its Undos leave the ref they made (#0600, decision 20).
 
 import XCTest
 
-final class Spike0598SetBranchTipUITests: XCTestCase {
+extension HistoryOpChainSpike {
     @MainActor
-    func testSetBranchTipMovesOnlyTheRefAndUndoRestoresIt() {
-        let repo = GitRepo(path: HistoryFixture.path("set-tip"))
+    func setBranchTipThenUndo(_ app: XCUIApplication, _ repo: GitRepo) {
         let before = GitStateSnapshot(repo)
         let shared = repo.oid("main~2")
-        let app = XCUIApplication()
-        app.launchWithHistoryFixture("set-tip")
         app.selectHistoryRow(subject: HistoryFixture.sharedSubject)
         app.chooseCommitMenuItem("Set Branch Tip Here…")
 
@@ -27,17 +26,12 @@ final class Spike0598SetBranchTipUITests: XCTestCase {
         app.chooseEditMenuItem("Undo Set Branch Tip")
         repo.assertRestored(to: before, "Undo Set Branch Tip did not restore main")
     }
-}
 
-final class Spike0598CreateBranchAndTagUITests: XCTestCase {
     @MainActor
-    func testCreateBranchAndAddTagNameTheSelectedCommit() {
-        let repo = GitRepo(path: HistoryFixture.path("refs"))
+    func createBranchAndTagThenUndo(_ app: XCUIApplication, _ repo: GitRepo) {
         let before = GitStateSnapshot(repo)
         let three = repo.oid("main~1")
         let root = repo.oid("main~3")
-        let app = XCUIApplication()
-        app.launchWithHistoryFixture("refs")
 
         app.selectHistoryRow(subject: HistoryFixture.mainThreeSubject)
         app.chooseCommitMenuItem("Create Branch…")
