@@ -40,15 +40,12 @@ extension XCUIApplication {
     /// `-uiTestRepository` and keeps its minimal branch view.
     ///
     /// Launch-count quirk, measured 2026-09-22 in the guest (five runs plus
-    /// a four-launch manual probe): an app instance opens its window on a
-    /// session's first two XCUITest launches and on NO later one — and a
-    /// session whose first launch failed never opens one again. The run
-    /// script therefore runs each class in its own `xcodebuild` invocation
-    /// with the smoke test first (#0677: one VM, a fresh invocation per
-    /// class, the guest rebooted only if the quirk proves per-boot), so the
-    /// real launch below is always the session's second, the shape measured
-    /// to always open its window. Direct launches of the same binary never miss a window, so
-    /// this is an automation-launch property, not an app defect. The wait
+    /// a four-launch manual probe): an app instance opened its window on a
+    /// session's first two XCUITest launches and on NO later one. #0677
+    /// round 2 traced it to AppKit restored state, which the guest reset's
+    /// `ApplePersistenceIgnoreState` ends, so since #0681 many classes share
+    /// one `xcodebuild` invocation with no smoke launch first (BatchReset.swift
+    /// resets the fixtures before each class). The wait
     /// below keeps its own bound and, on failure, puts the app's element
     /// tree into the message so a red run is self-describing.
     @MainActor
