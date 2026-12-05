@@ -92,8 +92,9 @@ class Spike0607MapArrowsSupport: XCTestCase {
     /// #0415: clicking a far branch in the sidebar scrolls its tip into
     /// view. Runs after the walk has come back to main's tip, which left the
     /// map at its origin -- where #0415 started, feature-deep's tip off
-    /// screen. No sidebar click on map-main: `sidebarRow(named:)` finds the
-    /// window subtitle "map-main" first (#0693 round 1, VM), not the row.
+    /// screen. No sidebar click on map-main: the walk back already puts main's
+    /// tip in view. (#0693 round 1 tapped it via `sidebarRow(named:)`, which
+    /// then matched the window subtitle -- fixed by #0695.)
     @MainActor
     func checkSidebarScrolls(_ app: XCUIApplication) {
         let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
