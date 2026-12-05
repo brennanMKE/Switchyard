@@ -272,10 +272,12 @@ public extension JournalCheckpoint {
     /// the journal and make `undo` step through halves of a single action
     /// (guide §11 decision 15).
     ///
-    /// The checkpoint is taken **before** `body` and is not rolled back if
-    /// `body` throws: an entry describing the state before a failed attempt is
-    /// correct and cheap, and removing it would need a second write on the
-    /// error path for no gain.
+    /// The checkpoint is taken **before** `body`. If `body` throws having
+    /// changed nothing (`isUnchanged`), the entry is deleted (#0704): a
+    /// refused write is not a step, and keeping it made the next undo a
+    /// silent no-op. If `body` throws having changed something — a conflicted
+    /// rebase, a hook that edited files — the entry stays, because it is
+    /// what undoes that change.
     ///
     /// **`body` receives a `GitProcess` carrying the entry's id (#0221)**,
     /// scoped to exactly this call: every git subprocess `body` runs through
@@ -362,6 +364,18 @@ public extension JournalCheckpoint {
             recordOutcome(of: entry, in: context, git: git)
             return result
         } catch {
+            // #0704: a body that failed without changing anything — git
+            // refused a commit with nothing staged, a pathspec matched no
+            // file — leaves no entry. Kept, the entry was a no-op step that
+            // the next undo "undid", reporting success while the user's real
+            // last change stayed in place. Checked before `recordOutcome`,
+            // which rewrites the anchor and so would fail `delete`'s guard.
+            // A failed check keeps the entry: an extra no-op step is the
+            // pre-#0704 behaviour, never a lost one.
+            if (try? isUnchanged(since: entry, in: context, git: git)) == true {
+                try? JournalAnchor.delete(entry, in: context, git: git)
+                throw error
+            }
             // #0622: a body that throws has still left the worktree in some
             // state — a conflicted rebase, or exactly as it found it — and
             // that state is what a later undo must compare against.
@@ -386,6 +400,43 @@ public extension JournalCheckpoint {
             }
             throw error
         }
+    }
+
+    /// Whether the repository is exactly as `entry` captured it (#0704):
+    /// refs and `HEAD`, the index, the worktree's tracked and untracked
+    /// files, the stash list and the sequencer, each re-captured and
+    /// compared by oid with the slot the entry recorded. Capture is
+    /// deterministic (#0187), so an unchanged state yields equal oids. Any
+    /// difference — or a slot the entry lacks while the present has the
+    /// piece — answers false.
+    static func isUnchanged(
+        since entry: JournalAnchor.Entry,
+        in context: WorktreeContext,
+        git: GitProcess = GitProcess()
+    ) throws -> Bool {
+        let base = context.topLevel ?? context.gitDir
+        let slots = try JournalRestore.anchoredSlots(of: entry, at: base, git: git)
+        func hash(_ data: Data) throws -> String? {
+            try git.run(["hash-object", "--stdin"], workingDirectory: base,
+                        standardInput: data).lines.first
+        }
+        guard try slots[JournalAnchor.refsTreeEntryName]
+                == hash(RefSnapshot.capture(in: context, git: git).serialized()),
+              try slots[JournalAnchor.stashTreeEntryName]
+                == hash(StashSnapshot.capture(in: context, git: git).serialized()),
+              try slots[JournalAnchor.sequencerTreeEntryName]
+                == SequencerSnapshot.capture(in: context, git: git)?.tree
+        else { return false }
+        switch try IndexSnapshot.capture(in: context, git: git) {
+        case let .tree(oid):
+            guard slots[JournalAnchor.indexTreeEntryName] == oid else { return false }
+        case let .raw(blob):
+            guard slots[JournalAnchor.indexBlobTreeEntryName] == blob else { return false }
+        }
+        guard context.topLevel != nil else { return true }
+        let worktree = try WorktreeSnapshot.capture(in: context, git: git)
+        return slots[JournalAnchor.worktreeCommitTreeEntryName] == worktree.commit
+            && slots[JournalAnchor.untrackedTreeEntryName] == worktree.untrackedTree
     }
 
     /// Records the worktree as it stands now as `entry`'s outcome — what its

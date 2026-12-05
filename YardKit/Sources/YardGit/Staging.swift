@@ -304,10 +304,9 @@ extension CommitHunksError: ExitClassCarrying {
 /// hook's own output lands (measured, git 2.54.0: a `pre-commit` that
 /// echoes and exits 1 leaves its line on stderr, stdout empty).
 ///
-/// The checkpoint is written before `git commit` runs and is kept when it
-/// throws (`around`'s documented rule), so a refused commit still leaves an
-/// entry whose undo is a no-op — the same as every other journaled action
-/// that fails after its checkpoint.
+/// The checkpoint is written before `git commit` runs; a refused commit
+/// changes nothing, so `around` deletes it again (#0704) and the next undo
+/// reverses the last operation that actually happened.
 public func commitStaged(
     message: String,
     signing: CommitCreate.Signing = .config,
