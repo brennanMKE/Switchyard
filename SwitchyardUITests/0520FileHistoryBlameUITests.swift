@@ -7,12 +7,21 @@ import XCTest
 /// selected (#0630: the inspector covers the map, so it closes), and the
 /// Detail pane shows that commit. From the commit's changed files, Blame
 /// reads the file at that commit.
+///
+/// #0689 (from #0630): the inspector opens full width over the map, both
+/// from Show History and from a commit's Blame, and Esc returns to the map.
 final class Spike0520FileHistoryBlameUITests: XCTestCase {
     @MainActor
     func testShowHistoryBlameAndSelectACommit() {
         let app = XCUIApplication()
         app.launchWithBlameFixture()
         let window = app.windows.firstMatch
+
+        // #0630: the Uncommitted Changes row heads the map; its left edge is
+        // the content area's.
+        let mapRow = window.descendants(matching: .any)["working-changes-row"].firstMatch
+        XCTAssertTrue(mapRow.waitFast(timeout: 30), "the map has no Uncommitted Changes row")
+        let contentLeft = mapRow.frame.minX
 
         // Show History from the Changes view's row.
         let row = app.changesRow(UITestBlameFixture.file, staged: false)
@@ -26,6 +35,7 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
         XCTAssertTrue(path.waitFast(timeout: 30), "Show History opened no inspector")
         XCTAssertTrue(app.text(containing: "Renamed from \(UITestBlameFixture.oldName)")
             .waitFast(timeout: 30), "the history did not follow the rename")
+        assertFullWidth(path, mapRow: mapRow, contentLeft: contentLeft, window: window, "Show History")
         let history = XCTAttachment(screenshot: window.screenshot())
         history.name = "file-history"
         history.lifetime = .keepAlways
@@ -93,9 +103,31 @@ final class Spike0520FileHistoryBlameUITests: XCTestCase {
                       "the blame at the first commit does not show its own line")
         XCTAssertFalse(app.text(containing: "Not Committed Yet").exists,
                        "a blame at a commit shows an uncommitted line")
+        assertFullWidth(path, mapRow: mapRow, contentLeft: contentLeft, window: window, "Blame")
         let atCommit = XCTAttachment(screenshot: window.screenshot())
         atCommit.name = "blame-at-commit"
         atCommit.lifetime = .keepAlways
         add(atCommit)
+
+        // #0630: Esc returns to the map.
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(pollUntil(timeout: 10) { !path.exists }, "Esc did not leave the inspector")
+        XCTAssertTrue(mapRow.waitFast(timeout: 10), "Esc did not show the map")
+    }
+
+    /// #0630: the inspector starts where the map did (in the Detail pane it
+    /// started at least 360 pt further right), the map is hidden, and the
+    /// Map button is there.
+    @MainActor
+    private func assertFullWidth(_ path: XCUIElement, mapRow: XCUIElement, contentLeft: CGFloat,
+                                 window: XCUIElement, _ item: String,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertLessThan(path.frame.minX, contentLeft + 60,
+                          "\(item) is not full width: it starts at x \(path.frame.minX), the content area at \(contentLeft)",
+                          file: file, line: line)
+        XCTAssertTrue(pollUntil(timeout: 10) { !mapRow.exists }, "the map still shows beside \(item)",
+                      file: file, line: line)
+        XCTAssertTrue(window.buttons["file-inspector-close"].exists, "\(item) has no Map button",
+                      file: file, line: line)
     }
 }
