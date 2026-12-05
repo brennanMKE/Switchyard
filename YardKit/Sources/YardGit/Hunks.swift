@@ -97,6 +97,12 @@ public struct FileDiff: Sendable, Equatable {
     /// or `b/` prefixes (measured) -- and its `+++ b/…` line confirms it.
     public let path: String
 
+    /// For a rename git detected (the staged listing only, #0713), the
+    /// pre-rename path, from the `rename from` header line; `path` is then
+    /// the new path, from `rename to`. Nil for every other file. A pure
+    /// rename has no hunks; a rename with edits carries only the edits.
+    public let oldPath: String?
+
     /// From an `old mode` or `deleted file mode` header line. Nil when the
     /// mode did not change and the file was not deleted.
     public let oldMode: String?
@@ -117,13 +123,29 @@ public struct FileDiff: Sendable, Equatable {
     public let hunks: [Hunk]
 
     public init(path: String, oldMode: String?, newMode: String?,
-                isBinary: Bool, headerText: String, hunks: [Hunk]) {
+                isBinary: Bool, headerText: String, hunks: [Hunk],
+                oldPath: String? = nil) {
         self.path = path
+        self.oldPath = oldPath
         self.oldMode = oldMode
         self.newMode = newMode
         self.isBinary = isBinary
         self.headerText = headerText
         self.hunks = hunks
+    }
+
+    /// The header a hunk patch built from this file is applied under. For
+    /// every file but a rename it is `headerText`. For a rename it names the
+    /// new path on both sides and drops the `rename from`/`rename to`
+    /// lines (#0713): reverse-applying a hunk under the rename header also
+    /// reverts the rename — measured 2026-12-05, git 2.54.0, `git apply
+    /// --cached --reverse` of `e.txt -> e2.txt`'s one edit hunk left the
+    /// index with `e.txt` back and `e2.txt` gone — where under this header
+    /// only the edit is unstaged and status still reads `2 RM … e2.txt
+    /// e.txt`.
+    var contentPatchHeader: String {
+        guard oldPath != nil else { return headerText }
+        return "diff --git a/\(path) b/\(path)\n--- a/\(path)\n+++ b/\(path)\n"
     }
 }
 
@@ -131,9 +153,10 @@ public struct FileDiff: Sendable, Equatable {
 ///
 /// Pure function on text — no `Process` construction, no filesystem access.
 /// Expects the flags `listHunks(at:area:git:)` and `commitDiff` pass: no
-/// color, no external diff, no rename detection (so the two sides of
-/// `diff --git` are always the same path), default `a/`/`b/` prefixes, and
-/// `core.quotepath=false`.
+/// color, no external diff, default `a/`/`b/` prefixes, and
+/// `core.quotepath=false`. Rename detection is off everywhere except the
+/// staged listing (#0713); a rename block's two `diff --git` sides differ,
+/// and its paths come from the `rename from`/`rename to` lines instead.
 ///
 /// Combined diffs parse too (#0342): a `diff --cc` block becomes its own
 /// `FileDiff`, whose hunks carry verbatim `@@@` headers and verbatim
@@ -174,9 +197,16 @@ public struct HunkParser {
             if let done = hunk { file?.hunks.append(done) }
             hunk = nil
         }
-        func closeFile() {
+        func closeFile() throws {
             closeHunk()
-            if let done = file { files.append(done.build()) }
+            if let done = file {
+                // A `diff --git` line whose sides differ is legal only as a
+                // rename, whose `rename to` line supplied the path (#0713).
+                guard !done.path.isEmpty else {
+                    throw Failure.malformedFileHeader(done.headerLines[0])
+                }
+                files.append(done.build())
+            }
             file = nil
         }
 
@@ -188,9 +218,17 @@ public struct HunkParser {
             let line = String(Substring(lineSub))
 
             if line.hasPrefix("diff --git ") {
-                closeFile()
-                file = FileBuilder(path: try Self.pathFromDiffGitLine(line),
-                                   headerLines: [line])
+                try closeFile()
+                // Two different sides are a rename (#0713): the path is
+                // left empty here and set by the `rename to` line below;
+                // `closeFile` refuses the block if none arrives.
+                let path: String
+                do {
+                    path = try Self.pathFromDiffGitLine(line)
+                } catch Failure.malformedFileHeader {
+                    path = ""
+                }
+                file = FileBuilder(path: path, headerLines: [line])
                 continue
             }
             if line.hasPrefix("diff --cc ") {
@@ -205,7 +243,7 @@ public struct HunkParser {
                 // a neighbouring file. Measured: git prints all `diff
                 // --cc` blocks ahead of every `diff --git` block, but
                 // correctness here must not depend on that ordering.
-                closeFile()
+                try closeFile()
                 file = FileBuilder(path: try Self.pathFromDiffCCLine(line),
                                    headerLines: [line])
                 continue
@@ -249,6 +287,12 @@ public struct HunkParser {
                     file?.path = path
                 }
                 file?.headerLines.append(line)
+            } else if line.hasPrefix("rename from ") {
+                file?.oldPath = try Self.path(fromRenameLine: line, prefix: "rename from ")
+                file?.headerLines.append(line)
+            } else if line.hasPrefix("rename to ") {
+                file?.path = try Self.path(fromRenameLine: line, prefix: "rename to ")
+                file?.headerLines.append(line)
             } else if line.hasPrefix("* Unmerged path ") {
                 // `git diff --cached` prints this at the unmerged path's
                 // sorted position, so it can land between two file blocks.
@@ -260,7 +304,7 @@ public struct HunkParser {
                 file?.headerLines.append(line)
             }
         }
-        closeFile()
+        try closeFile()
         return files
     }
 
@@ -280,10 +324,12 @@ public struct HunkParser {
 
     // MARK: - Header parsing
 
-    /// Path from `diff --git a/P b/P`. Rename detection is off, so the two
-    /// sides are always the same path and its length is unambiguous even
-    /// when it contains spaces: strip `diff --git a/`, and the path is the
-    /// first half of the remainder around ` b/`.
+    /// Path from `diff --git a/P b/P`. Outside a rename the two sides are
+    /// the same path, so its length is unambiguous even when it contains
+    /// spaces: strip `diff --git a/`, and the path is the first half of the
+    /// remainder around ` b/`. A rename's sides differ and throw
+    /// `malformedFileHeader`, which `parse` catches and resolves from the
+    /// block's `rename to` line (#0713).
     static func pathFromDiffGitLine(_ line: String) throws -> String {
         let rest = String(line.dropFirst("diff --git ".count))
         if rest.hasPrefix("\"") { throw Failure.quotedPath(line) }
@@ -314,6 +360,17 @@ public struct HunkParser {
         return path
     }
 
+    /// Path from a `rename from P` or `rename to P` line (#0713). These
+    /// carry no `a/`/`b/` prefix and no trailing tab (measured, git 2.54.0:
+    /// `rename from b-renamed.txt`); a C-quoted path is refused as on every
+    /// other header line.
+    static func path(fromRenameLine line: String, prefix: String) throws -> String {
+        let path = String(line.dropFirst(prefix.count))
+        if path.hasPrefix("\"") { throw Failure.quotedPath(line) }
+        guard !path.isEmpty else { throw Failure.malformedFileHeader(line) }
+        return path
+    }
+
     /// Path from a `--- a/P` or `+++ b/P` line, nil for `/dev/null`. Git
     /// appends a tab after a path that contains a space; strip it.
     static func path(fromMarkerLine line: String, prefix: String) throws -> String? {
@@ -330,6 +387,7 @@ public struct HunkParser {
 
     struct FileBuilder {
         var path: String
+        var oldPath: String?
         var headerLines: [String]
         var oldMode: String?
         var newMode: String?
@@ -352,7 +410,7 @@ public struct HunkParser {
             return FileDiff(path: path, oldMode: oldMode, newMode: newMode,
                             isBinary: isBinary,
                             headerText: headerLines.joined(separator: "\n") + "\n",
-                            hunks: built)
+                            hunks: built, oldPath: oldPath)
         }
     }
 
@@ -571,10 +629,7 @@ public func listHunks(
     area: DiffArea,
     git: GitProcess = GitProcess()
 ) throws -> [FileDiff] {
-    var arguments = pinnedDiffConfigOverrides + ["diff"]
-    if area == .staged { arguments.append("--cached") }
-    arguments += pinnedDiffFlags
-    let output = try git.run(arguments, workingDirectory: path)
+    let output = try git.run(listHunksArguments(area: area), workingDirectory: path)
     return try HunkParser().parse(output.text)
 }
 
@@ -588,11 +643,40 @@ public func listHunks(
     options: DiffOptions = .standard,
     git: GitProcess = GitProcess()
 ) async throws -> [FileDiff] {
-    var arguments = pinnedDiffConfigOverrides + ["diff"]
-    if area == .staged { arguments.append("--cached") }
-    arguments += pinnedDiffFlags + options.flags
-    let output = try await git.run(arguments, workingDirectory: path)
+    let output = try await git.run(
+        listHunksArguments(area: area, options: options), workingDirectory: path)
     return try HunkParser().parse(output.text)
+}
+
+/// The arguments `listHunks` runs, shared by the synchronous and async
+/// paths so the two cannot drift.
+///
+/// The staged area swaps `--no-renames` for `--find-renames` (#0713), so a
+/// staged rename lists as one file with `oldPath`, the way `git diff
+/// --cached` and `gitStatus`'s `2 R.` record show it, instead of a whole-file
+/// delete plus a whole-file add. Measured 2026-12-05, git 2.54.0, after
+/// `git mv b-renamed.txt b3.txt` and `git mv e.txt e2.txt` with one line of
+/// `e2.txt` edited: the block for the pure rename is `diff --git
+/// a/b-renamed.txt b/b3.txt`, `similarity index 100%`, `rename from
+/// b-renamed.txt`, `rename to b3.txt` and no hunk; the edited rename adds
+/// `index …`, `--- a/e.txt`, `+++ b/e2.txt` and the one edit hunk. The
+/// explicit flag also beats a user's `diff.renames=copies` (measured: with
+/// it, a copy lists as `A`, agreeing with `gitStatus`'s pinned
+/// `status.renames=true`; without it, as `C100`) and `diff.renames=false`.
+///
+/// The unstaged area keeps `--no-renames`: there git *can* detect a rename,
+/// between an intent-to-add new file and its deleted original (measured:
+/// `mv old.txt new.txt && git add -N new.txt`, `git diff --name-status`
+/// prints `R100 old.txt new.txt`), and staging a hunk under that header
+/// would rename the file in the index.
+private func listHunksArguments(area: DiffArea, options: DiffOptions = .standard) -> [String] {
+    var arguments = pinnedDiffConfigOverrides + ["diff"]
+    var flags = pinnedDiffFlags
+    if area == .staged {
+        arguments.append("--cached")
+        flags = flags.map { $0 == "--no-renames" ? "--find-renames" : $0 }
+    }
+    return arguments + flags + options.flags
 }
 
 /// The diff a single commit introduced -- what `#0082`'s detail pane shows
@@ -824,9 +908,9 @@ extension Hunk: Encodable {
 extension FileDiff: Encodable {
     /// Stable wire keys, identical to the stored-member names; no raw values.
     /// An empty `hunks` array (binary or mode-only change) encodes as `[]`,
-    /// never omitted — only nil optionals (`oldMode`, `newMode`) are omitted.
+    /// never omitted — only nil optionals (`oldPath`, `oldMode`, `newMode`) are omitted.
     private enum CodingKeys: String, CodingKey {
-        case path, oldMode, newMode, isBinary, headerText, hunks
+        case path, oldPath, oldMode, newMode, isBinary, headerText, hunks
     }
 }
 
