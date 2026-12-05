@@ -45,7 +45,8 @@ public func dispatch(
         try await AppConnection.connect(launchIfNeeded: false, exportedClient: $0)
     },
     emitWatch: (@Sendable (String) -> Void)? = WatchArm.standardOutputSink,
-    environment: [String: String] = ProcessInfo.processInfo.environment
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    performTimeout: Duration = AppConnection.performReplyCeiling
 ) async -> (stdout: String, stderr: String, exitCode: ExitCode) {
     // #0646: `--agent <name>` is global, so it comes out before `route`
     // reads the command name; the environment fills it in when absent.
@@ -137,7 +138,8 @@ public func dispatch(
             defer { app.close() }
             let (data, exitCode) = try await app.perform(
                 arguments: AgentFlag.forwarding(arguments, name: agentName),
-                workingDirectory: workingDirectory)
+                workingDirectory: workingDirectory,
+                timeout: performTimeout)
             return (stdout: String(decoding: data, as: UTF8.self), stderr: "", exitCode: ExitCode(fromAppReply: exitCode))
         } catch let error as AppConnectionError {
             return connectionFailureResult(exitCode: error.exitCode, message: String(describing: error))
