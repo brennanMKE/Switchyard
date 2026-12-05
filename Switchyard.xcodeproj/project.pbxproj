@@ -407,7 +407,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -euo pipefail\n\n# #0700: write the commit, dirty flag, build time and configuration into the\n# BUILT Info.plist for the About panel. Must run before signing.\nif [ \"${ENABLE_PREVIEWS:-NO}\" = \"YES\" ] && [ -n \"${PREVIEW_FRAMEWORK_PATHS:-}\" ]; then\n    echo \"note: skipping build-info stamp for preview build\"\n    exit 0\nfi\n/bin/zsh \"$SRCROOT/scripts/stamp-build-info.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\" \"$CONFIGURATION\"\n";
+			shellScript = "set -euo pipefail\n\n# #0700: write the commit, dirty flag, build time and configuration into the\n# BUILT Info.plist for the About panel. Must run before signing. The input\n# path orders it after ProcessInfoPlistFile; without it an incremental build\n# re-processed Info.plist after this phase, dropping the keys and the seal.\nif [ \"${ENABLE_PREVIEWS:-NO}\" = \"YES\" ] && [ -n \"${PREVIEW_FRAMEWORK_PATHS:-}\" ]; then\n    echo \"note: skipping build-info stamp for preview build\"\n    exit 0\nfi\n/bin/zsh \"$SRCROOT/scripts/stamp-build-info.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\" \"$CONFIGURATION\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
