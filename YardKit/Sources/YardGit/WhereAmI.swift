@@ -39,8 +39,11 @@ public struct WhereAmI: Sendable, Equatable {
     /// Number of stash entries, as returned by `git stash list`.
     public let stashCount: Int
 
-    /// Number of untracked files in the working tree, as returned by
-    /// `git ls-files --others --exclude-standard`.
+    /// Number of untracked entries in the worktree, as `gitStatus` lists
+    /// them: `git ls-files --others --exclude-standard --directory
+    /// --no-empty-directory -z`, run at the worktree's top level so the
+    /// count is the same from any directory, with a wholly untracked
+    /// directory counted once (#0710).
     public let untrackedCount: Int
 
     /// Number of files differing between the index and the working tree, as
@@ -150,10 +153,10 @@ public func whereAmI(
     // every probe below degrades to nil/0/"" on a non-repository and the
     // function returns the forbidden success-value-with-empty-fields shape.
     // Resolving `WorktreeContext` first is also what CLAUDE.md requires — it
-    // is resolved once per invocation. The context value itself is unused
-    // here on purpose: every probe below already goes through `git -C path`
+    // is resolved once per invocation. Only the untracked probe reads it
+    // (its top level, #0710); every other probe goes through `git -C path`
     // and `rev-parse --git-path`, which is worktree- and reftable-correct.
-    _ = try WorktreeContext.resolve(path: path, git: git)
+    let context = try WorktreeContext.resolve(path: path, git: git)
 
     // HEAD's raw form: a full SHA or empty. An empty repository has no HEAD
     // yet, so fall back to ""; callers can still check the branch via
@@ -250,15 +253,22 @@ public func whereAmI(
         return text.isEmpty ? 0 : text.split(separator: "\n").count
     }()
 
-    // Untracked: `ls-files -o --exclude-standard` lists one path per line.
-    // We count lines after stripping trailing empty ones, which matches what
-    // a caller would see in the status bar.
+    // Untracked (#0710): `ls-files` lists only what lies under its working
+    // directory, file by file, so run from `sub/dir` the old probe counted
+    // that directory's files alone. Run at the top level with `--directory
+    // --no-empty-directory` it lists exactly the `?` entries `gitStatus`
+    // reports — measured 2026-12-05, git 2.54.0, from `sub/dir` of a
+    // worktree holding untracked root files, `sub/dir/q.txt`, `deep/a/b/d.txt`,
+    // a nested repository, a directory of empty directories and one holding
+    // only an ignored file: both print `.gitignore deep/ mixed/ nested/ sub/
+    // tracked/new-untracked.txt untracked.txt with space.txt ünï.txt`.
+    // `-z` keeps a path holding a newline one entry. A bare repository has no
+    // top level and no worktree; `ls-files` fails there and the count is 0.
     let untrackedCount: Int = {
         guard let out = try? git.capture(
-            ["ls-files", "-o", "--exclude-standard"], workingDirectory: path),
+            untrackedCountArguments, workingDirectory: context.topLevel ?? path),
               out.exitCode == 0 else { return 0 }
-        let text = out.text.split(separator: "\n", omittingEmptySubsequences: true)
-        return text.count
+        return countNULSeparatedPaths(out.standardOutput, deduplicated: false)
     }()
 
     // Unstaged: `git diff-index HEAD` compares HEAD to the working tree, so a
@@ -371,7 +381,7 @@ public func whereAmI(
 ) async throws -> WhereAmI {
     // The not-a-repository gate, same as the synchronous version: without it
     // every probe below degrades to nil/0/"" on a non-repository.
-    _ = try await WorktreeContext.resolve(path: path, git: git)
+    let context = try await WorktreeContext.resolve(path: path, git: git)
 
     // HEAD's raw form: a full SHA or empty.
     var rawHead = ""
@@ -459,13 +469,13 @@ public func whereAmI(
         stashCount = text.isEmpty ? 0 : text.split(separator: "\n").count
     }
 
-    // Untracked: `ls-files -o --exclude-standard`, one path per line.
+    // Untracked: at the top level, directories collapsed — see the
+    // synchronous version (#0710).
     var untrackedCount = 0
     if let out = try? await git.capture(
-        ["ls-files", "-o", "--exclude-standard"], workingDirectory: path),
+        untrackedCountArguments, workingDirectory: context.topLevel ?? path),
         out.exitCode == 0 {
-        untrackedCount = out.text
-            .split(separator: "\n", omittingEmptySubsequences: true).count
+        untrackedCount = countNULSeparatedPaths(out.standardOutput, deduplicated: false)
     }
 
     // Unstaged: `git diff --name-only -z` (index vs working tree), NUL-
@@ -522,3 +532,10 @@ public func whereAmI(
         rawHead: rawHead
     )
 }
+
+/// The `untrackedCount` probe, shared by the synchronous and async
+/// `whereAmI` and run at the worktree's top level (#0710). See the
+/// synchronous probe for the measurement.
+private let untrackedCountArguments = [
+    "ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory", "-z",
+]

@@ -191,7 +191,7 @@ Usage: `switchyard whereami`
 | `stagedCount` | int | Number of files with staged changes. |
 | `stashCount` | int | Number of stash entries. |
 | `unstagedCount` | int | Number of files with unstaged changes. |
-| `untrackedCount` | int | Number of untracked files in the working tree. |
+| `untrackedCount` | int | Number of untracked entries, as `status` lists them: the same from any directory, a wholly untracked directory counted once. |
 | `upstream` | string, optional | The upstream ref, e.g. "origin/main". Absent when none is set or on a detached HEAD. |
 
 ### `switchyard status`
