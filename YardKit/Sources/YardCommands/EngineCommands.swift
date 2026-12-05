@@ -162,16 +162,20 @@ private func runAttributedEngineCommand(
         // A two-token command: `switchyard wt list` arrives as
         // `["wt", "list"]`. Dispatch on the second token so #0228's
         // `wt where` lands beside `wt list` as one more case. A missing or
-        // unknown subcommand returns nil so the app's `runYard` fallback
-        // answers with its own usage envelope.
-        guard arguments.count >= 2 else { return nil }
+        // unknown subcommand is this arm's own usage refusal, exit 1 (#0709):
+        // returning nil let `runYard` answer "Unknown subcommand 'wt'",
+        // which told the caller `wt` itself does not exist.
+        guard arguments.count >= 2 else {
+            return engineUsage("wt requires a subcommand, list or where; got none.")
+        }
         switch arguments[1] {
         case "list":
             return runWorktreeList(workingDirectory: workingDirectory)
         case "where":
             return runWorktreeWhere(workingDirectory: workingDirectory)
         default:
-            return nil
+            return engineUsage(
+                "Unknown wt subcommand '\(arguments[1])'; wt takes list or where.")
         }
     default:
         return nil
