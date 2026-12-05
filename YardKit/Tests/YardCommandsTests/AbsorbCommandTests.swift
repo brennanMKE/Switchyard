@@ -93,8 +93,9 @@ struct AbsorbCommandTests {
         #expect(result.exitCode == .success)
         #expect(result.stderr.isEmpty)
         let lines = try payloadLines(result.stdout)
-        #expect(lines.count == 1, "no hunks means no outcome lines, just the summary")
+        #expect(lines.count == 1, "exactly one envelope (#0714)")
         let summary = try #require(lines.first?["result"] as? [String: Any])
+        #expect((summary["hunks"] as? [Any])?.isEmpty == true, "an empty plan is an empty array")
         #expect(summary["absorbed"] as? Int == 0)
         #expect(summary["leftStaged"] as? Int == 0)
         #expect(summary["head"] == nil, "nothing was rewritten, so no head is reported")
@@ -102,20 +103,26 @@ struct AbsorbCommandTests {
 
     // MARK: - --dry-run reports the plan without touching anything
 
-    @Test func dryRunReportsTheDistributionAndChangesNothing() throws {
+    /// Three commits; line 4 (last touched by c2) is edited and staged, so
+    /// absorb has exactly one confident hunk, targeting `HEAD~1`.
+    private func oneAbsorbableHunk() throws -> FixtureRepository {
         var repo = try FixtureRepository()
         try repo.build([
             .init("c1", files: ["f.txt": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\n"]),
             .init("c2", files: ["f.txt": "l1\nl2\nl3\nL4\nl5\nl6\nl7\nl8\n"]),
             .init("c3", files: ["f.txt": "l1\nl2\nl3\nL4\nl5\nl6\nl7\nL8\n"]),
         ])
-        defer { repo.destroy() }
-        let headBefore = try repo.revParse("HEAD")
-
         try "l1\nl2\nl3\nM4\nl5\nl6\nl7\nL8\n"
             .write(to: repo.url.appendingPathComponent("f.txt"), atomically: true,
                    encoding: .utf8)
         _ = try GitProcess().run(["add", "f.txt"], workingDirectory: repo.url.path)
+        return repo
+    }
+
+    @Test func dryRunReportsTheDistributionAndChangesNothing() throws {
+        let repo = try oneAbsorbableHunk()
+        defer { repo.destroy() }
+        let headBefore = try repo.revParse("HEAD")
 
         let result = try #require(
             runEngineCommand(arguments: ["absorb", "--dry-run"],
@@ -124,24 +131,45 @@ struct AbsorbCommandTests {
         #expect(result.exitCode == .success)
         #expect(result.stderr.isEmpty)
 
-        let lines = try payloadLines(result.stdout)
-        #expect(lines.count == 2, "one hunk outcome line plus the summary line")
+        // #0714: the whole stdout is ONE JSON document — what `json.load`
+        // needs — not one envelope per hunk plus a summary.
+        let whole = try JSONSerialization.jsonObject(with: Data(result.stdout.utf8))
+        let envelope = try #require(whole as? [String: Any])
+        #expect(envelope["ok"] as? Bool == true)
+        let summary = try #require(envelope["result"] as? [String: Any])
+        let hunks = try #require(summary["hunks"] as? [[String: Any]])
+        #expect(hunks.count == 1, "the plan's one hunk, inside the one envelope")
 
-        let firstObject = try #require(lines.first)
-        let outcome = try #require(firstObject["result"] as? [String: Any])
+        let outcome = try #require(hunks.first)
         #expect(outcome["path"] as? String == "f.txt")
         #expect(outcome["leftStaged"] as? Bool == false)
         #expect(outcome["target"] as? String == (try repo.revParse("HEAD~1")),
                 "line 4 was last touched by c2, the commit below HEAD")
 
-        let lastObject = try #require(lines.last)
-        let summary = try #require(lastObject["result"] as? [String: Any])
         #expect(summary["absorbed"] as? Int == 1)
         #expect(summary["leftStaged"] as? Int == 0)
         #expect(summary["head"] == nil, "a dry run reports no rewritten HEAD")
 
         #expect(try repo.revParse("HEAD") == headBefore, "a dry run must not move HEAD")
         #expect(!repo.isMidRebase)
+    }
+
+    /// The applied absorb prints one envelope too, carrying the plan and
+    /// the rewritten `HEAD`.
+    @Test func appliedAbsorbPrintsOneEnvelopeWithTheNewHead() throws {
+        let repo = try oneAbsorbableHunk()
+        defer { repo.destroy() }
+
+        let result = try #require(
+            runEngineCommand(arguments: ["absorb"], workingDirectory: repo.url.path))
+
+        #expect(result.exitCode == .success)
+        let whole = try JSONSerialization.jsonObject(with: Data(result.stdout.utf8))
+        let envelope = try #require(whole as? [String: Any])
+        let summary = try #require(envelope["result"] as? [String: Any])
+        #expect((summary["hunks"] as? [[String: Any]])?.count == 1)
+        #expect(summary["absorbed"] as? Int == 1)
+        #expect(summary["head"] as? String == (try repo.revParse("HEAD")))
     }
 
     // MARK: - Conflicts exit 8
