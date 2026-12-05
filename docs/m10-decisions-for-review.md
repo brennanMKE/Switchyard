@@ -125,3 +125,47 @@ Each entry: the issue, what was decided, why, and how to reverse it.
 | 2026-12-02 | #0670 | **The GitUp tour's guests switch the session appearance with SkyLight's private `SLSSetAppearanceThemeLegacy`** (a C helper compiled in the guest by `scripts/run-ui-tests-vm.sh`), and the spike asserts the map's luminance instead of writing `AppleInterfaceStyle`. | `defaults write -g` left the guest Light (luminance 1.000); `-AppleInterfaceStyle` as a launch argument does not change `effectiveAppearance` on macOS 27 (host-measured); System Events is refused in the guest. The helper is the only session-wide switch that needs no TCC grant. | Delete `scripts/uitest-fixtures/set-appearance.c` and its block in `start_guest`; set Dark in the golden image instead, or a GitUp Theme value read from its Settings window in the VM. |
 | 2026-12-02 | #0673 | **The moment Stash & Undo leaves `git stash list` empty (between JournalRestore 8d's rewind and 8d''s `stash store`) is acceptable; no issue filed.** The 0650 spike waits for the toolbar Redo to read "Redo Fixup" before reading the list. | Step 7's journal entry captures the stash list after 6b's push, so the stash commit is anchored before 8d deletes `refs/stash` — a crash there loses nothing; the window is two git subprocesses; the app reads only after the traversal returns. | File an issue to rebuild the list in one step (8d writing the target's entries plus the later stashes), so no reader ever sees it empty. |
 | 2026-12-04 | #0682 | **24 Dark UI-test twins are dropped; Dark stays covered by 0635 (diff luminance), 0639 (palette diff tints), 0640 (adaptive merge node and bubble shadow), 0615/0616's keyboard classes (0615 also samples the bubble in Dark) and the screenshot tours' Dark pass.** | Each dropped twin was its Light flow with `dark: true`; its only extra check was a luminance sample of a surface drawn in system semantic colours, which `HardCodedColourAuditTests` already enforces as a unit test. The UI suite checks wiring (Brennan, 2026-12-04); ~460 s off every full run. | Re-add a twin's four-line subclass and its `UITEST_SPIKES` row: every Light class keeps its `dark:` parameter. |
+
+## M10 review pass (2026-12-04)
+
+The single milestone review M10 gets (Brennan's decision). Findings are filed only against the five
+exit criteria in guide §9, "M10 — Map home". Evidence: `./scripts/list-issues-by-milestone -m M10`,
+the `## Umbrella review (2026-12-04)` sections of #0605, #0612, #0617, #0621, #0629, #0632, #0637,
+the full VM run `build/logs/ui-test-all-20261204-210205.log`, and the tours
+`build/logs/tour-m10d.log` (2026-12-02, both apps) and `build/logs/tour-m10-20261204.log`.
+
+| # | criterion | verdict | evidence / issue |
+|---|---|---|---|
+| 1 | #0605–#0640 resolved (#0627 `wontfix`), plus children | **MET** | Tracker: every issue in the range and every child the seven umbrellas name is `resolved`; #0627 `wontfix` by Brennan. Each umbrella's review maps children to commit and test. (#0678 and #0697 are open but are neither in the range nor children of it.) |
+| 2 | On Batty, the selected commit can be read (bubble, Quick View), fixed up and undone without leaving the map; the status line names each step | **MET** | Tour on the Batty-derived fixture (`build/screenshot-tour/m10/`): `08` bubble with Fixup / Squash / Edit Message / Quick View; `10` after bubble Fixup, status line "Fixed up “tour: ti…” · Undo", toolbar "Undo Fixup"; `11` after Undo, status line "Undid Fixup · Redo ⇧⌘Z". Spikes 0606, 0608 (Quick View), 0614 (status line), 0615 (bubble Fixup + Undo, git state asserted), 0616 all passed in the 21:02 run. |
+| 3 | Tour runs in Light and Dark for every screen; reviewed side by side with GitUp's | **NOT MET → #0698** | 2026-12-02: 13/13 Switchyard and 8/8 GitUp screens per appearance. On current `main` the tour fails at step 09 (#0697, in progress), and the GitUp tour has not run since #0680/#0683 edited it. The side-by-side review was done in this pass (below). |
+| 4 | Every history action's VM spike asserts real git state after the action and after Undo | **MET** | The 20 `history`-group spikes from #0590 (every `CommitAction` that rewrites or moves refs) plus M10's 0615, 0616, 0628 (absorb), 0650 (Stash & Undo) each assert refs/trees/porcelain after the action and `repo.assertRestored(to:)` (or equivalent) after Undo; all passed in the 21:02 run. |
+| 5 | At milestone end, every spike, `map` and `history` pass in Light and Dark on `main` | **MET** | 96/98 in the full run; the two failures (0447, 0457-PullRefused) were fixed by #0696 and its batch selector `0445 0446 0447 0457` passed 5/5 — a rerun of the failed classes is the rule (`scripts/ui-test.sh`, #0677). "Light and Dark" is as narrowed by #0682: `history` keeps 0615/0616 Dark classes, `map` keeps 0640 Dark, plus 0635/0639 Dark. |
+
+### Side-by-side review (criterion 3), Light and Dark, 2026-12-02 images
+
+The eight paired screens (`01`, `02`, `03`, `06`, `08`, `10`, `11`, `13`) were put side by side
+(Switchyard left, GitUp right) and read in both appearances. Both apps show the same repository
+state at each step; the fixup and undo produce the same history in each; Dark is legible in both.
+Observations — none is against an exit criterion, so they are proposals below, not findings:
+
+- Switchyard's map Detail pane at the tour's 1024-pt window wraps the composer's
+  "Fix Up into Earlier Commits…" and "Stash Changes…" buttons one or two letters per line (`01`,
+  `13`'s parent state; both appearances).
+- Switchyard's status line truncates mid-text at this width ("On bran…igin/main",
+  "Fixed up “tour: ti…"); the step is still named.
+- Every GitUp screen has a macOS "“GitUp” Notifications" permission banner over its top-right corner,
+  covering GitUp's search field and, in `08` and `13`, part of the diff header.
+- GitUp's map is far sparser (3 lanes labelled diagonally, 6,336 commits counted in the title);
+  Switchyard's shows every remote issue lane with fold pills. That is the Option B map by design.
+
+### Proposals for Brennan (not findings)
+
+1. **Composer button wrap** in the map's Detail pane at 1024 pt — a visible layout defect worth an
+   ordinary issue outside M10.
+2. **Guide §9 M10 criterion 5 text** still says "in Light and Dark"; amend it to point at #0682's
+   reduced Dark set so the criterion matches the suite.
+3. **GitUp tour notification banner**: dismiss or pre-authorize GitUp's notification prompt in the
+   guest so the comparison screens are unobstructed.
+4. **#0678** (full VM run under 15 minutes) is open awaiting Brennan's decision on the target; it is
+   not an exit criterion, so M10 can close without it.
