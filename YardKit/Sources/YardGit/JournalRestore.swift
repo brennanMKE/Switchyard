@@ -513,6 +513,17 @@ public enum JournalRestore {
             currentWorktree = try WorktreeSnapshot.capture(in: context, git: git)
         }
 
+        // 6c. Stage the worktree half (#0703): work out which paths differ
+        // from the present and write their bytes outside the worktree, so a
+        // read or filter failure throws here — before step 7 writes the
+        // pre-restore entry, which is what moves the chain, and before
+        // anything in the repository changed. Against `currentWorktree`
+        // after 6b, which is the worktree step 8 will actually find.
+        let preparedWorktree = try targetWorktree.map {
+            try $0.prepareRestore(over: currentWorktree, in: context, git: git)
+        }
+        defer { preparedWorktree?.discard() }
+
         // 7. The pre-restore entry, from the same capture the checks ran
         // against. `writeEntry`, not `checkpoint`: a nested `withLock`
         // self-deadlocks (measured), and a second capture could describe
@@ -559,11 +570,9 @@ public enum JournalRestore {
         case .notCaptured:
             break
         }
-        if metadata.captured.worktree != .notCaptured,
-           let untracked = slots[JournalAnchor.untrackedTreeEntryName],
-           let commit = try worktreeCommit(of: entry, at: base, git: git) {
-            try WorktreeSnapshot(commit: commit, untrackedTree: untracked)
-                .restore(in: context, git: git)
+        // Only removals and moves: step 6c already staged every byte.
+        if let preparedWorktree {
+            try preparedWorktree.apply()
             restored.append(.worktree)
             if metadata.captured.untracked { restored.append(.untracked) }
         }
