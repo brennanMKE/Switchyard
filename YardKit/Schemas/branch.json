@@ -51,6 +51,10 @@
     {
       "code" : 4,
       "meaning" : "The operation could not be completed for a reason the other codes do not name — an invalid name, an existing name, a `\/`-boundary clash, an unknown revision or branch or upstream, deleting the checked-out branch or one a linked worktree holds, or an unmerged branch without --force among them."
+    },
+    {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
     }
   ],
   "flags" : [

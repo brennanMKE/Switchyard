@@ -70,6 +70,10 @@ func runAbsorb(
         _ = try WorktreeContext.resolve(path: workingDirectory)
         let result = try Absorb.run(dryRun: dryRun, at: workingDirectory)
         return (stdout: renderAbsorbPayload(result), stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch let error as AbsorbError {
         switch error {
         case .nothingStaged:

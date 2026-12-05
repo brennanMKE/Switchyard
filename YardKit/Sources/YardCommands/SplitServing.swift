@@ -125,6 +125,10 @@ func runSplit(
         let summary = SplitPayloadSummary(first: result.first, second: result.second)
         return (stdout: encodeJSON(Envelope(result: EncodableResult(summary))) + "\n",
                 stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch let error as SplitError {
         switch error {
         case let .blockedOnConflicts(files):

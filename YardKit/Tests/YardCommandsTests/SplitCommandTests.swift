@@ -34,9 +34,9 @@ struct SplitCommandTests {
 
     // MARK: - The not-a-repository gate
 
-    /// The issue's exit table for split has no repository-error code: every
-    /// failure the other codes do not name is request-failed, exit 4.
-    @Test func nonRepositoryPathReturnsRequestFailedAtExitFour() throws {
+    /// Outside a repository is a repository error, exit 6 (#0717), as for
+    /// every repository command.
+    @Test func nonRepositoryPathReturnsRepositoryErrorAtExitSix() throws {
         let empty = try nonRepository()
         defer { try? FileManager.default.removeItem(atPath: empty) }
 
@@ -44,11 +44,11 @@ struct SplitCommandTests {
             runEngineCommand(arguments: ["split", "HEAD", "0123456789ab"],
                              workingDirectory: empty))
 
-        #expect(result.exitCode == .requestFailed)
+        #expect(result.exitCode == .repositoryError)
         let object = try #require(try payloadLines(result.stdout).first)
         #expect(object["ok"] as? Bool == false)
         let error = try #require(object["error"] as? [String: Any])
-        #expect(error["code"] as? String == "request_failed")
+        #expect(error["code"] as? String == "repository_error")
     }
 
     // MARK: - The usage refusals
@@ -157,8 +157,8 @@ struct SplitCommandTests {
         #expect(!spec.summary.isEmpty)
         #expect(spec.schemaName == "split")
         let codes = Set(spec.exitCodes.map(\.code))
-        #expect(codes == Set([0, 1, 4, 8]),
-                "split's documented exit codes are exactly 0, 1, 4, and 8; got \(codes.sorted())")
+        #expect(codes == Set([0, 1, 4, 6, 8]),
+                "split's documented exit codes are exactly 0, 1, 4, 6, and 8; got \(codes.sorted())")
         let flags = spec.flags.map(\.long)
         #expect(flags == ["first", "second", "sign", "no-sign"])
     }
