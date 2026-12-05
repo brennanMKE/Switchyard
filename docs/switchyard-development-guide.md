@@ -2520,6 +2520,16 @@ a feature at any milestone on the grounds that GitUp had it.
     - **Rejected:** a history-first commit list as the default (demotes the map, which is what makes
       GitUp useful); a per-branch "yard board" (a commit becomes a tick with nothing to fix up).
 
+51. **A restore writes only what differs, and a refused write is not a step.** Decided 2026-12-05
+    while planning #0703 and #0704. (a) `WorktreeSnapshot` restores in two phases: it compares the
+    target with a capture of the present and stages only the differing paths' bytes outside the
+    worktree — raw snapshots straight from the blobs, with **no smudge filter**, legacy ones through
+    `checkout-index --prefix` — and `JournalRestore` does that before writing its pre-restore entry,
+    so a filter or object failure changes nothing and consumes nothing. An undo of `stage` writes no
+    file. A failure while *applying* (I/O) keeps the pre-restore entry, which is what recovers the
+    partial state. (b) `JournalCheckpoint.around` deletes its pre-operation entry when the body
+    throws and the repository is exactly as captured; any change, or a failed comparison, keeps it.
+
 ### Still open
 
 **Is M1's criterion 5 closable as written, and should it be restated?** Raised by the twelfth M1
