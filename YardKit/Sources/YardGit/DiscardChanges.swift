@@ -95,7 +95,7 @@ public enum DiscardChanges {
                 plan.untracked.append(path)
             case .added:
                 throw Refusal.intentToAdd(path: path)
-            case .modified, .deleted, .typechange:
+            case .modified, .deleted, .typechange, .renamed, .copied:
                 plan.tracked.append(path)
             case .unmodified, .ignored, .conflicted, .unmerged:
                 throw Refusal.noUnstagedChange(path: path)

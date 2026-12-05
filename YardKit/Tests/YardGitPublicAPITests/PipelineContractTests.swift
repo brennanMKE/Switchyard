@@ -103,9 +103,10 @@ func entryInitPublic() throws {
 @Test("WorktreeStatusEntry.State cases are public and enumerable")
 func stateAllCasesPublic() {
     let cases = WorktreeStatusEntry.State.allCases
-    // 9 since #0207 added .typechange ("T") and .unmerged ("U") — an
-    // additive, non-breaking wire change per Schemas/README.md.
-    #expect(cases.count == 9)
+    // 9 since #0207 added .typechange ("T") and .unmerged ("U"); 11 since
+    // #0712 added .renamed ("R") and .copied ("C") — additive wire changes
+    // per Schemas/README.md.
+    #expect(cases.count == 11)
 
     for c in cases {
         _ = c // reaches — every member is on the public enum.
@@ -138,7 +139,7 @@ func stateInitializersPublic() throws {
     let uMerged = WorktreeStatusEntry.State(rawValue: "U")
     #expect(uMerged == .unmerged)
 
-    #expect(WorktreeStatusEntry.State.allCases.count == 9)
+    #expect(WorktreeStatusEntry.State.allCases.count == 11)
 }
 
 @Test("WorktreeStatusEntry.SubmoduleState is public and equatable")
