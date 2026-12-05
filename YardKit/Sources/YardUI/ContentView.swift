@@ -502,15 +502,20 @@ public struct ContentView: View {
             if isActive, let window {
                 WindowStore.shared.activeWindowID = window.id
             }
-            // #0447: files edited in another app show when the user comes
-            // back. In place, selection untouched, and never over a running
-            // mutation — that one refreshes when it finishes.
-            if isActive, summary != nil, !isBusy, !journalRunning {
-                Task { await refreshAfterMutation { _, _ in nil } }
-            } else if isActive, summary == nil, errorMessage != nil, repositoryPath != nil {
+            if isActive, summary == nil, errorMessage != nil, repositoryPath != nil {
                 // #0573: a window whose refresh failed (the repository was
                 // moved, or git failed once) tries again when it comes back.
                 Task { await reload() }
+            }
+        }
+        // #0447: files edited in another app show when the user comes
+        // back. In place, selection untouched, and never over a running
+        // mutation — that one refreshes when it finishes. #0696: keyed on
+        // the app's activation count, not `appearsActive`, so a resign and
+        // regain between two renders is still seen.
+        .onChange(of: AppActivation.shared.count) {
+            if summary != nil, !isBusy, !journalRunning {
+                Task { await refreshAfterMutation { _, _ in nil } }
             }
         }
         .task(id: selectedCommit) {

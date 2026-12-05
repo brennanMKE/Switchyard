@@ -62,8 +62,16 @@ final class Spike0457PullRefusedUITests: XCTestCase {
     func testDivergedPullShowsAnAlert() {
         let app = XCUIApplication()
         app.launchWithRemoteFixture(UITestRemoteFixture.divergedRepository)
+        // #0696: the toolbar's Pull exists, disabled, while the window still
+        // shows "Loading…"; a click then does nothing. Wait for the loaded
+        // header first, as Spike0457FetchPullUITests does.
+        XCTAssertTrue(
+            app.text(containing: "1 ahead of \(UITestRemoteFixture.upstream)").waitFast(timeout: 30),
+            "the header does not start 1 ahead")
         let pull = app.remoteButton("pull")
         XCTAssertTrue(pull.waitFast(timeout: 30), "no Pull button in the toolbar")
+        XCTAssertTrue(pull.isEnabled, "Pull is disabled on a branch with an upstream")
+        app.dismissBackgroundActivityBanner()
         pull.click()
 
         let title = app.text(containing: "Couldn’t Pull")
