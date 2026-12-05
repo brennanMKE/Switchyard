@@ -201,8 +201,8 @@ public func performCommand(
 // MARK: - --help / --version helpers
 
 private func helpForTopLevel() -> (stdout: String, stderr: String, exitCode: ExitCode) {
-    let rendered = renderHelp(for: CommandRegistry.switchyardSpec)
-    return (stdout: rendered, stderr: "", exitCode: .success)
+    // #0707: the top-level spec's help plus every subcommand and its summary.
+    (stdout: renderTopLevelHelp(), stderr: "", exitCode: .success)
 }
 
 // MARK: - schema

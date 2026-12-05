@@ -68,3 +68,29 @@ private func renderFlagLine(_ flag: FlagSpec) -> String {
 
     return result
 }
+
+// MARK: - Top-level help (#0707)
+
+/// The "where to read more" lines `switchyard --help` ends with: an
+/// invocation after the program name, and what it prints.
+let topLevelHelpPointers: [(invocation: String, meaning: String)] = [
+    ("skill", "Print the agent skill: every command in full, with workflows."),
+    ("schema", "Print the JSON Schema for every command."),
+]
+
+/// `switchyard --help` (#0707): `switchyardSpec`'s own help, then every
+/// subcommand in `CommandRegistry.all` with its one-line summary in registry
+/// order, then `topLevelHelpPointers`. Built from the registry, so a new
+/// command is listed with no edit here. Pure, like `renderHelp`.
+public nonisolated func renderTopLevelHelp() -> String {
+    var out = renderHelp(for: CommandRegistry.switchyardSpec)
+    out += "\nCommands:\n"
+    for spec in CommandRegistry.all where spec.name != CommandRegistry.switchyardSpec.name {
+        out += "    \(spec.name)\t\(spec.summary)\n"
+    }
+    out += "\nMore:\n"
+    for pointer in topLevelHelpPointers {
+        out += "    \(ServiceNames.cliName) \(pointer.invocation)\t\(pointer.meaning)\n"
+    }
+    return out
+}
