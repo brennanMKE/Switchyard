@@ -19,13 +19,13 @@ rc_of() { "$@" && print 0 || print 1; }
 
 all="$(uitest_select)"
 check "no selector selects every table row" "$(count "$all")" "${#UITEST_SPIKES}"
-check "no selector selects 99 classes" "$(count "$all")" 99
+check "no selector selects 98 classes" "$(count "$all")" 98
 check "the first row is 0382" "${${(f)all}[1]}" "spike-0382 Spike0382ContextKeysUITests"
 check "no selector never adds a tour" "$(print -r -- "$all" | grep -c tour || true)" 0
 check "every label is unique" "$(print -r -- "$all" | awk '{print $1}' | sort | uniq -d | grep -c . || true)" 0
 check "every class is unique" "$(print -r -- "$all" | awk '{print $2}' | sort | uniq -d | grep -c . || true)" 0
 check "history selects 33" "$(count "$(uitest_select history)")" 33
-check "map selects 8" "$(count "$(uitest_select map)")" 8
+check "map selects 7" "$(count "$(uitest_select map)")" 7
 check "changes selects 2" "$(count "$(uitest_select changes)")" 2
 check "an issue number selects both its classes, suffixed" "$(uitest_select 0435)" \
   $'spike-0435-launch-argument Spike0435LaunchArgumentOpenUITests\nspike-0435-plain Spike0435PlainLaunchOpenUITests'
@@ -49,10 +49,10 @@ check "UITEST_KEEP_BUNDLES=1 keeps a passing bundle" "$(UITEST_KEEP_BUNDLES=1 rc
 
 # #0681: how the selection is cut into xcodebuild invocations.
 plan_of() { local size="$1"; shift; uitest_plan "$size" ${(f)"$(uitest_select "$@")"}; }
-check "all 99 classes make 5 batches of at most 20" "$(plan_of 20 | grep -c '^batch ')" 5
+check "all 98 classes make 5 batches of at most 20" "$(plan_of 20 | grep -c '^batch ')" 5
 check "no per-class invocation without a tour" "$(plan_of 20 | grep -c '^per-class ' || true)" 0
 check "the first batch holds 20 classes" "$(( ($(plan_of 20 | head -1 | wc -w) - 1) / 2 ))" 20
-check "every class is in exactly one invocation" "$(plan_of 20 | tr ' ' '\n' | grep -c '^Spike')" 99
+check "every class is in exactly one invocation" "$(plan_of 20 | tr ' ' '\n' | grep -c '^Spike')" 98
 check "history (33) makes 2 batches" "$(plan_of 20 history | grep -c .)" 2
 check "a batch size of 50 makes history one batch" "$(plan_of 50 history | grep -c .)" 1
 check "a lone class is a batch of one" "$(plan_of 20 0382)" "batch spike-0382 Spike0382ContextKeysUITests"
