@@ -82,13 +82,17 @@ extension XCUIApplication {
     }
 
     /// A sidebar ref row by its exact short name — a bare `Label` in the
-    /// sidebar list whose text rides in `value` (or `label`), so exact
-    /// matching keeps it apart from substrings that also occur in history
-    /// chips, the window subtitle, and the worktree row's branch line.
+    /// sidebar list whose text rides in `value` (or `label`). Exact matching
+    /// keeps it apart from substrings in history chips and the worktree
+    /// row's branch line; scoping to the sidebar Outline keeps it apart from
+    /// the window subtitle, whose text IS the current branch's name (#0695:
+    /// an app-wide query resolved `map-main` to the title bar).
     @MainActor
     func sidebarRow(named name: String) -> XCUIElement {
-        staticTexts.matching(NSPredicate(
-            format: "value == %@ OR label == %@", name, name)).firstMatch
+        outlines.matching(NSPredicate(
+            format: "label == 'Sidebar' OR identifier == 'Sidebar'")).firstMatch
+            .staticTexts.matching(NSPredicate(
+                format: "value == %@ OR label == %@", name, name)).firstMatch
     }
 
     /// The sidebar's filter field (#0378's `.searchable` field — it renders
