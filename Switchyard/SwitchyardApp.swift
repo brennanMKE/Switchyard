@@ -59,6 +59,12 @@ struct SwitchyardApp: App {
         if ProcessInfo.processInfo.arguments.contains("-uiTestDarkAppearance") {
             NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         }
+        // #0686: no AppKit window, sheet or scroll animations under UI test,
+        // so XCTest's wait-for-idle after each event has nothing to wait on.
+        // The registration domain only: nothing is written to disk.
+        if Self.uiTestRealSurfaces {
+            UserDefaults.standard.register(defaults: UITestAnimationPolicy.appKitDefaults)
+        }
     }
 
     var body: some Scene {
@@ -85,6 +91,8 @@ struct SwitchyardApp: App {
                 // the launch repository.
                 if Self.uiTestRealSurfaces {
                     ContentView(window: WindowStore.shared.windowState(for: windowID.wrappedValue))
+                        // #0686: and no SwiftUI animations.
+                        .transaction(UITestAnimationPolicy.disableAnimations)
                 } else {
                     UITestRepositoryView(path: path)
                 }
