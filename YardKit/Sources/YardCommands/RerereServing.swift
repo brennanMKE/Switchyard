@@ -27,13 +27,13 @@ import YardKit
 /// instead — see `Rerere` for the measured shapes. Nothing here mutates the
 /// repository; recording and replaying stay with git's own machinery.
 ///
-/// The exit code is the contract, three values: **0** — the status computed;
+/// The exit code is the contract, four values: **0** — the status computed;
 /// the payload carries whether `rerere.enabled` is set and one entry per
 /// recorded or known resolution, with its conflict id, the live paths
 /// attributed to it, and which of them currently carry the replay. **1** —
-/// usage. **4** — request-failed: every failure the table does not name — a
-/// working directory outside a repository, unreadable or unparseable rerere
-/// state among them.
+/// usage. **6** — repository-error: the working directory is not inside a
+/// repository (#0717). **4** — request-failed: every failure the table does
+/// not name — unreadable or unparseable rerere state among them.
 func runRerere(
     arguments: [String],
     workingDirectory: String
@@ -64,6 +64,10 @@ func runRerere(
         let result = try Rerere.status(at: workingDirectory)
         return (stdout: encodeJSON(Envelope(result: EncodableResult(result))) + "\n",
                 stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch {
         let message = String(describing: error)
         let fail = EnvelopeFail(code: .requestFailed, message: message)

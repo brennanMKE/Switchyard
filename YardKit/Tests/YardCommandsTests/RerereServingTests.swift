@@ -157,18 +157,17 @@ struct RerereServingTests {
                 arguments: ["rerere", "status", "--json", "--json"], workingDirectory: "/"))
 
         // #0420: `--json` is the global flag, removed before any parser runs,
-        // so a repeat is accepted. "/" is not a repository: request-failed.
-        #expect(result.exitCode == .requestFailed)
+        // so a repeat is accepted. "/" is not a repository: exit 6 (#0717).
+        #expect(result.exitCode == .repositoryError)
         let error = try #require((try jsonObject(result.stdout))["error"] as? [String: Any])
-        #expect(error["code"] as? String == "request_failed")
+        #expect(error["code"] as? String == "repository_error")
     }
 
     // MARK: - The request-failed arm
 
-    /// A working directory outside a repository is request-failed at exit 4 —
-    /// the rerere surface's outcomes map is 0/1/4, not the conflicts
-    /// command's 0/6.
-    @Test func nonRepositoryPathIsRequestFailedAtExitFour() throws {
+    /// A working directory outside a repository is a repository error at
+    /// exit 6 (#0717), as for every repository command.
+    @Test func nonRepositoryPathIsRepositoryErrorAtExitSix() throws {
         let empty = FileManager.default.temporaryDirectory
             .appendingPathComponent("yard-rerere-non-repo-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
@@ -177,22 +176,22 @@ struct RerereServingTests {
         let result = try #require(
             runEngineCommand(arguments: ["rerere", "status"], workingDirectory: empty.path))
 
-        #expect(result.exitCode == .requestFailed)
+        #expect(result.exitCode == .repositoryError)
         let error = try #require((try jsonObject(result.stdout))["error"] as? [String: Any])
-        #expect(error["code"] as? String == "request_failed")
+        #expect(error["code"] as? String == "repository_error")
     }
 
     // MARK: - The registry spec
 
     /// The spec must be registered, with a non-empty summary, the
-    /// `rerere-status` schema name, and the 0/1/4 outcomes map.
+    /// `rerere-status` schema name, and the 0/1/4/6 outcomes map.
     @Test func rerereSpecIsRegisteredWithRequiredMetadata() throws {
         let spec = try #require(CommandRegistry.lookup(name: "rerere"),
                                 "rerere must be in CommandRegistry.all")
         #expect(!spec.summary.isEmpty)
         #expect(spec.schemaName == "rerere-status")
         let codes = Set(spec.exitCodes.map(\.code))
-        #expect(codes == [0, 1, 4], "the outcomes map is 0/1/4; got \(codes.sorted())")
+        #expect(codes == [0, 1, 4, 6], "the outcomes map is 0/1/4/6; got \(codes.sorted())")
         #expect(spec.flags.contains { $0.long == "json" },
                 "--json is documented on the spec")
     }

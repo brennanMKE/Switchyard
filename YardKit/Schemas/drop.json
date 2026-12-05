@@ -53,6 +53,10 @@
       "meaning" : "The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, a merge commit (dropping one would silently lose its second parent), the chain's root, or a signing failure among them."
     },
     {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+    },
+    {
       "code" : 8,
       "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."
     }
