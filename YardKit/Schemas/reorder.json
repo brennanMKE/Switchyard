@@ -42,7 +42,7 @@
   "exitCodes" : [
     {
       "code" : 0,
-      "meaning" : "The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged."
+      "meaning" : "The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
     },
     {
       "code" : 1,

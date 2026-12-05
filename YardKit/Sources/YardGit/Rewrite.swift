@@ -62,21 +62,32 @@ public struct Rewrite: Equatable, Sendable {
         case after
     }
 
-    /// What a completed rewrite produced: the branch's new head oid.
+    /// What a completed rewrite produced: the branch's new head oid, and —
+    /// for reword, drop, reorder and rebase-onto — the journal entry the
+    /// rewrite was recorded under (#0715).
     public struct Result: Sendable, Equatable, Encodable {
 
         /// The full oid the moved ref now names — the replayed tip, the
         /// rebuilt commit itself, or the kept parent (a dropped tip).
         public let head: String
 
-        public init(head: String) {
+        /// The journal entry id the rewrite was recorded under — the id
+        /// `rewrite-diff` and `undo` take (#0715). `nil`, and absent from
+        /// the wire, for the callers that do not report it (set-tip,
+        /// Squash, RewriteFixup).
+        public let entryID: JournalEntryID?
+
+        public init(head: String, entryID: JournalEntryID? = nil) {
             self.head = head
+            self.entryID = entryID
         }
 
-        /// The stable wire key, identical to the stored-member name on
+        /// The stable wire keys, identical to the stored-member names on
         /// purpose; no raw values — the case name IS the wire key.
+        /// Synthesized `encodeIfPresent` leaves `entryID` off the wire when
+        /// it is `nil`.
         private enum CodingKeys: String, CodingKey {
-            case head
+            case head, entryID
         }
     }
 
@@ -249,6 +260,9 @@ extension Rewrite {
     /// A replacement commit built with `git commit-tree`: tree and parents
     /// byte-preserved from the original, message from the caller.
     struct Rebuild {
+        /// The commit being rebuilt — the old side of the rewrite mapping
+        /// `recordOwnMapping` attaches (#0715).
+        let original: String
         let tree: String
         let parents: [String]
         let message: String
@@ -314,7 +328,7 @@ extension Rewrite {
             ).lines
             return Plan(
                 operation: "reword",
-                rebuild: Rebuild(tree: tree, parents: parents, message: message,
+                rebuild: Rebuild(original: commitOid, tree: tree, parents: parents, message: message,
                                  authorEnvironment: authorEnvironment),
                 detachAt: nil, picks: descendants,
                 refName: head.refName, oldTip: head.tip, attached: head.attached)
@@ -604,7 +618,9 @@ extension Rewrite {
         if plan.picks.isEmpty {
             try moveRef(refName: plan.refName, from: plan.oldTip, to: newHead,
                         at: path, git: git, extraEnvironment: extraEnvironment)
-            return Result(head: newHead)
+            recordOwnMapping(plan, rebuiltOid: rebuiltOid, replayBase: newHead, newTip: newHead,
+                             at: path, git: git, extraEnvironment: extraEnvironment)
+            return Result(head: newHead, entryID: git.journalEntryID)
         }
 
         // --- Phase 2: replay the picks in order, then move the ref once.
@@ -651,7 +667,10 @@ extension Rewrite {
                     ["symbolic-ref", "HEAD", plan.refName],
                     workingDirectory: path, extraEnvironment: extraEnvironment)
             }
-            return Result(head: replayedTip)
+            recordOwnMapping(plan, rebuiltOid: rebuiltOid, replayBase: newHead,
+                             newTip: replayedTip,
+                             at: path, git: git, extraEnvironment: extraEnvironment)
+            return Result(head: replayedTip, entryID: git.journalEntryID)
         } catch {
             // A conflicted pick stays exactly as the pick left it — HEAD
             // detached on the new base, the pick in progress, the branch
@@ -671,6 +690,63 @@ extension Rewrite {
             }
             throw error
         }
+    }
+
+    /// Attaches this rewrite's old→new mapping to the journal entry the
+    /// scoped `git` carries (#0715), so `rewrite-diff <entryID>` can serve
+    /// it. The `post-rewrite` hook never fires here — `commit-tree` and
+    /// `cherry-pick` do not run it (measured, git 2.50.1, `PostRewrite`'s
+    /// doc comment) — so the rewrite records what it did itself, the same
+    /// `RewriteMapping` shape #0221's hook path attaches, with the
+    /// operation name ("reword", "drop", "reorder", "rebase-onto") as its
+    /// `source`.
+    ///
+    /// The pairs, oldest first, in git's `post-rewrite` order: a reword's
+    /// `original → rebuilt`, then each pick against the commit
+    /// `cherry-pick` made for it. One `git cherry-pick A B C` makes exactly
+    /// one commit per pick, in order, on top of `replayBase`, so
+    /// `rev-list --reverse replayBase..newTip` pairs positionally with
+    /// `plan.picks`; a count that disagrees attaches nothing rather than a
+    /// mis-paired mapping. A dropped commit appears in no pair — git's own
+    /// convention, measured for `rebase` (`PostRewrite.Replacement`).
+    ///
+    /// **Best-effort, never thrown.** The ref has already moved when this
+    /// runs: the rewrite succeeded, and a metadata write that fails must
+    /// not report it as failed. A missing mapping degrades to
+    /// `rewrite-diff`'s own typed `noRewriteMapping` refusal.
+    static func recordOwnMapping(
+        _ plan: Plan,
+        rebuiltOid: String?,
+        replayBase: String,
+        newTip: String,
+        at path: String,
+        git: GitProcess,
+        extraEnvironment: [String: String]
+    ) {
+        guard let entryID = git.journalEntryID else { return }
+        var rewrites: [PostRewrite.Rewrite] = []
+        if let original = plan.rebuild?.original, let rebuiltOid {
+            rewrites.append(PostRewrite.Rewrite(oldOid: original, newOid: rebuiltOid))
+        }
+        if !plan.picks.isEmpty {
+            guard let replayed = try? git.run(
+                ["rev-list", "--reverse", "\(replayBase)..\(newTip)"],
+                workingDirectory: path, extraEnvironment: extraEnvironment
+            ).lines, replayed.count == plan.picks.count
+            else { return }
+            rewrites += zip(plan.picks, replayed).map {
+                PostRewrite.Rewrite(oldOid: $0, newOid: $1)
+            }
+        }
+        guard !rewrites.isEmpty,
+              let context = try? WorktreeContext.resolve(path: path, git: git),
+              let stored = try? JournalAnchor.metadata(for: entryID, in: context, git: git),
+              let existing = try? JournalEntryMetadata(serialized: stored),
+              let updated = try? existing.attachingRewrite(
+                  JournalEntryMetadata.RewriteMapping(source: plan.operation, rewrites: rewrites)
+              ).serialized()
+        else { return }
+        _ = try? JournalAnchor.updateMetadata(updated, for: entryID, in: context, git: git)
     }
 
     /// The flag the #0060 rule contributes to a `git commit-tree` invocation:

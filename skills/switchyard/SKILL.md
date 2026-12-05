@@ -347,7 +347,7 @@ Usage: `switchyard reword <commit> --message <message> [--sign | --no-sign]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. |
+| 0 | The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — reword requires exactly one positional argument <commit> and one --message <message>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The reword could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, an already-matching message, or a signing failure among them. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
@@ -365,7 +365,7 @@ Usage: `switchyard drop <commit> [--sign | --no-sign]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent. |
+| 0 | The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — drop requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (drop takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, a merge commit (dropping one would silently lose its second parent), the chain's root, or a signing failure among them. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
@@ -385,7 +385,7 @@ Usage: `switchyard reorder <commit> (--before <ref> | --after <ref>) [--sign | -
 
 | Exit | Meaning |
 |---|---|
-| 0 | The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. |
+| 0 | The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — reorder requires exactly one positional argument <commit> and exactly one of --before <ref> or --after <ref>; an unknown, duplicated, or value-missing flag (reorder takes no --message); or both --sign and --no-sign. |
 | 4 | The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch's first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain's root, a commit already at the requested position, or a signing failure among them. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the replay could not apply cleanly and is left in progress, resumable. |
@@ -456,9 +456,9 @@ Usage: `switchyard rewrite-diff <journal-entry-id>`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The diff computed; the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched. |
+| 0 | The diff computed for an entry id that reword, drop, reorder or rebase-onto returned as entryID (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched. |
 | 1 | Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags. |
-| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, git range-diff failed or its output did not parse, or the working directory is not a repository. |
+| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (split, squash, absorb and commit --amend record none yet), git range-diff failed or its output did not parse, or the working directory is not a repository. |
 
 ### `switchyard rerere`
 
@@ -607,7 +607,7 @@ Usage: `switchyard rebase-onto <commit> [--sign | --no-sign]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. |
+| 0 | The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — rebase-onto requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (rebase-onto takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the replay could not apply cleanly and is left in progress, resumable. |
