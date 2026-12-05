@@ -80,19 +80,25 @@ class Spike0607MapArrowsSupport: XCTestCase {
         checkInside(bubble, pane, at: UITestMapFixture.midTip)
         app.keepScreenshot("0607-scrolled-\(dark ? "dark" : "light")", in: self)
 
+        // Back to main's tip the way the walk came: centring lane 0's top
+        // row clamps the map to its origin, #0415's launch state. 30, not
+        // 26 -- extra ← at the left edge do nothing (checked above).
+        for _ in 0..<30 { app.typeKey(.leftArrow, modifierFlags: []) }
+        XCTAssertTrue(waitForSubject(subject, UITestMapFixture.mainTip),
+                      "30 × ← from \(UITestMapFixture.midTip) reads “\(text(subject))”, not \(UITestMapFixture.mainTip)")
         checkSidebarScrolls(app)
     }
 
     /// #0415: clicking a far branch in the sidebar scrolls its tip into
-    /// view. The walk above left the map scrolled right, so map-main's
-    /// click comes first: it centres main's tip, which clamps the map back
-    /// to its origin -- where #0415 started, feature-deep's tip off screen.
+    /// view. Runs after the walk has come back to main's tip, which left the
+    /// map at its origin -- where #0415 started, feature-deep's tip off
+    /// screen. No sidebar click on map-main: `sidebarRow(named:)` finds the
+    /// window subtitle "map-main" first (#0693 round 1, VM), not the row.
     @MainActor
     func checkSidebarScrolls(_ app: XCUIApplication) {
         let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
         let deep = app.historyRows(containing: UITestMapFixture.deepTip).firstMatch
-        app.sidebarRow(named: "map-main").tap()
-        XCTAssertTrue(pollUntil(timeout: 10) { main.isHittable }, "clicking map-main did not scroll its tip into view")
+        XCTAssertTrue(pollUntil(timeout: 10) { main.isHittable }, "← back to main's tip did not scroll it into view")
         XCTAssertTrue(deep.waitFast(timeout: 10), "no node for the deep tip")
         XCTAssertTrue(pollUntil(timeout: 10) { !deep.isHittable },
                       "the deep tip is still on screen at main's tip -- the fixture is too narrow")
