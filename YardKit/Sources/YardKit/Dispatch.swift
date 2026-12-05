@@ -5,6 +5,10 @@ import Foundation
 /// Decides how `arguments` should be answered and, for the one case that
 /// needs it, runs the command through the app. `connect` is injectable so
 /// the decision is testable without an app, a broker, or a launch agent.
+/// `performTimeout` is injectable for the same reason: a test proves that
+/// an expired reply deadline is exit 10 `timed_out` (the app may still be
+/// running the command), not exit 2 `broker_unreachable`, without waiting
+/// out the thirty-minute production ceiling (#0702).
 ///
 /// The decision is `route(_:)` in `CommandLineRunner.swift` — a three-way
 /// classification (`.local`, `.remote`, `.unknown`), not a single boolean.
@@ -45,7 +49,8 @@ public func dispatch(
         try await AppConnection.connect(launchIfNeeded: false, exportedClient: $0)
     },
     emitWatch: (@Sendable (String) -> Void)? = WatchArm.standardOutputSink,
-    environment: [String: String] = ProcessInfo.processInfo.environment
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    performTimeout: Duration = AppConnection.performReplyCeiling
 ) async -> (stdout: String, stderr: String, exitCode: ExitCode) {
     // #0646: `--agent <name>` is global, so it comes out before `route`
     // reads the command name; the environment fills it in when absent.
@@ -137,7 +142,8 @@ public func dispatch(
             defer { app.close() }
             let (data, exitCode) = try await app.perform(
                 arguments: AgentFlag.forwarding(arguments, name: agentName),
-                workingDirectory: workingDirectory)
+                workingDirectory: workingDirectory,
+                timeout: performTimeout)
             return (stdout: String(decoding: data, as: UTF8.self), stderr: "", exitCode: ExitCode(fromAppReply: exitCode))
         } catch let error as AppConnectionError {
             return connectionFailureResult(exitCode: error.exitCode, message: String(describing: error))
