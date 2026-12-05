@@ -86,6 +86,10 @@ if [[ -n "$(git status --porcelain)" ]]; then
   print "note: working tree has uncommitted changes; artifact stamped $SHA"
 fi
 ARTIFACT="$BUILD_DIR/Switchyard-$SHA.app"
+# #0701: the build number is the UTC build time, YYYYMMDDHHMM (as Batty does), so
+# About reads "Version 1.0.0 (202612051930)". Always increasing; never edit
+# CURRENT_PROJECT_VERSION in the project by hand.
+BUILD_NUMBER="$(date -u +%Y%m%d%H%M)"
 
 # --- Idempotent cleanup of our own scratch -----------------------------------
 
@@ -105,6 +109,7 @@ xcodebuild archive \
   -archivePath "$ARCHIVE_PATH" \
   -derivedDataPath "$DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   -quiet >"$ARCHIVE_LOG" 2>&1
 ARCHIVE_STATUS=$?
 set -e
@@ -181,6 +186,11 @@ fi
 
 mv "$EXPORT_DIR/Switchyard.app" "$ARTIFACT"
 print "step: artifact staged at $ARTIFACT"
+# #0701: an override can fail to reach the built plist; read it back.
+STAMPED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ARTIFACT/Contents/Info.plist")"
+[[ "$STAMPED" == "$BUILD_NUMBER" ]] \
+  || die "CFBundleVersion is '$STAMPED', expected $BUILD_NUMBER — the build-number override did not reach the app"
+print "step: version $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ARTIFACT/Contents/Info.plist") ($BUILD_NUMBER)"
 
 # --- Ad-hoc seal (#0418) -----------------------------------------------------
 #
