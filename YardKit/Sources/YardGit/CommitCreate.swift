@@ -132,7 +132,7 @@ public struct CommitCreate: Equatable, Sendable {
             }
             throw GitProcess.Failure.exited(
                 code: output.exitCode,
-                stderr: output.standardError,
+                stderr: refusalReason(standardOutput: output.text, standardError: output.standardError),
                 arguments: args
             )
         }
@@ -142,6 +142,35 @@ public struct CommitCreate: Equatable, Sendable {
             extraEnvironment: extraEnvironment
         )
         return CommitCreate(oid: head.lines.first ?? "")
+    }
+
+    /// The summary lines `git commit` prints on **stdout** when the index has
+    /// nothing to commit (measured, git 2.54.0, `LC_ALL=C`, exit 1, stderr
+    /// empty): a clean tree, untracked files only, and unstaged changes only.
+    static let nothingStagedMarkers = [
+        "nothing to commit",
+        "nothing added to commit",
+        "no changes added to commit",
+    ]
+
+    /// git's reason for refusing a commit (#0719), carried as the `.exited`
+    /// detail. git explains an empty index on stdout, not stderr, so stderr
+    /// alone made the error read `git commit -m … exited 1` with no reason.
+    ///
+    /// When stdout's last line is one of `nothingStagedMarkers`, the reason
+    /// says plainly that nothing is staged and quotes only that line — the
+    /// status listing above it can name every untracked file in the tree.
+    /// Otherwise it is stderr then stdout, trimmed, empty parts dropped, so
+    /// a hook's output (which git sends to stderr) still leads.
+    static func refusalReason(standardOutput: String, standardError: String) -> String {
+        let err = standardError.trimmingCharacters(in: .whitespacesAndNewlines)
+        let out = standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lastLine = out.split(separator: "\n").last.map(String.init) ?? ""
+        if nothingStagedMarkers.contains(where: { lastLine.hasPrefix($0) }) {
+            return ["nothing is staged to commit (git: \(lastLine))", err]
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        return [err, out].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     /// The flag each intent contributes to `git commit`'s argument vector.
