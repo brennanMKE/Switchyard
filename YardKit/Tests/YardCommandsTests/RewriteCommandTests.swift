@@ -288,6 +288,28 @@ struct RewriteCommandTests {
             ["cherry-pick", "--abort"], workingDirectory: repo.url.path)
     }
 
+    /// #0720: a reword refused because a conflicted merge already holds
+    /// the index says so — whose conflicts, that nothing was touched — and
+    /// never that a cherry-pick replay was left in progress.
+    @Test func aRewriteRefusedOverAnEarlierMergesConflictsSaysSo() throws {
+        let repo = try FixtureRepository.conflicted()
+        defer { repo.destroy() }
+
+        let result = try #require(
+            runEngineCommand(arguments: ["reword", "HEAD", "--message", "x"],
+                             workingDirectory: repo.url.path))
+
+        #expect(result.exitCode == .blockedOnConflicts, "still exit 8")
+        let object = try #require(try payloadLines(result.stdout).first)
+        let error = try #require(object["error"] as? [String: Any])
+        #expect(error["code"] as? String == "blocked_on_conflicts")
+        let message = try #require(error["message"] as? String)
+        #expect(message.contains("already holds conflicts in f.txt from the merge in progress"))
+        #expect(message.contains("nothing was touched"))
+        #expect(!message.contains("cherry-pick"), "no cherry-pick was started: \(message)")
+        #expect(!message.contains("left in progress"))
+    }
+
     // MARK: - The registry spec
 
     @Test func rewriteSpecsAreRegisteredWithRequiredMetadata() throws {

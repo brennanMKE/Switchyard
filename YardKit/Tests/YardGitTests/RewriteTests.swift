@@ -699,11 +699,13 @@ private extension RewriteError {
         _ = try Rewrite.reword(commit: "HEAD", message: "m", at: repo.url.path,
                                extraEnvironment: hermetic)
     }
-    guard case let .blockedOnConflicts(files) = try #require(rewordThrown) else {
-        Issue.record("expected .blockedOnConflicts, got \(String(describing: rewordThrown))")
+    guard case let .indexAlreadyConflicted(files, operation) = try #require(rewordThrown) else {
+        Issue.record("expected .indexAlreadyConflicted, got \(String(describing: rewordThrown))")
         return
     }
     #expect(!files.isEmpty, "the refusal names the unmerged paths")
+    #expect(operation == "merge", "the fixture's conflicts come from `merge --no-commit` (#0720)")
+    #expect(try #require(rewordThrown).exitClass == .blockedOnConflicts, "still exit 8")
     #expect(try repo.revParse("HEAD") == before, "nothing was created or moved")
     #expect(!pickInProgress(in: repo), "the refusal precedes any replay")
 }
@@ -930,8 +932,8 @@ private func indexStamp(_ repo: FixtureRepository) throws -> String {
         _ = try Rewrite.rebaseOnto(base: try #require(repo.oids["c1"]),
                                    at: repo.url.path, extraEnvironment: hermetic)
     }
-    guard case let .blockedOnConflicts(files) = try #require(thrown) else {
-        Issue.record("expected .blockedOnConflicts, got \(String(describing: thrown))")
+    guard case let .indexAlreadyConflicted(files, _) = try #require(thrown) else {
+        Issue.record("expected .indexAlreadyConflicted, got \(String(describing: thrown))")
         return
     }
     #expect(!files.isEmpty, "the refusal names the unmerged paths")
