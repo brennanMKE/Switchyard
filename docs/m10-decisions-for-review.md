@@ -150,8 +150,8 @@ state at each step; the fixup and undo produce the same history in each; Dark is
 Observations — none is against an exit criterion, so they are proposals below, not findings:
 
 - Switchyard's map Detail pane at the tour's 1024-pt window wraps the composer's
-  "Fix Up into Earlier Commits…" and "Stash Changes…" buttons one or two letters per line (`01`,
-  `13`'s parent state; both appearances).
+  "Fix Up into Earlier Commits…" and "Stash Changes…" buttons one or two letters per line (`01`, both
+  appearances).
 - Switchyard's status line truncates mid-text at this width ("On bran…igin/main",
   "Fixed up “tour: ti…"); the step is still named.
 - Every GitUp screen has a macOS "“GitUp” Notifications" permission banner over its top-right corner,
