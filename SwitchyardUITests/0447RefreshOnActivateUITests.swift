@@ -13,6 +13,9 @@ final class Spike0447RefreshOnActivateUITests: XCTestCase {
 
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         finder.activate()
+        // #0696: the app really is in the background before the write.
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10),
+                      "Switchyard is still frontmost after activating Finder")
         let file = URL(fileURLWithPath: UITestChangesFixture.repositoryPath)
             .appendingPathComponent("elsewhere.txt")
         try "written by another app\n".write(to: file, atomically: true, encoding: .utf8)
