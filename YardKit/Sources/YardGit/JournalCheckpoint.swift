@@ -61,6 +61,7 @@ public enum JournalCheckpoint {
                 worktree: try WorktreeSnapshot.capture(in: context, git: git),
                 sequencer: sequencer,
                 stash: try StashSnapshot.capture(in: context, git: git),
+                mergeState: try MergeStateSnapshot.capture(in: context, git: git),
                 operation: operation,
                 label: label,
                 command: command,
@@ -89,6 +90,7 @@ public enum JournalCheckpoint {
         worktree: WorktreeSnapshot? = nil,
         sequencer: SequencerSnapshot? = nil,
         stash: StashSnapshot? = nil,
+        mergeState: MergeStateSnapshot? = nil,
         outcome: WorktreeSnapshot? = nil,
         operation: String,
         label: String? = nil,
@@ -199,6 +201,7 @@ public enum JournalCheckpoint {
             sequencerTree: sequencer?.tree,
             worktreeCommit: worktree?.commit,
             stashBlob: stashBlob,
+            mergeStateTree: try mergeState?.writeTree(at: base, git: git),
             outcome: outcome,
             keepAlive: keepAlive)
         return try JournalAnchor.write(contents, id: id, in: context, git: git)
@@ -425,7 +428,12 @@ public extension JournalCheckpoint {
               try slots[JournalAnchor.stashTreeEntryName]
                 == hash(StashSnapshot.capture(in: context, git: git).serialized()),
               try slots[JournalAnchor.sequencerTreeEntryName]
-                == SequencerSnapshot.capture(in: context, git: git)?.tree
+                == SequencerSnapshot.capture(in: context, git: git)?.tree,
+              // #0705: an entry without the slot predates it — not a change.
+              try slots[JournalAnchor.mergeStateTreeEntryName].map({
+                  try $0 == MergeStateSnapshot.capture(in: context, git: git)
+                      .writeTree(at: base, git: git)
+              }) ?? true
         else { return false }
         switch try IndexSnapshot.capture(in: context, git: git) {
         case let .tree(oid):

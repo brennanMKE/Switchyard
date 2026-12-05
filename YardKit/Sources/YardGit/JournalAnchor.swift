@@ -171,6 +171,12 @@ public enum JournalAnchor {
     /// captured (#0490). An entry written before #0490 has no such entry,
     /// and a restore of it leaves the stash list alone.
     public static let stashTreeEntryName = "stash"
+    /// Tree OID of the merge state (`MergeStateSnapshot`, #0705): a blob
+    /// per in-progress pseudo-ref or message file, the empty tree when no
+    /// merge, revert or cherry-pick was in progress. An entry written before
+    /// #0705 has no such entry, and a restore of it leaves the merge state
+    /// alone.
+    public static let mergeStateTreeEntryName = "merge-state"
     /// The worktree the entry's operation **left behind** (#0622): its
     /// commit as a gitlink, and its untracked tree, captured after the
     /// operation ran (`JournalCheckpoint.recordOutcome`) or — for an
@@ -222,6 +228,8 @@ public enum JournalAnchor {
         public var worktreeCommit: String?
         /// Blob OID of the stash list, if captured (#0490).
         public var stashBlob: String?
+        /// Tree OID of the merge state, if captured (#0705).
+        public var mergeStateTree: String?
         /// The worktree the entry's operation left behind (#0622), if known.
         public var outcome: WorktreeSnapshot?
         /// Commit OIDs the entry must keep reachable — the stash commit and
@@ -237,6 +245,7 @@ public enum JournalAnchor {
             sequencerTree: String? = nil,
             worktreeCommit: String? = nil,
             stashBlob: String? = nil,
+            mergeStateTree: String? = nil,
             outcome: WorktreeSnapshot? = nil,
             keepAlive: [String] = []
         ) {
@@ -248,6 +257,7 @@ public enum JournalAnchor {
             self.sequencerTree = sequencerTree
             self.worktreeCommit = worktreeCommit
             self.stashBlob = stashBlob
+            self.mergeStateTree = mergeStateTree
             self.outcome = outcome
             self.keepAlive = keepAlive
         }
@@ -342,6 +352,9 @@ public enum JournalAnchor {
         }
         if let oid = contents.stashBlob {
             treeLines += "100644 blob \(oid)\t\(stashTreeEntryName)\n"
+        }
+        if let oid = contents.mergeStateTree {
+            treeLines += "040000 tree \(oid)\t\(mergeStateTreeEntryName)\n"
         }
         if let outcome = contents.outcome {
             treeLines += outcomeTreeLines(outcome)
