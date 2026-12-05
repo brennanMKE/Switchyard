@@ -1346,15 +1346,15 @@ struct PostRewriteAttachTests {
         }
         #expect(repo.isMidRebase, "still only the first rebase -- the second never started one")
 
+        // #0704: the second call's body was refused without changing
+        // anything, so its pre-operation checkpoint is deleted again.
         let entriesAfterSecond = try JournalAnchor.list(in: context)
-        #expect(entriesAfterSecond.count == 2,
-                "the second call's own pre-operation checkpoint is still written")
-        let secondEntry = try #require(entriesAfterSecond.first { $0.id != firstEntry.id })
+        #expect(entriesAfterSecond.map(\.id) == [firstEntry.id],
+                "a refused second fixup leaves no entry of its own")
 
         let slotAfterSecond = try #require(try currentInFlightEntryID(in: context))
         #expect(slotAfterSecond == firstEntry.id.string,
                 "first-writer-wins: the second call's throw must not clobber the first entry's slot")
-        #expect(slotAfterSecond != secondEntry.id.string)
 
         // Resolve and continue the one rebase that is actually in progress
         // -- the first's. Autosquash reorders the fixup right after its
@@ -1407,10 +1407,6 @@ struct PostRewriteAttachTests {
             mapping.rewrites.first(where: { $0.oldOid == headBefore }),
             "the first entry's pre-operation HEAD must be reachable through the stored mapping")
         #expect(fromHeadBefore.newOid == head)
-
-        let afterSecond = try JournalEntryMetadata(
-            serialized: try JournalAnchor.metadata(for: secondEntry.id, in: context))
-        #expect(afterSecond.rewrite == nil, "the second entry must stay untouched -- it never had a slot")
 
         #expect(try JournalObserved.list(in: context).isEmpty,
                 "the mapping belongs on the journal entry that captured pre-operation state, not as an observed one")
@@ -1624,6 +1620,10 @@ struct PostRewriteAttachTests {
         // with any rebase.
         #expect(throws: ProbeFailure.self) {
             _ = try JournalCheckpoint.around(operation: "unrelated", at: repo.url.path, git: git) { _ in
+                // #0704: a body that throws having changed nothing leaves no
+                // entry, which would hide the guard under test. This one
+                // changes the worktree first, so its entry is kept.
+                try repo.writeUntracked(["probe-\(UUID().uuidString).txt": "probe\n"])
                 throw ProbeFailure()
             }
         }
@@ -1743,6 +1743,10 @@ struct PostRewriteAttachTests {
         //    directory.
         #expect(throws: ProbeFailure.self) {
             _ = try JournalCheckpoint.around(operation: "unrelated", at: repo.url.path, git: git) { _ in
+                // #0704: a body that throws having changed nothing leaves no
+                // entry, which would hide the guard under test. This one
+                // changes the worktree first, so its entry is kept.
+                try repo.writeUntracked(["probe-\(UUID().uuidString).txt": "probe\n"])
                 throw ProbeFailure()
             }
         }
