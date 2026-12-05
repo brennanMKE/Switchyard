@@ -5,6 +5,10 @@ import Foundation
 /// Decides how `arguments` should be answered and, for the one case that
 /// needs it, runs the command through the app. `connect` is injectable so
 /// the decision is testable without an app, a broker, or a launch agent.
+/// `performTimeout` is injectable for the same reason: a test proves that
+/// an expired reply deadline is exit 10 `timed_out` (the app may still be
+/// running the command), not exit 2 `broker_unreachable`, without waiting
+/// out the thirty-minute production ceiling (#0702).
 ///
 /// The decision is `route(_:)` in `CommandLineRunner.swift` — a three-way
 /// classification (`.local`, `.remote`, `.unknown`), not a single boolean.
