@@ -7,6 +7,11 @@
 // and every unsigned commit read "No signature". Run once in Light and once
 // in Dark: a second launch in one session opens no window (UITestSupport's
 // launch-count quirk), so each appearance is its own class and its own run.
+//
+// #0690 (from #0641 and #0644): the same selection also checks the author
+// date, relative in the map bubble's id/author line and absolute on its own
+// line under the Detail pane's id/author line. The text is unit-tested
+// (`BranchMapBubbleTests`, `CommitDetailDateTests`); this checks it is drawn.
 
 import AppKit
 import XCTest
@@ -24,6 +29,8 @@ class Spike0636CommitDetailMetadataSupport: XCTestCase {
         let repo = GitRepo(path: UITestFixture.repositoryPath)
         repo.git("commit", "--allow-empty", "-m", Self.subject, "-m", "\(Self.coAuthor)\n\(Self.session)")
         XCTAssertEqual(repo.git("log", "-1", "--format=%G?"), "N", "the spike commit is unexpectedly signed")
+        let authorTime = TimeInterval(repo.git("log", "-1", "--format=%at")) ?? -1
+        XCTAssertGreaterThan(authorTime, 0, "could not read the spike commit's author time")
 
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestRepository", UITestFixture.repositoryPath, "-uiTestRealSurfaces"]
@@ -49,6 +56,9 @@ class Spike0636CommitDetailMetadataSupport: XCTestCase {
             format: "value == 'No signature' OR label == 'No signature'")).firstMatch.exists,
                        "an unsigned commit still reads \"No signature\"")
 
+        checkBubbleDate(app, authorTime: authorTime)
+        checkDetailDate(app, authorTime: authorTime)
+
         // Light or Dark: the pane's background, sampled just left of the
         // first trailer row, follows the appearance.
         let window = app.windows.firstMatch
@@ -65,6 +75,53 @@ class Spike0636CommitDetailMetadataSupport: XCTestCase {
         } else {
             XCTAssertGreaterThan(luminance, 0.55, "the Detail pane is dark in Light mode (luminance \(luminance))")
         }
+    }
+
+    /// #0641: the bubble's id/author line ends with the author date, relative.
+    @MainActor
+    func checkBubbleDate(_ app: XCUIApplication, authorTime: TimeInterval) {
+        let date = app.staticTexts["map-bubble-date"]
+        XCTAssertTrue(date.waitFast(timeout: 10), "the bubble shows no date")
+        let shown = text(date)
+
+        // The app formatted it a moment ago; accept what the same formatter
+        // prints for any "now" in the last two minutes, so a minute ticking
+        // over between the two cannot fail the run.
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        let commitDate = Date(timeIntervalSince1970: authorTime)
+        let now = Date()
+        let candidates = Set((0...120).map {
+            formatter.localizedString(for: commitDate, relativeTo: now.addingTimeInterval(-TimeInterval($0)))
+        })
+        XCTAssertTrue(candidates.contains(shown),
+                      "the bubble's date reads \"\(shown)\", expected one of \(candidates.sorted())")
+
+        // The date shares the id/author line: same row, right of the author.
+        let author = app.staticTexts["map-bubble-author"]
+        XCTAssertEqual(date.frame.midY, author.frame.midY, accuracy: 4, "the date is not on the id/author line")
+        XCTAssertGreaterThanOrEqual(date.frame.minX, author.frame.maxX, "the date is not right of the author")
+    }
+
+    /// #0644: the Detail pane shows the author date, absolute, on its own
+    /// line directly under the id/author line.
+    @MainActor
+    func checkDetailDate(_ app: XCUIApplication, authorTime: TimeInterval) {
+        // The app and the runner share the VM's locale and time zone, so the
+        // same style formats the same string.
+        let expected = Date(timeIntervalSince1970: authorTime)
+            .formatted(Date.FormatStyle(date: .abbreviated, time: .shortened))
+        let date = app.staticTexts["commit-detail-date"]
+        XCTAssertTrue(date.waitFast(timeout: 30), "the Detail pane shows no date")
+        XCTAssertEqual(text(date), expected, "the Detail pane's date")
+
+        // The author still fits on one line (a single caption line is under
+        // 20 pt tall; the first plan of #0644 wrapped it to two).
+        let author = app.staticTexts["commit-detail-author"]
+        XCTAssertTrue(author.exists, "the Detail pane shows no author")
+        XCTAssertGreaterThanOrEqual(date.frame.minY, author.frame.maxY - 1, "the date is not below the id/author line")
+        XCTAssertLessThan(date.frame.minY - author.frame.maxY, 20, "the date is not directly under the id/author line")
+        XCTAssertLessThan(author.frame.height, 20, "the author wraps (height \(author.frame.height))")
     }
 
     /// A static text's string: macOS puts it in `value` or `label`.
