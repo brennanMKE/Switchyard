@@ -51,8 +51,10 @@ public struct WhereAmI: Sendable, Equatable {
     public let unstagedCount: Int
 
     /// Number of files with staged changes, as returned by
-    /// `git diff-index --name-status --cached HEAD`. The code splits stdout on
-    /// `\n` and counts non-empty lines.
+    /// `git diff-index -M --ita-invisible-in-index --name-only -z --cached
+    /// HEAD`: one NUL-terminated path per staged entry, so a staged rename
+    /// counts once (#0711) and an intent-to-add file not at all — the
+    /// count of `gitStatus` entries whose `staged` is not `.`.
     public let stagedCount: Int
 
     /// True when the index contains unmerged (conflicted) entries. Derived from
@@ -289,12 +291,21 @@ public func whereAmI(
     }()
 
     // Staged: `diff-index --cached HEAD` lists entries with staged changes.
+    // `-M` (#0711): `diff-index` is plumbing and never reads `diff.renames`,
+    // so without it a staged rename is two entries — measured 2026-12-05,
+    // git 2.54.0, after `git mv b-renamed.txt b3.txt`: plain `diff-index
+    // --name-status --cached HEAD` prints `D b-renamed.txt` and `A b3.txt`,
+    // with `-M` one `R100 b-renamed.txt b3.txt`, matching `gitStatus`'s one
+    // `2 R.` record. `--ita-invisible-in-index`: an intent-to-add file is
+    // `.A` in `git status` (nothing staged) but `diff-index --cached` lists
+    // it unless told not to (measured, same git). `--name-only -z` prints
+    // the new path once per entry, NUL-terminated, so a path with a newline
+    // is one entry too.
     let stagedCount: Int = {
         guard let out = try? git.capture(
-            ["diff-index", "--name-status", "--cached", "HEAD"], workingDirectory: path),
+            stagedCountArguments, workingDirectory: path),
               out.exitCode == 0 else { return 0 }
-        let text = out.text.split(separator: "\n", omittingEmptySubsequences: true)
-        return text.count
+        return countNULSeparatedPaths(out.standardOutput, deduplicated: false)
     }()
 
     // Conflicts: `diff --name-only -z --diff-filter=U` lists each conflicted
@@ -339,6 +350,13 @@ public func whereAmI(
         rawHead: rawHead
     )
 }
+
+/// The `stagedCount` probe, shared by the synchronous and async `whereAmI`
+/// so the two cannot drift (#0711). See the synchronous probe for why each
+/// flag is there.
+private let stagedCountArguments = [
+    "diff-index", "-M", "--ita-invisible-in-index", "--name-only", "-z", "--cached", "HEAD",
+]
 
 /// Counts NUL-separated paths in `--name-only -z` output: strips the trailing
 /// NUL git appends, then counts the fields, deduplicating when asked (a
@@ -477,13 +495,12 @@ public func whereAmI(
         unstagedCount = countNULSeparatedPaths(out.standardOutput, deduplicated: true)
     }
 
-    // Staged: `diff-index --cached HEAD`.
+    // Staged: `diff-index -M --cached HEAD` — see the synchronous version.
     var stagedCount = 0
     if let out = try? await git.capture(
-        ["diff-index", "--name-status", "--cached", "HEAD"], workingDirectory: path),
+        stagedCountArguments, workingDirectory: path),
         out.exitCode == 0 {
-        stagedCount = out.text
-            .split(separator: "\n", omittingEmptySubsequences: true).count
+        stagedCount = countNULSeparatedPaths(out.standardOutput, deduplicated: false)
     }
 
     // Conflicts: `diff --name-only -z --diff-filter=U`, one NUL-terminated
