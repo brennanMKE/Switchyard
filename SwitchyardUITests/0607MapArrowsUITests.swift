@@ -13,6 +13,11 @@
 // per-lane clamp is `BranchMapBubbleLayout.placement`, unit-tested in
 // `BranchMapBubbleTests` (every lane, both sides, narrow panes); these two
 // checks are the wiring from that placement to the window.
+//
+// #0693 (from #0415): a sidebar click scrolls a far branch's tip into view,
+// sideways (feature-deep) and downward (merged-old). Where the tips sit is
+// `BranchMapLayout`, unit-tested in `BranchMapLayoutTests`; these clicks are
+// the wiring from the sidebar to the map's scroll position.
 
 import XCTest
 
@@ -74,6 +79,39 @@ class Spike0607MapArrowsSupport: XCTestCase {
         XCTAssertTrue(subject.isHittable, "the bubble did not follow the selection into view")
         checkInside(bubble, pane, at: UITestMapFixture.midTip)
         app.keepScreenshot("0607-scrolled-\(dark ? "dark" : "light")", in: self)
+
+        // Back to main's tip the way the walk came: centring lane 0's top
+        // row clamps the map to its origin, #0415's launch state. 30, not
+        // 26 -- extra ← at the left edge do nothing (checked above).
+        for _ in 0..<30 { app.typeKey(.leftArrow, modifierFlags: []) }
+        XCTAssertTrue(waitForSubject(subject, UITestMapFixture.mainTip),
+                      "30 × ← from \(UITestMapFixture.midTip) reads “\(text(subject))”, not \(UITestMapFixture.mainTip)")
+        checkSidebarScrolls(app)
+    }
+
+    /// #0415: clicking a far branch in the sidebar scrolls its tip into
+    /// view. Runs after the walk has come back to main's tip, which left the
+    /// map at its origin -- where #0415 started, feature-deep's tip off
+    /// screen. No sidebar click on map-main: `sidebarRow(named:)` finds the
+    /// window subtitle "map-main" first (#0693 round 1, VM), not the row.
+    @MainActor
+    func checkSidebarScrolls(_ app: XCUIApplication) {
+        let main = app.historyRows(containing: UITestMapFixture.mainTip).firstMatch
+        let deep = app.historyRows(containing: UITestMapFixture.deepTip).firstMatch
+        XCTAssertTrue(pollUntil(timeout: 10) { main.isHittable }, "← back to main's tip did not scroll it into view")
+        XCTAssertTrue(deep.waitFast(timeout: 10), "no node for the deep tip")
+        XCTAssertTrue(pollUntil(timeout: 10) { !deep.isHittable },
+                      "the deep tip is still on screen at main's tip -- the fixture is too narrow")
+        app.keepScreenshot("branch-map", in: self)
+
+        app.sidebarRow(named: UITestMapFixture.deepBranch).tap()
+        XCTAssertTrue(pollUntil(timeout: 10) { deep.isHittable }, "clicking feature-deep did not scroll its tip into view")
+
+        app.sidebarRow(named: UITestMapFixture.oldBranch).tap()
+        let old = app.historyRows(containing: UITestMapFixture.oldTip).firstMatch
+        XCTAssertTrue(old.waitFast(timeout: 10), "merged-old's tip never appeared")
+        XCTAssertTrue(pollUntil(timeout: 10) { old.isHittable }, "clicking merged-old did not scroll its tip into view")
+        app.keepScreenshot("branch-map-scrolled", in: self)
     }
 
     /// The bubble's container element (`BranchMapCommitBubble`, #0648).
