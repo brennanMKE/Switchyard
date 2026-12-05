@@ -316,6 +316,7 @@ public enum JournalRestore {
         var currentIndex = try IndexSnapshot.capture(in: context, git: git)
         var currentWorktree = try WorktreeSnapshot.capture(in: context, git: git)
         let currentSequencer = try SequencerSnapshot.capture(in: context, git: git)
+        let currentMergeState = try MergeStateSnapshot.capture(in: context, git: git)
         var currentStash = try StashSnapshot.capture(in: context, git: git)
 
         // Hoisted above `applied`: both the head-detach transformation below
@@ -534,6 +535,7 @@ public enum JournalRestore {
             worktree: currentWorktree,
             sequencer: currentSequencer,
             stash: currentStash,
+            mergeState: currentMergeState,
             // #0622: what this restore leaves behind — the target's
             // worktree, or the files as they stand when it captured none.
             outcome: targetWorktree ?? currentWorktree,
@@ -609,6 +611,22 @@ public enum JournalRestore {
             // clear because step 7's pre-restore entry, written above,
             // already captured this live sequencer (#0200) — the
             // mid-rebase state stays recoverable by restoring it.
+            restored.append(.sequencer)
+        }
+
+        // 8c'. The merge state (#0705): MERGE_HEAD, MERGE_MSG, MERGE_MODE,
+        // AUTO_MERGE, CHERRY_PICK_HEAD, REVERT_HEAD made exactly the
+        // target's — so undoing a conflicted merge, revert or cherry-pick
+        // ends it as `--abort` would, and a redo puts it back from the
+        // pre-restore entry step 7 wrote. Reported as `.sequencer`, git's
+        // own name for the cherry-pick/revert machinery, and only when
+        // something changed. An entry written before #0705 has no slot and
+        // leaves the merge state alone: it cannot say whether a merge was
+        // in progress when it was captured.
+        if let tree = slots[JournalAnchor.mergeStateTreeEntryName],
+           try MergeStateSnapshot.read(tree: tree, at: base, git: git)
+               .restore(in: context, git: git),
+           !restored.contains(.sequencer) {
             restored.append(.sequencer)
         }
 
