@@ -28,6 +28,14 @@ import Foundation
 ///   which work in both formats (measured: `update-ref AUTO_MERGE <tree>`
 ///   exit 0; `update-ref -d` of an absent one exit 0).
 ///
+/// - The `sequencer/` directory a multi-commit `cherry-pick` or `revert` —
+///   Rewrite's replay among them — keeps beside them (`head`, `todo`,
+///   `opts`, `abort-safety`, flat files). Captured file by file as pieces
+///   named `sequencer/<name>`. Without it an undo cleared `CHERRY_PICK_HEAD`
+///   and left `sequencer/` live, and `ConflictHandoff.runAbort`, which probes
+///   the pseudo-refs, then had nothing to abort
+///   (`ConflictHandoffTests.abortClearsConflictedRewriteReplay`, measured).
+///
 /// `ORIG_HEAD` is not part of it: `git merge --abort` leaves it too.
 public struct MergeStateSnapshot: Equatable, Sendable {
 
@@ -35,9 +43,13 @@ public struct MergeStateSnapshot: Equatable, Sendable {
     public static let fileNames = ["MERGE_HEAD", "MERGE_MODE", "MERGE_MSG"]
     /// Pieces stored as pseudo-refs.
     public static let refNames = ["AUTO_MERGE", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
+    /// The cherry-pick/revert sequencer directory; its files are pieces
+    /// named `sequencer/<name>`.
+    public static let directoryName = "sequencer"
 
     /// Piece name to its bytes: a file's bytes verbatim, a pseudo-ref's oid
-    /// followed by a newline. Absent pieces are absent keys.
+    /// followed by a newline, a sequencer file under `sequencer/<name>`.
+    /// Absent pieces are absent keys.
     public let pieces: [String: Data]
 
     public init(pieces: [String: Data]) {
@@ -80,6 +92,22 @@ public struct MergeStateSnapshot: Equatable, Sendable {
                 throw Error.unreadable(path: path, detail: String(describing: error))
             }
         }
+        let directory = try context.path(for: directoryName, git: git)
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory),
+           isDirectory.boolValue {
+            do {
+                for name in try FileManager.default.contentsOfDirectory(atPath: directory) {
+                    let full = directory + "/" + name
+                    var nested: ObjCBool = false
+                    guard FileManager.default.fileExists(atPath: full, isDirectory: &nested),
+                          !nested.boolValue else { continue }
+                    pieces[directoryName + "/" + name] = try Data(contentsOf: URL(fileURLWithPath: full))
+                }
+            } catch {
+                throw Error.unreadable(path: directory, detail: String(describing: error))
+            }
+        }
         // Run from this worktree, so a pseudo-ref resolves to its own
         // per-worktree value; `--quiet` makes an absent one exit 1, silent.
         let base = context.topLevel ?? context.gitDir
@@ -98,13 +126,30 @@ public struct MergeStateSnapshot: Equatable, Sendable {
     /// what lets an entry record "nothing in progress" rather than "not
     /// captured".
     public func writeTree(at base: String, git: GitProcess = GitProcess()) throws -> String {
-        var lines = ""
-        for name in pieces.keys.sorted() {
+        let prefix = Self.directoryName + "/"
+        func blobLine(_ key: String, as name: String) throws -> String {
             let blob = try Self.singleOID(
                 of: git.run(["hash-object", "-w", "--stdin"],
-                            workingDirectory: base, standardInput: pieces[name] ?? Data()),
+                            workingDirectory: base, standardInput: pieces[key] ?? Data()),
                 command: "hash-object")
-            lines += "100644 blob \(blob)\t\(name)\n"
+            return "100644 blob \(blob)\t\(name)\n"
+        }
+        var lines = ""
+        var sequencerLines = ""
+        for key in pieces.keys.sorted() {
+            if key.hasPrefix(prefix) {
+                sequencerLines += try blobLine(key, as: String(key.dropFirst(prefix.count)))
+            } else {
+                lines += try blobLine(key, as: key)
+            }
+        }
+        // mktree builds one level only, so the directory is its own tree.
+        if !sequencerLines.isEmpty {
+            let subtree = try Self.singleOID(
+                of: git.run(["mktree"], workingDirectory: base,
+                            standardInput: Data(sequencerLines.utf8)),
+                command: "mktree")
+            lines += "040000 tree \(subtree)\t\(Self.directoryName)\n"
         }
         return try Self.singleOID(
             of: git.run(["mktree"], workingDirectory: base, standardInput: Data(lines.utf8)),
@@ -118,13 +163,15 @@ public struct MergeStateSnapshot: Equatable, Sendable {
                             git: GitProcess = GitProcess()) throws -> MergeStateSnapshot {
         var pieces: [String: Data] = [:]
         let known = Set(fileNames + refNames)
-        let listing = try git.run(["ls-tree", "-z", tree], workingDirectory: base)
+        let listing = try git.run(["ls-tree", "-r", "-z", tree], workingDirectory: base)
         for record in listing.standardOutput.split(separator: 0) {
             guard let line = String(data: Data(record), encoding: .utf8),
                   let tab = line.firstIndex(of: "\t") else { continue }
             let name = String(line[line.index(after: tab)...])
             let fields = line[..<tab].split(separator: " ")
-            guard known.contains(name), fields.count >= 3 else { continue }
+            let isSequencerFile = name.hasPrefix(directoryName + "/")
+                && !name.dropFirst(directoryName.count + 1).contains("/")
+            guard known.contains(name) || isSequencerFile, fields.count >= 3 else { continue }
             pieces[name] = try git.run(["cat-file", "blob", String(fields[2])],
                                        workingDirectory: base).standardOutput
         }
@@ -151,6 +198,29 @@ public struct MergeStateSnapshot: Equatable, Sendable {
                 }
             } catch {
                 throw Error.restoreFailed(path: path, detail: String(describing: error))
+            }
+        }
+        let prefix = Self.directoryName + "/"
+        let currentSequencer = current.pieces.filter { $0.key.hasPrefix(prefix) }
+        let targetSequencer = pieces.filter { $0.key.hasPrefix(prefix) }
+        if currentSequencer != targetSequencer {
+            // Replaced whole, like `SequencerSnapshot.restore`: a half-written
+            // sequencer is worse than none, so it is staged beside and moved.
+            let directory = try context.path(for: Self.directoryName, git: git)
+            let staging = directory + ".switchyard-restoring"
+            do {
+                if fm.fileExists(atPath: staging) { try fm.removeItem(atPath: staging) }
+                if !targetSequencer.isEmpty {
+                    try fm.createDirectory(atPath: staging, withIntermediateDirectories: true)
+                    for (key, bytes) in targetSequencer {
+                        try bytes.write(to: URL(fileURLWithPath:
+                            staging + "/" + String(key.dropFirst(prefix.count))))
+                    }
+                }
+                if fm.fileExists(atPath: directory) { try fm.removeItem(atPath: directory) }
+                if !targetSequencer.isEmpty { try fm.moveItem(atPath: staging, toPath: directory) }
+            } catch {
+                throw Error.restoreFailed(path: directory, detail: String(describing: error))
             }
         }
         for name in Self.refNames where current.pieces[name] != pieces[name] {

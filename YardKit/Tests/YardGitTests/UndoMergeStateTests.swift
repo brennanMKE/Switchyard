@@ -128,6 +128,43 @@ struct UndoMergeStateTests {
         }
     }
 
+    /// A multi-pick replay — Rewrite's reorder — leaves git's `sequencer/`
+    /// directory beside `CHERRY_PICK_HEAD`. Undo removes both; redo puts the
+    /// directory back file for file.
+    @Test(arguments: FixtureRepository.RefFormat.supported())
+    func undoOfAConflictedReplayRemovesTheSequencerDirectoryAndRedoRestoresIt(
+        format: FixtureRepository.RefFormat
+    ) throws {
+        var repo = try FixtureRepository(refFormat: format)
+        defer { repo.destroy() }
+        try repo.build([
+            .init("c1", files: ["f.txt": "l1\nl2\nl3\nl4\n"]),
+            .init("c2", files: ["f.txt": "l1\nl2\nT3\nl4\n"]),
+            .init("c3", files: ["f.txt": "l1\nl2\nZ3\nl4\n"]),
+        ])
+        let c2 = try #require(repo.oids["c2"])
+        let c3 = try #require(repo.oids["c3"])
+        #expect(throws: RewriteError.self) {
+            _ = try Rewrite.reorder(commit: c3, position: .before, reference: c2,
+                                    at: repo.url.path, extraEnvironment: hermetic)
+        }
+        let context = try WorktreeContext.resolve(path: repo.url.path)
+        let sequencer = try context.path(for: "sequencer")
+        let before = try FileManager.default.contentsOfDirectory(atPath: sequencer).sorted()
+        #expect(!before.isEmpty, "the stopped replay keeps a sequencer directory")
+
+        _ = try undo(repo)
+
+        #expect(!FileManager.default.fileExists(atPath: sequencer), "sequencer/ must be gone")
+        #expect(try pseudoRef("CHERRY_PICK_HEAD", in: repo) == nil)
+        #expect(try porcelain(repo) == "")
+
+        try JournalUndo.redo(in: context)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: sequencer).sorted() == before)
+        #expect(try pseudoRef("CHERRY_PICK_HEAD", in: repo) != nil)
+    }
+
     /// An undo whose target was itself mid-merge keeps the merge: here the
     /// undo of a `stage` made while the merge was stopped. A restore that
     /// cleared the merge state unconditionally fails this.
