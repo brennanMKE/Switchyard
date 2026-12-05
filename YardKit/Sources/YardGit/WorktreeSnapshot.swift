@@ -40,12 +40,11 @@ import Foundation
 /// `checkout-index` writes through the smudge filter, so a file whose bytes
 /// are not a fixed point of `smudge(clean(x))` used to come back changed.
 /// Capture re-hashes every path a conversion could touch with
-/// `hash-object --no-filters`; restore re-hashes what `checkout-index`
-/// wrote and overwrites any file that differs with the blob's raw bytes. A
-/// path no conversion touches is stored exactly as before. The commit
-/// carries a `Switchyard-Worktree-Bytes: raw` trailer; a commit without it
-/// predates #0473, holds clean-filter output, and restores through the
-/// smudge filter as it always did.
+/// `hash-object --no-filters`; restore writes the blobs' raw bytes directly,
+/// running no filter at all (#0703). A path no conversion touches is stored
+/// exactly as before. The commit carries a `Switchyard-Worktree-Bytes: raw`
+/// trailer; a commit without it predates #0473, holds clean-filter output,
+/// and restores through the smudge filter as it always did.
 ///
 /// Capture never touches the real index, the worktree, or any ref. Every
 /// index-mutating command aims at a temporary index via `GIT_INDEX_FILE` —
@@ -55,9 +54,10 @@ import Foundation
 /// other ref, so the journal's own guard and ref scans never see a capture.
 ///
 /// Restore is deliberately destructive within its scope, mirroring
-/// `IndexSnapshot`: it overwrites every captured path with its captured
-/// bytes and deletes every non-ignored path that exists now but did not at
-/// capture. Nothing is refused here — the safety story belongs to the
+/// `IndexSnapshot`: it overwrites every captured path whose bytes or mode
+/// differ from the capture and deletes every non-ignored path that exists
+/// now but did not at capture. A path that already matches is never
+/// written (#0703). Nothing is refused here — the safety story belongs to the
 /// composing flow (#0168): the cross-tool guard refuses divergence, and the
 /// pre-restore checkpoint records the state being replaced before anything
 /// is written. The real index is never touched either way — restoring it is
@@ -210,44 +210,153 @@ public struct WorktreeSnapshot: Sendable, Equatable {
 
     // MARK: - Restore
 
-    /// Applies the capture to this worktree's files: every captured path is
-    /// rewritten with its captured bytes, and every non-ignored path
-    /// present now but absent from the capture is deleted. The real index
-    /// is untouched; restored files simply read as modified against it,
-    /// which is what they are until `IndexSnapshot` restores its half.
+    /// Applies the capture to this worktree's files: every path whose
+    /// content or mode differs from the capture is rewritten with its
+    /// captured bytes, and every non-ignored path present now but absent
+    /// from the capture is deleted. A path that already matches is never
+    /// touched (#0703). The real index is untouched; restored files simply
+    /// read as modified against it, which is what they are until
+    /// `IndexSnapshot` restores its half.
     ///
-    /// The union of both trees is read into one temporary index —
-    /// `read-tree` peels the stash-form commit, `update-index --index-info`
-    /// accepts `ls-tree -r -z` output verbatim (both measured), and the two
-    /// path sets are disjoint by construction — then `checkout-index -a -f`
-    /// writes every file, creating directories as needed and overwriting
-    /// what moved on (measured). The deletion scope is computed from the
-    /// real index and the real exclude rules *before* anything is written,
-    /// so an ignored file is never deleted and a captured file never reads
-    /// as extraneous.
+    /// The present is captured first and the two are compared — the
+    /// two-phase form below, run back to back. `JournalRestore` calls the
+    /// phases itself, so it can do everything that might fail before it
+    /// writes its pre-restore entry.
     public func restore(
         in context: WorktreeContext,
         git: GitProcess = GitProcess()
     ) throws {
+        let prepared = try prepareRestore(
+            over: WorktreeSnapshot.capture(in: context, git: git), in: context, git: git)
+        defer { prepared.discard() }
+        try prepared.apply()
+    }
+
+    /// Phase one of a restore (#0703): works out which paths differ between
+    /// `current` — a capture of the worktree as it stands — and this
+    /// snapshot, and writes the bytes each of those paths will receive into
+    /// a staging directory outside the worktree. **Nothing in the worktree
+    /// is touched**, so every failure a restore can predict — an object that
+    /// cannot be read, a smudge filter that exits non-zero — throws here,
+    /// before anything changed.
+    ///
+    /// Before #0703, restore ran `checkout-index -a -f` over the whole
+    /// snapshot: every tracked file was re-smudged, even to undo a `stage`,
+    /// and in a git-lfs repository with objects missing the smudge failed
+    /// partway with the file it was writing already unlinked (measured, git
+    /// 2.54.0: `fatal: big.bin: smudge filter fail failed`, exit 128, and
+    /// `git status` then shows ` D big.bin`).
+    ///
+    /// A snapshot carrying `rawBytesTrailer` holds the worktree's raw bytes
+    /// (#0473), so its files are written straight from the blobs and **no
+    /// filter runs at all** — the smudge pass it used to make was only ever
+    /// overwritten afterwards. A snapshot without the trailer holds clean-
+    /// filter output and is checked out through the smudge filter into the
+    /// staging directory (`checkout-index --prefix`), as it always was.
+    public func prepareRestore(
+        over current: WorktreeSnapshot,
+        in context: WorktreeContext,
+        git: GitProcess = GitProcess()
+    ) throws -> PreparedRestore {
         guard let base = context.topLevel else {
             throw Error.noWorktree(gitDir: context.gitDir)
         }
-        let restoreIndex = FileManager.default.temporaryDirectory
+        let target = try Self.files(of: self, at: base, git: git)
+        let now = try Self.files(of: current, at: base, git: git)
+        let writes = target.filter { now[$0.key] != $0.value }
+            .map { (path: $0.key, file: $0.value) }
+            .sorted { $0.path < $1.path }
+        let deletions = Set(now.keys).subtracting(target.keys).sorted()
+        let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("switchyard-restore-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: restoreIndex) }
-        let environment = ["GIT_INDEX_FILE": restoreIndex.path]
+        let prepared = PreparedRestore(
+            base: base, staging: staging,
+            writes: writes.map { ($0.path, $0.file.mode) }, deletions: deletions)
+        let contents = writes.filter { $0.file.mode != Self.gitlinkMode }
+        guard !contents.isEmpty else { return prepared }
+        do {
+            try FileManager.default.createDirectory(
+                at: staging, withIntermediateDirectories: true)
+            if try Self.holdsRawBytes(commit: commit, base: base, git: git) {
+                let blobs = try Self.blobContents(
+                    contents.map(\.file.oid), base: base, git: git)
+                for (write, bytes) in zip(contents, blobs) {
+                    try Self.stage(bytes, mode: write.file.mode,
+                                   at: staging.appendingPathComponent(write.path).path)
+                }
+            } else {
+                try stageThroughSmudge(contents.map(\.path), into: staging,
+                                       base: base, git: git)
+            }
+        } catch {
+            prepared.discard()
+            throw error
+        }
+        return prepared
+    }
 
-        // What exists now, before anything is rewritten: tracked paths from
-        // the real index plus untracked non-ignored paths. Ignored files
-        // are outside the scope entirely, so restore can never touch them.
-        let tracked = try git.run(["ls-files", "-z"], workingDirectory: base)
-        let others = try git.run(
-            ["ls-files", "--others", "--exclude-standard", "-z"],
-            workingDirectory: base)
-        let currentPaths = Self.nulSeparated(tracked.standardOutput)
-            .union(Self.nulSeparated(others.standardOutput))
+    /// One file of a snapshot: its tree mode and blob (or gitlink) oid.
+    struct File: Equatable {
+        let mode: String
+        let oid: String
+    }
 
-        // The union index: tracked tree, then the untracked entries.
+    /// The gitlink mode — a submodule's commit, which has no bytes here.
+    static let gitlinkMode = "160000"
+
+    /// Every file a snapshot holds, tracked and untracked, from `ls-tree -r
+    /// -z` of both halves; the halves are disjoint by construction.
+    static func files(
+        of snapshot: WorktreeSnapshot, at base: String, git: GitProcess
+    ) throws -> [String: File] {
+        var files: [String: File] = [:]
+        for treeish in [snapshot.commit, snapshot.untrackedTree] {
+            let listing = try git.run(["ls-tree", "-r", "-z", treeish], workingDirectory: base)
+            for record in listing.standardOutput.split(separator: 0) {
+                guard let tab = record.firstIndex(of: 0x09) else { continue }
+                let fields = String(decoding: record[record.startIndex..<tab], as: UTF8.self)
+                    .split(separator: " ")
+                guard fields.count == 3 else { continue }
+                files[String(decoding: record[record.index(after: tab)...], as: UTF8.self)] =
+                    File(mode: String(fields[0]), oid: String(fields[2]))
+            }
+        }
+        return files
+    }
+
+    /// Writes one staged file: a symlink for `120000` (the blob is its
+    /// target), otherwise a regular file with the executable bit `100755`
+    /// asks for.
+    private static func stage(_ bytes: Data, mode: String, at path: String) throws {
+        do {
+            try FileManager.default.createDirectory(
+                atPath: (path as NSString).deletingLastPathComponent,
+                withIntermediateDirectories: true)
+            if mode == "120000" {
+                try FileManager.default.createSymbolicLink(
+                    atPath: path, withDestinationPath: String(decoding: bytes, as: UTF8.self))
+            } else {
+                try bytes.write(to: URL(fileURLWithPath: path))
+                try FileManager.default.setAttributes(
+                    [.posixPermissions: mode == "100755" ? 0o755 : 0o644],
+                    ofItemAtPath: path)
+            }
+        } catch {
+            throw Error.worktreeFileUnwritable(path: path, detail: String(describing: error))
+        }
+    }
+
+    /// A pre-#0473 snapshot: read both trees into a temporary index and let
+    /// `checkout-index` write `paths` through the smudge filter — into the
+    /// staging directory, never the worktree (`--prefix`, an absolute path
+    /// ending in `/`; measured, git 2.54.0).
+    private func stageThroughSmudge(
+        _ paths: [String], into staging: URL, base: String, git: GitProcess
+    ) throws {
+        let index = FileManager.default.temporaryDirectory
+            .appendingPathComponent("switchyard-restore-index-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: index) }
+        let environment = ["GIT_INDEX_FILE": index.path]
         try git.run(["read-tree", commit],
                     workingDirectory: base, extraEnvironment: environment)
         let untrackedListing = try git.run(
@@ -258,31 +367,87 @@ public struct WorktreeSnapshot: Sendable, Equatable {
                         standardInput: untrackedListing.standardOutput,
                         extraEnvironment: environment)
         }
-        try git.run(["checkout-index", "-a", "-f"],
-                    workingDirectory: base, extraEnvironment: environment)
+        var input = Data()
+        for path in paths {
+            input.append(Data(path.utf8))
+            input.append(0)
+        }
+        try git.run(["checkout-index", "-f", "-z", "--stdin", "--prefix=" + staging.path + "/"],
+                    workingDirectory: base,
+                    standardInput: input,
+                    extraEnvironment: environment)
+    }
 
-        if try Self.holdsRawBytes(commit: commit, base: base, git: git) {
-            try Self.rewriteRawBytes(base: base, environment: environment, git: git)
+    /// Phase two's input: what `prepareRestore` decided and staged. Apply
+    /// it once, then `discard()` it; `discard()` alone abandons it without
+    /// touching the worktree.
+    public struct PreparedRestore: Sendable {
+        let base: String
+        let staging: URL
+        /// Every path to write, with its tree mode, sorted.
+        let writes: [(path: String, mode: String)]
+        /// Every path to delete, sorted.
+        let deletions: [String]
+
+        /// The paths whose bytes or mode this restore will change, sorted —
+        /// empty when the worktree already matches the snapshot.
+        public var writtenPaths: [String] { writes.map(\.path) }
+
+        /// The paths this restore will delete, sorted.
+        public var deletedPaths: [String] { deletions }
+
+        /// Phase two: deletes what the snapshot did not contain, then moves
+        /// every staged file into place. Deletions go first so a file can
+        /// replace a directory the snapshot did not have, and the reverse.
+        /// No filter and no git command runs here — only removals and
+        /// moves. A directory left empty by a deletion is kept, unless a
+        /// file is about to take its name.
+        public func apply() throws {
+            let fileManager = FileManager.default
+            for path in deletions {
+                let absolute = base + "/" + path
+                do {
+                    try fileManager.removeItem(atPath: absolute)
+                } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                    continue
+                } catch {
+                    throw Error.worktreeFileUnremovable(
+                        path: absolute, detail: String(describing: error))
+                }
+            }
+            for (path, mode) in writes {
+                let absolute = base + "/" + path
+                do {
+                    if mode == WorktreeSnapshot.gitlinkMode {
+                        try fileManager.createDirectory(
+                            atPath: absolute, withIntermediateDirectories: true)
+                        continue
+                    }
+                    // `attributesOfItem` does not follow a symlink, so a
+                    // broken one still reads as present and is replaced.
+                    if let type = try? fileManager.attributesOfItem(atPath: absolute)[.type]
+                        as? FileAttributeType {
+                        if type == .typeDirectory,
+                           try !fileManager.contentsOfDirectory(atPath: absolute).isEmpty {
+                            throw CocoaError(.fileWriteFileExists)
+                        }
+                        try fileManager.removeItem(atPath: absolute)
+                    }
+                    try fileManager.createDirectory(
+                        atPath: (absolute as NSString).deletingLastPathComponent,
+                        withIntermediateDirectories: true)
+                    try fileManager.moveItem(
+                        atPath: staging.appendingPathComponent(path).path, toPath: absolute)
+                } catch {
+                    throw Error.worktreeFileUnwritable(
+                        path: absolute, detail: String(describing: error))
+                }
+            }
         }
 
-        // Delete what the capture did not contain. A path listed by the
-        // real index but already gone from disk is a no-op, caught by the
-        // not-found catch rather than a pre-check so a broken symlink is
-        // still removed.
-        let snapshotPaths = Self.nulSeparated(
-            try git.run(["ls-files", "-z"],
-                        workingDirectory: base,
-                        extraEnvironment: environment).standardOutput)
-        for path in currentPaths.subtracting(snapshotPaths).sorted() {
-            let absolute = base + "/" + path
-            do {
-                try FileManager.default.removeItem(atPath: absolute)
-            } catch let error as CocoaError where error.code == .fileNoSuchFile {
-                continue
-            } catch {
-                throw Error.worktreeFileUnremovable(
-                    path: absolute, detail: String(describing: error))
-            }
+        /// Removes the staging directory. Safe to call more than once.
+        public func discard() {
+            try? FileManager.default.removeItem(at: staging)
         }
     }
 
@@ -338,29 +503,18 @@ public struct WorktreeSnapshot: Sendable, Equatable {
                     extraEnvironment: environment)
     }
 
-    /// Restore half: `checkout-index` wrote every file through the smudge
-    /// filter. Re-hash every regular file it wrote with `--no-filters` and
-    /// overwrite the ones whose bytes are not the captured blob. Every file,
-    /// not only conversion candidates: the attributes in force now need not
-    /// be the ones in force at capture.
-    private static func rewriteRawBytes(
-        base: String, environment: [String: String], git: GitProcess
-    ) throws {
-        let entries = try regularFileEntries(
-            base: base, environment: environment, git: git)
-        guard !entries.isEmpty else { return }
-        let written = try rawHashes(
-            of: entries.map(\.path), write: false, base: base, git: git)
-        let stale = zip(entries, written).filter { $0.1 != $0.0.oid }.map(\.0)
-        guard !stale.isEmpty else { return }
-        let request = Data(stale.map { "\($0.oid)\n" }.joined().utf8)
+    /// The bytes of each blob in `oids`, in order, from one `cat-file
+    /// --batch`: `<oid> blob <size>` LF, the bytes, LF, per request.
+    private static func blobContents(
+        _ oids: [String], base: String, git: GitProcess
+    ) throws -> [Data] {
+        let request = Data(oids.map { "\($0)\n" }.joined().utf8)
         let batch = try git.run(["cat-file", "--batch"],
                                 workingDirectory: base,
                                 standardInput: request).standardOutput
-        // `--batch` output: `<oid> blob <size>` LF, the bytes, LF — in
-        // request order.
+        var contents: [Data] = []
         var cursor = batch.startIndex
-        for entry in stale {
+        for _ in oids {
             guard let newline = batch[cursor...].firstIndex(of: 0x0A) else {
                 throw Error.malformedPlumbingOutput(command: "cat-file --batch")
             }
@@ -373,10 +527,10 @@ public struct WorktreeSnapshot: Sendable, Equatable {
                 throw Error.malformedPlumbingOutput(command: "cat-file --batch")
             }
             let end = batch.index(start, offsetBy: size)
-            let path = base + "/" + String(decoding: entry.path, as: UTF8.self)
-            try overwrite(path, with: Data(batch[start..<end]))
+            contents.append(Data(batch[start..<end]))
             cursor = batch.index(after: end)
         }
+        return contents
     }
 
     /// Whether `commit` was captured with raw bytes: its message carries
@@ -491,20 +645,6 @@ public struct WorktreeSnapshot: Sendable, Equatable {
         return lines
     }
 
-    /// Overwrites an existing regular file in place — same inode, so the
-    /// mode `checkout-index` just set is kept.
-    private static func overwrite(_ path: String, with bytes: Data) throws {
-        do {
-            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
-            defer { try? handle.close() }
-            try handle.truncate(atOffset: 0)
-            try handle.write(contentsOf: bytes)
-        } catch {
-            throw Error.worktreeFileUnwritable(
-                path: path, detail: String(describing: error))
-        }
-    }
-
     // MARK: - Plumbing helpers
 
     /// Pinned identity and dates: a snapshot commit's oid is a pure
@@ -528,13 +668,6 @@ public struct WorktreeSnapshot: Sendable, Equatable {
             throw Error.malformedPlumbingOutput(command: command)
         }
         return oid
-    }
-
-    /// NUL-separated plumbing output (`-z`) as a path set; `-z` because
-    /// agent-generated paths will eventually contain something awkward.
-    private static func nulSeparated(_ data: Data) -> Set<String> {
-        Set(data.split(separator: 0)
-            .map { String(decoding: $0, as: UTF8.self) })
     }
 }
 
