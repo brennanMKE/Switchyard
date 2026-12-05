@@ -531,7 +531,7 @@ Usage: `switchyard resolve [<pathspec>] --wait [--timeout <seconds>]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). |
+| 0 | The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). With nothing conflicted in the pathspec's scope it returns at once, without waiting or showing the human anything, and the resolutions list is empty. |
 | 1 | Invalid arguments — missing --wait, more than one pathspec, an empty pathspec, or a malformed --timeout. |
 | 3 | The Switchyard app is not running. Resolve never launches the app. |
 | 4 | The request was superseded by a newer resolve for the same repository, or the app could not serve it — no reply was received. |

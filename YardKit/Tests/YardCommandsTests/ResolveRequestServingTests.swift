@@ -292,6 +292,75 @@ struct ResolveRequestServingTests {
         _ = await outcome
     }
 
+    // MARK: - Nothing to resolve answers at once (#0721)
+
+    /// A repository with nothing conflicted is answered with an empty
+    /// resolution list and never registered — nothing for the pane, nothing
+    /// for the human. The request's own 1 s timeout makes a regression an
+    /// outcome, not a hang: a registered request comes back `.timedOut`.
+    @Test func nothingConflictedIsAnsweredWithoutRegistering() async throws {
+        let repo = try FixtureRepository.linear()
+        defer { repo.destroy() }
+        let store = PendingResolveStore()
+        let delivery = Delivery()
+
+        let bytes = await runResolveRequest(
+            requestData: try JSONEncoder().encode(ResolveRequest(commonDir: "", timeoutSeconds: 1)),
+            workingDirectory: repo.url.path,
+            store: store,
+            onPending: { request, context, details, error in
+                delivery.value = (request, context, details, error)
+            })
+
+        let decoded = try JSONDecoder().decode(ResolveOutcome.self, from: bytes)
+        #expect(decoded == .decided(.resolutions([])))
+        #expect(delivery.value == nil, "nothing is handed to the pane")
+        #expect(await MainActor.run { store.pendingResolves.isEmpty })
+    }
+
+    /// Through the arm: `resolve --wait` in a clean repository exits 0 with
+    /// an empty `resolutions` array — not 10 after the whole wait.
+    @Test func endToEndNothingConflictedExitsZeroWithNoResolutions() async throws {
+        let repo = try FixtureRepository.linear()
+        defer { repo.destroy() }
+        let store = PendingResolveStore()
+        let fake = ResolveServingFakeAppListener(store: store)
+        defer { fake.invalidate() }
+
+        let result = await ResolveArm.run(
+            arguments: ["resolve", "--wait", "--timeout", "1"],
+            workingDirectory: repo.url.path,
+            connect: { fake.connect() })
+
+        #expect(result.exitCode == .success, "got \(result.exitCode): \(result.stdout)")
+        let object = try #require(
+            try JSONSerialization.jsonObject(with: Data(result.stdout.utf8)) as? [String: Any])
+        #expect(object["ok"] as? Bool == true)
+        let payload = try #require(object["result"] as? [String: Any])
+        #expect((payload["resolutions"] as? [Any])?.isEmpty == true)
+    }
+
+    /// A pathspec that matches no conflict while another path is conflicted
+    /// still answers at once — and the re-check reports the repository as
+    /// blocked, exit 8.
+    @Test func aPathspecOutsideTheConflictsExitsEight() async throws {
+        let repo = try conflictedFixture(
+            base: ["f.txt": "original\n"],
+            ours: ["f.txt": "ours\n"],
+            theirs: ["f.txt": "theirs\n"])
+        defer { repo.destroy() }
+        let store = PendingResolveStore()
+        let fake = ResolveServingFakeAppListener(store: store)
+        defer { fake.invalidate() }
+
+        let result = await ResolveArm.run(
+            arguments: ["resolve", "no-such.txt", "--wait", "--timeout", "1"],
+            workingDirectory: repo.url.path,
+            connect: { fake.connect() })
+
+        #expect(result.exitCode == .blockedOnConflicts, "got \(result.exitCode): \(result.stdout)")
+    }
+
     // MARK: - Cancel touches nothing
 
     /// Cancel is the design's discard: nothing staged, nothing touched. The
