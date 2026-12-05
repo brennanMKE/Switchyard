@@ -94,7 +94,7 @@ public enum CommandRegistry {
             PayloadField(name: "stashCount", type: .int,
                          description: "Number of stash entries."),
             PayloadField(name: "untrackedCount", type: .int,
-                         description: "Number of untracked files in the working tree."),
+                         description: "Number of untracked entries, as `status` lists them: the same from any directory, a wholly untracked directory counted once."),
             PayloadField(name: "unstagedCount", type: .int,
                          description: "Number of files with unstaged changes."),
             PayloadField(name: "stagedCount", type: .int,
