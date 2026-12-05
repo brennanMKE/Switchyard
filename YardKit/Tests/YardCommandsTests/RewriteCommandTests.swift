@@ -47,9 +47,9 @@ struct RewriteCommandTests {
 
     // MARK: - The not-a-repository gate
 
-    /// The exit table for the three rewrites has no repository-error code:
-    /// every failure the other codes do not name is request-failed, exit 4.
-    @Test func nonRepositoryPathReturnsRequestFailedAtExitFour() throws {
+    /// Outside a repository is a repository error, exit 6 (#0717), as for
+    /// every repository command.
+    @Test func nonRepositoryPathReturnsRepositoryErrorAtExitSix() throws {
         let empty = try nonRepository()
         defer { try? FileManager.default.removeItem(atPath: empty) }
 
@@ -61,11 +61,11 @@ struct RewriteCommandTests {
             let result = try #require(
                 runEngineCommand(arguments: arguments, workingDirectory: empty),
                 "the arm must claim \(arguments)")
-            #expect(result.exitCode == .requestFailed, "arguments \(arguments)")
+            #expect(result.exitCode == .repositoryError, "arguments \(arguments)")
             let object = try #require(try payloadLines(result.stdout).first)
             #expect(object["ok"] as? Bool == false)
             let error = try #require(object["error"] as? [String: Any])
-            #expect(error["code"] as? String == "request_failed")
+            #expect(error["code"] as? String == "repository_error")
         }
     }
 
@@ -292,11 +292,11 @@ struct RewriteCommandTests {
 
     @Test func rewriteSpecsAreRegisteredWithRequiredMetadata() throws {
         let expected: [(name: String, schema: String, flags: [String], codes: Set<Int32>)] = [
-            ("reword", "reword", ["message", "sign", "no-sign"], [0, 1, 4, 8]),
-            ("drop", "drop", ["sign", "no-sign"], [0, 1, 4, 8]),
-            ("reorder", "reorder", ["before", "after", "sign", "no-sign"], [0, 1, 4, 8]),
-            ("rebase-onto", "rebase-onto", ["sign", "no-sign"], [0, 1, 4, 8]),
-            ("set-tip", "set-tip", [], [0, 1, 4]),
+            ("reword", "reword", ["message", "sign", "no-sign"], [0, 1, 4, 6, 8]),
+            ("drop", "drop", ["sign", "no-sign"], [0, 1, 4, 6, 8]),
+            ("reorder", "reorder", ["before", "after", "sign", "no-sign"], [0, 1, 4, 6, 8]),
+            ("rebase-onto", "rebase-onto", ["sign", "no-sign"], [0, 1, 4, 6, 8]),
+            ("set-tip", "set-tip", [], [0, 1, 4, 6]),
         ]
         for (name, schema, flags, codes) in expected {
             let spec = try #require(CommandRegistry.lookup(name: name),

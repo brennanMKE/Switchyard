@@ -57,6 +57,10 @@ func runRewriteDiff(
         let result = try RewriteDiff.run(entryID: entryID, at: workingDirectory)
         return (stdout: encodeJSON(Envelope(result: EncodableResult(result))) + "\n",
                 stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch {
         let message = String(describing: error)
         let fail = EnvelopeFail(code: .requestFailed, message: message)

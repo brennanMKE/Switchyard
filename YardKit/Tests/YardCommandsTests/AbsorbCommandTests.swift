@@ -27,9 +27,9 @@ struct AbsorbCommandTests {
 
     // MARK: - The not-a-repository gate
 
-    /// The issue's exit table for absorb has no repository-error code: every
-    /// failure the other codes do not name is request-failed, exit 4.
-    @Test func nonRepositoryPathReturnsRequestFailedAtExitFour() throws {
+    /// Outside a repository is a repository error, exit 6 (#0717), as for
+    /// every repository command.
+    @Test func nonRepositoryPathReturnsRepositoryErrorAtExitSix() throws {
         let empty = FileManager.default.temporaryDirectory
             .appendingPathComponent("yard-absorb-non-repo-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
@@ -38,11 +38,11 @@ struct AbsorbCommandTests {
         let result = try #require(
             runEngineCommand(arguments: ["absorb"], workingDirectory: empty.path))
 
-        #expect(result.exitCode == .requestFailed)
+        #expect(result.exitCode == .repositoryError)
         let object = try #require(try payloadLines(result.stdout).first)
         #expect(object["ok"] as? Bool == false)
         let error = try #require(object["error"] as? [String: Any])
-        #expect(error["code"] as? String == "request_failed")
+        #expect(error["code"] as? String == "repository_error")
     }
 
     // MARK: - The optional --dry-run flag
@@ -173,8 +173,8 @@ struct AbsorbCommandTests {
         #expect(!spec.summary.isEmpty)
         #expect(spec.schemaName == "absorb")
         let codes = Set(spec.exitCodes.map(\.code))
-        #expect(codes == Set([0, 1, 4, 8]),
-                "absorb's documented exit codes are exactly 0, 1, 4, and 8; got \(codes.sorted())")
+        #expect(codes == Set([0, 1, 4, 6, 8]),
+                "absorb's documented exit codes are exactly 0, 1, 4, 6, and 8; got \(codes.sorted())")
         let flags = spec.flags.map(\.long)
         #expect(flags == ["dry-run"])
     }

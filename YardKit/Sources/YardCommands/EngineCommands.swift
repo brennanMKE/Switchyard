@@ -148,7 +148,8 @@ private func runAttributedEngineCommand(
         // parses the tail itself so an unknown flag or a wrong positional
         // count is a usage envelope with exit 1 — never a default guess and
         // never a silent ignore (#0064). Read-only: no conflict class
-        // exists on its surface, so the outcomes map 0/1/4.
+        // exists on its surface, so the outcomes map 0/1/4, plus 6 outside a
+        // repository (#0717).
         return runRewriteDiff(arguments: arguments, workingDirectory: workingDirectory)
     case "rerere":
         // One required subcommand, `status`, plus at most its `--json` flag:
@@ -156,7 +157,8 @@ private func runAttributedEngineCommand(
         // arm parses the tail itself so an unknown subcommand or flag is a
         // usage envelope with exit 1 — never a default guess and never a
         // silent ignore (#0065). Read-only — no `git rerere` subcommand is
-        // invoked — so the outcomes map 0/1/4.
+        // invoked — so the outcomes map 0/1/4, plus 6 outside a repository
+        // (#0717).
         return runRerere(arguments: arguments, workingDirectory: workingDirectory)
     case "wt":
         // A two-token command: `switchyard wt list` arrives as

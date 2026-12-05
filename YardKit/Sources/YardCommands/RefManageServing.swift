@@ -159,6 +159,10 @@ private func runTag(
             signing: signing, at: workingDirectory)
         return (stdout: encodeJSON(Envelope(result: EncodableResult(result))) + "\n",
                 stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch {
         return finishRequestFailed(error)
     }
@@ -235,6 +239,10 @@ private func runBranch(
         }
         return (stdout: encodeJSON(Envelope(result: EncodableResult(result))) + "\n",
                 stderr: "", exitCode: .success)
+    } catch let error as WorktreeContext.Error {
+        // #0717: outside a repository is exit 6, `repository_error` — the
+        // class `WorktreeContext.Error` carries — never `request_failed`.
+        return engineFailure(error)
     } catch {
         return finishRequestFailed(error)
     }
