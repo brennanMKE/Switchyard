@@ -27,7 +27,42 @@ let localCommandNames: Set<String> = ["--help", "-h", "--version", "-v", "schema
 /// two checks, so the two cannot disagree about what counts as local.
 func isAnsweredLocally(_ arguments: [String]) -> Bool {
     guard let command = arguments.first else { return true }
-    return localCommandNames.contains(command)
+    return localCommandNames.contains(command) || helpRequestSpec(arguments) != nil
+}
+
+/// The tokens that ask for a command's help (#0708).
+let helpFlagForms: Set<String> = ["--help", "-h"]
+
+/// The spec whose help `arguments` asks for, or `nil` when it asks for none
+/// (#0708). It asks when its first element names a command in
+/// `CommandRegistry.all` (not `switchyard` itself) and a `--help` or `-h`
+/// follows it, before any bare `--` separator, that is not the value of a
+/// value-taking flag — `commit --message --help` is a commit whose message
+/// is "--help", the same rule `removingGlobalJSONFlag` applies to `--json`.
+/// A two-word spec (`wt where`) wins over its one-word group (`wt`); a
+/// subcommand word with no spec of its own (`stash push`) gets the group's.
+/// `hook` is never a help request: it has no registry entry, and its argv is
+/// git's own, never typed by a caller.
+///
+/// Answering help here, before `route` can return `.remote`, is what keeps
+/// `<command> --help` from connecting to — or launching — the app.
+func helpRequestSpec(_ arguments: [String]) -> CommandSpec? {
+    guard let command = arguments.first, isKnownRemoteCommand(command) else { return nil }
+    var asksForHelp = false
+    for index in arguments.indices.dropFirst() {
+        let argument = arguments[index]
+        if argument == "--" { break }
+        if helpFlagForms.contains(argument) && !valueTakingFlags.contains(arguments[index - 1]) {
+            asksForHelp = true
+            break
+        }
+    }
+    guard asksForHelp else { return nil }
+    if arguments.count > 1,
+       let nested = CommandRegistry.all.first(where: { $0.name == "\(command) \(arguments[1])" }) {
+        return nested
+    }
+    return CommandRegistry.all.first { $0.name == command }
 }
 
 /// True when `command` names a real, invocable subcommand this build knows
@@ -119,6 +154,11 @@ public func runYard(arguments: [String]) -> (stdout: String, stderr: String, exi
 
     let command = arguments[0]
 
+    // #0708: `<command> --help` / `-h` prints that command's help, never runs it.
+    if let spec = helpRequestSpec(arguments) {
+        return (stdout: renderHelp(for: spec), stderr: "", exitCode: .success)
+    }
+
     guard isAnsweredLocally(arguments) else {
         let env = EnvelopeFail(code: .usage, message: "Unknown subcommand '\(command)'.")
         let human = "[error] \(env.error.code.rawValue): \(env.error.message)\n"
@@ -165,7 +205,8 @@ public func runYard(arguments: [String]) -> (stdout: String, stderr: String, exi
 
     default:
         // Unreachable: isAnsweredLocally(arguments) admits exactly
-        // localCommandNames, which lists precisely the cases above. Falls
+        // localCommandNames, which lists precisely the cases above, plus
+        // help requests, which were answered before this switch. Falls
         // back to the same "unknown subcommand" shape rather than trapping,
         // matching how the rest of this file degrades (e.g.
         // ExitCode(fromAppReply:) never traps on an unrecognized value).

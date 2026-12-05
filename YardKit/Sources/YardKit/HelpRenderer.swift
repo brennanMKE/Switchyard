@@ -74,6 +74,7 @@ private func renderFlagLine(_ flag: FlagSpec) -> String {
 /// The "where to read more" lines `switchyard --help` ends with: an
 /// invocation after the program name, and what it prints.
 let topLevelHelpPointers: [(invocation: String, meaning: String)] = [
+    ("<command> --help", "Show one command's usage, options and exit codes. Also -h."),
     ("skill", "Print the agent skill: every command in full, with workflows."),
     ("schema", "Print the JSON Schema for every command."),
 ]
