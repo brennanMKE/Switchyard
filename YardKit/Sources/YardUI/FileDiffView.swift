@@ -74,6 +74,14 @@ public struct FileDiffView: View {
                 .fontWeight(.semibold)
                 .textSelection(.enabled)
 
+            // #0713: a staged rename lists as one file with its old path; a
+            // pure rename has no hunks, so this line is all it shows.
+            if let oldPath = file.oldPath {
+                Text("Renamed from \(oldPath)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
             // Binary files are reported, not rendered -- `FileDiff.isBinary`
             // is the flag; `hunks` is always empty for a binary change and
             // rendering it would silently show nothing.
