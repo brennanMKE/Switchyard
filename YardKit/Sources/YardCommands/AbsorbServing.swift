@@ -4,11 +4,14 @@ import Foundation
 import YardGit
 import YardKit
 
-/// The distribution summary that closes an absorb payload: one JSON line
-/// carrying the rewritten `HEAD` (absent when nothing was rewritten — a
-/// `--dry-run`, a nothing-staged refusal, or a plan with no confident hunk)
-/// and the two counts a caller branches on without re-reading the hunk lines.
-private struct AbsorbPayloadSummary: Encodable, Sendable {
+/// The whole absorb result, carried in **one** envelope (#0714): the
+/// per-hunk plan as `hunks`, in listing order, the rewritten `HEAD` (absent
+/// when nothing was rewritten — a `--dry-run`, a nothing-staged refusal, or
+/// a plan with no confident hunk) and the two counts a caller branches on
+/// without walking `hunks`. A command's stdout is exactly one envelope; only
+/// `watch` streams.
+struct AbsorbPayload: Encodable, Sendable {
+    let hunks: [AbsorbHunkOutcome]
     let head: String?
     let absorbed: Int
     let leftStaged: Int
@@ -17,7 +20,7 @@ private struct AbsorbPayloadSummary: Encodable, Sendable {
     /// nothing has no rewritten HEAD to report, and JSON `null` would invite
     /// an unwrapped read.
     private enum CodingKeys: String, CodingKey {
-        case head, absorbed, leftStaged
+        case hunks, head, absorbed, leftStaged
     }
 }
 
@@ -41,10 +44,10 @@ private struct AbsorbPayloadSummary: Encodable, Sendable {
 /// signing failure included. **8** — blocked on conflicts, with the rebase
 /// (or the refusal) named in the envelope.
 ///
-/// The payload is newline-delimited JSON: one success envelope per hunk
-/// outcome, in listing order, then one summary envelope carrying `head` and
-/// the absorbed/left-staged counts. Each line is independently parseable,
-/// which is what an agent reading the distribution incrementally wants.
+/// The payload is one success envelope whose result is `AbsorbPayload`:
+/// every hunk outcome in `hunks`, plus `head` and the absorbed/left-staged
+/// counts (#0714 — it was one envelope per hunk and a summary line, which
+/// `json.load` refuses as "Extra data").
 func runAbsorb(
     arguments: [String],
     workingDirectory: String
@@ -78,9 +81,9 @@ func runAbsorb(
         switch error {
         case .nothingStaged:
             // Nothing to do is a completed command, not a failure — the
-            // summary line alone reports the empty distribution.
-            let summary = AbsorbPayloadSummary(head: nil, absorbed: 0, leftStaged: 0)
-            return (stdout: encodeJSON(Envelope(result: EncodableResult(summary))) + "\n",
+            // envelope reports the empty distribution.
+            let payload = AbsorbPayload(hunks: [], head: nil, absorbed: 0, leftStaged: 0)
+            return (stdout: encodeJSON(Envelope(result: EncodableResult(payload))) + "\n",
                     stderr: "", exitCode: .success)
         case let .blockedOnConflicts(files):
             let message = "absorb blocked on conflicts in "
@@ -102,17 +105,14 @@ func runAbsorb(
     }
 }
 
-/// Renders `Absorb`'s payload: one success envelope per hunk outcome, then
-/// the summary line. Every line is newline-terminated, so the whole payload
-/// round-trips through any line-oriented reader.
-private func renderAbsorbPayload(_ result: Absorb) -> String {
-    var lines = result.plan.hunks.map { encodeJSON(Envelope(result: EncodableResult($0))) }
-    let summary = AbsorbPayloadSummary(
+/// Renders `Absorb`'s result as one newline-terminated envelope.
+func renderAbsorbPayload(_ result: Absorb) -> String {
+    let payload = AbsorbPayload(
+        hunks: result.plan.hunks,
         head: result.head,
         absorbed: result.plan.confident.count,
         leftStaged: result.plan.unconfident.count)
-    lines.append(encodeJSON(Envelope(result: EncodableResult(summary))))
-    return lines.joined(separator: "\n") + "\n"
+    return encodeJSON(Envelope(result: EncodableResult(payload))) + "\n"
 }
 
 /// Mirrors `CommandLineRunner.jsonString(_:)`, which is `internal` to
