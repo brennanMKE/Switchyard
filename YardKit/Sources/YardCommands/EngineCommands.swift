@@ -326,26 +326,52 @@ private func runHunks(
     workingDirectory: String
 ) -> (stdout: String, stderr: String, exitCode: ExitCode) {
     let tail = Array(arguments.dropFirst())
-    let area: DiffArea? = {
+    // `--commit <rev>` (#0716) lists the hunks the commit introduced — the
+    // `commitDiff` diff `split` resolves its hunk id against, so the ids
+    // printed here are exactly the ids `split <rev> <id>` accepts.
+    enum Selector { case area(DiffArea), commit(String) }
+    let selector: Selector? = {
+        if tail.count == 2, tail[0] == "--commit", !tail[1].hasPrefix("-") {
+            return .commit(tail[1])
+        }
         guard tail.count == 1 else { return nil }
         switch tail[0] {
-        case "--staged": return .staged
-        case "--unstaged": return .unstaged
+        case "--staged": return .area(.staged)
+        case "--unstaged": return .area(.unstaged)
         default: return nil
         }
     }()
-    guard let area else {
+    guard let selector else {
         let received = tail.isEmpty ? "no area flag" : "'\(tail.joined(separator: " "))'"
         let fail = EnvelopeFail(
             code: .usage,
-            message: "hunks requires exactly one area flag, --staged or --unstaged; got \(received).")
+            message: "hunks requires exactly one of --staged, --unstaged, or --commit <rev>; got \(received).")
         let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
         return (stdout: encodeJSON(fail), stderr: human, exitCode: .usage)
     }
 
     do {
         _ = try WorktreeContext.resolve(path: workingDirectory)
-        let result = try listHunks(at: workingDirectory, area: area)
+        let result: [FileDiff]
+        switch selector {
+        case let .area(area):
+            result = try listHunks(at: workingDirectory, area: area)
+        case let .commit(revision):
+            // An unknown revision is a failed request (exit 4), not a
+            // missing repository: probe it the quiet way first, the shape
+            // `Split.run`'s own resolution uses.
+            let probe = try GitProcess().capture(
+                ["rev-parse", "--verify", "--quiet", "\(revision)^{commit}"],
+                workingDirectory: workingDirectory)
+            guard probe.exitCode == 0, let oid = probe.lines.first, !oid.isEmpty else {
+                let fail = EnvelopeFail(
+                    code: .requestFailed,
+                    message: "hunks --commit: '\(revision)' does not name a commit.")
+                let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
+                return (stdout: encodeJSON(fail), stderr: human, exitCode: .requestFailed)
+            }
+            result = try commitDiff(at: workingDirectory, revision: oid)
+        }
         let envelope = Envelope(result: EncodableResult(result))
         return (stdout: encodeJSON(envelope), stderr: "", exitCode: .success)
     } catch {

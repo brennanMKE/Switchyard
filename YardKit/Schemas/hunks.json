@@ -46,7 +46,11 @@
     },
     {
       "code" : 1,
-      "meaning" : "The area flag is missing, unknown, or duplicated — pass exactly one of --staged or --unstaged."
+      "meaning" : "The selector is missing, unknown, or duplicated — pass exactly one of --staged, --unstaged, or --commit <rev>."
+    },
+    {
+      "code" : 4,
+      "meaning" : "With --commit, the revision does not name a commit."
     },
     {
       "code" : 6,
@@ -54,6 +58,12 @@
     }
   ],
   "flags" : [
+    {
+      "argument" : "rev",
+      "help" : "The diff the commit introduced; its hunk ids are the ids `split <rev> <hunkID>` takes.",
+      "long" : "commit",
+      "short" : null
+    },
     {
       "argument" : null,
       "help" : "Diff HEAD against the index, as `git diff --cached` sees it.",
@@ -69,6 +79,6 @@
   ],
   "schemaName" : "hunks",
   "schemaVersion" : 1,
-  "summary" : "Report the per-file diff hunks for one area, staged or unstaged.",
-  "usage" : "hunks (--staged | --unstaged)"
+  "summary" : "Report the per-file diff hunks for one area, staged or unstaged, or for one commit.",
+  "usage" : "hunks (--staged | --unstaged | --commit <rev>)"
 }
