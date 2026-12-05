@@ -87,6 +87,8 @@ switchyard remote prune origin
 switchyard reword HEAD~2 --message "Explain the parser change"
 switchyard drop HEAD~1
 switchyard reorder HEAD --before HEAD~2
+switchyard hunks --commit HEAD~1
+switchyard split HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
 switchyard absorb --dry-run
 ```
 
@@ -241,19 +243,21 @@ Usage: `switchyard wt where`
 
 ### `switchyard hunks`
 
-Report the per-file diff hunks for one area, staged or unstaged.
+Report the per-file diff hunks for one area, staged or unstaged, or for one commit.
 
-Usage: `switchyard hunks (--staged | --unstaged)`
+Usage: `switchyard hunks (--staged | --unstaged | --commit <rev>)`
 
 | Flag | Meaning |
 |---|---|
+| `--commit <rev>` | The diff the commit introduced; its hunk ids are the ids `split <rev> <hunkID>` takes. |
 | `--staged` | Diff HEAD against the index, as `git diff --cached` sees it. |
 | `--unstaged` | Diff the index against the worktree. |
 
 | Exit | Meaning |
 |---|---|
 | 0 | The command completed and returned the hunks. |
-| 1 | The area flag is missing, unknown, or duplicated — pass exactly one of --staged or --unstaged. |
+| 1 | The selector is missing, unknown, or duplicated — pass exactly one of --staged, --unstaged, or --commit <rev>. |
+| 4 | With --commit, the revision does not name a commit. |
 | 6 | The working directory is not inside a git repository. |
 
 ### `switchyard log`
@@ -330,7 +334,7 @@ Usage: `switchyard split <commit> <hunkID> [--first <message>] [--second <messag
 |---|---|
 | 0 | The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. |
 | 1 | Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
-| 4 | The split could not be completed for a reason the other codes do not name — an unknown hunk id, a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them. |
+| 4 | The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard reword`

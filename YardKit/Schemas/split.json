@@ -50,7 +50,7 @@
     },
     {
       "code" : 4,
-      "meaning" : "The split could not be completed for a reason the other codes do not name — an unknown hunk id, a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."
+      "meaning" : "The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."
     },
     {
       "code" : 8,

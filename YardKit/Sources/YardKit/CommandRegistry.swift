@@ -217,15 +217,17 @@ public enum CommandRegistry {
 
     static let hunksSpec = CommandSpec(
         name: "hunks",
-        summary: "Report the per-file diff hunks for one area, staged or unstaged.",
-        usage: "hunks (--staged | --unstaged)",
+        summary: "Report the per-file diff hunks for one area, staged or unstaged, or for one commit.",
+        usage: "hunks (--staged | --unstaged | --commit <rev>)",
         flags: [
             FlagSpec(long: "staged", argument: nil, help: "Diff HEAD against the index, as `git diff --cached` sees it."),
             FlagSpec(long: "unstaged", argument: nil, help: "Diff the index against the worktree."),
+            FlagSpec(long: "commit", argument: "rev", help: "The diff the commit introduced; its hunk ids are the ids `split <rev> <hunkID>` takes."),
         ],
         exitCodes: [
             ExitCodeSpec(code: 0, meaning: "The command completed and returned the hunks."),
-            ExitCodeSpec(code: 1, meaning: "The area flag is missing, unknown, or duplicated — pass exactly one of --staged or --unstaged."),
+            ExitCodeSpec(code: 1, meaning: "The selector is missing, unknown, or duplicated — pass exactly one of --staged, --unstaged, or --commit <rev>."),
+            ExitCodeSpec(code: 4, meaning: "With --commit, the revision does not name a commit."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository."),
         ],
         schemaName: "hunks",
@@ -355,7 +357,7 @@ public enum CommandRegistry {
         exitCodes: [
             ExitCodeSpec(code: 0, meaning: "The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."),
-            ExitCodeSpec(code: 4, meaning: "The split could not be completed for a reason the other codes do not name — an unknown hunk id, a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."),
+            ExitCodeSpec(code: 4, meaning: "The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."),
             ExitCodeSpec(code: 8, meaning: "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."),
         ],
         schemaName: "split",
