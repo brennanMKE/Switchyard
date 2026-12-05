@@ -25,6 +25,19 @@ struct SwitchyardCommands: Commands {
     let store = RepositoryTabs.shared
 
     var body: some Commands {
+        // #0700: AppKit's default About panel shows "Version 1.0 (1)" for
+        // every build. Replace the parenthesised build number with the
+        // commit, dirty flag, configuration and UTC build time that the
+        // "Stamp build info" phase wrote into the built Info.plist.
+        CommandGroup(replacing: .appInfo) {
+            Button("About Switchyard") {
+                let info = BuildInfo(infoDictionary: Bundle.main.infoDictionary ?? [:])
+                NSApplication.shared.orderFrontStandardAboutPanel(
+                    options: [.version: info.aboutVersion]
+                )
+            }
+        }
+
         // #0417: File ▸ New Tab (⌘T) replaces SwiftUI's File ▸ New Window.
         // That item opens a window from the group's `defaultValue`, which is
         // the launch window's id (`WindowStore.initialWindowID`), so it can
