@@ -35,6 +35,11 @@ struct SwitchyardApp: App {
         .contains("-uiTestRealSurfaces")
 
     init() {
+        // #0679: every scene disables restoration, so AppKit's persisted
+        // state after a force-quit or crash can only restore nothing -- and
+        // taking that path skips the default window. Ignore it; every
+        // launch is a fresh one.
+        LaunchRestoration.apply(to: .standard)
         // #0083, declarations only: both stores restore the persisted
         // layout from the state directory before the first scene is built,
         // so `initialWindowID` (the defaultValue below) names a restored
