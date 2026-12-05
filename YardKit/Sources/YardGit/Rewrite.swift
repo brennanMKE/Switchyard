@@ -511,7 +511,8 @@ extension Rewrite {
     ) throws {
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw RewriteError.blockedOnConflicts(files: conflicts)
+            throw RewriteError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
     }
 
@@ -888,10 +889,14 @@ public enum RewriteError: Error, Equatable, Sendable, CustomStringConvertible {
     /// any other. Moving the tip to it would leave the branch naming a
     /// commit nothing else holds. Raised before anything is touched.
     case setTipTargetNotOnBranch(target: String)
-    /// Either the index already held unmerged entries (refused before
-    /// anything was touched), or the replay conflicted — in the replay case
-    /// the pick is left in progress, resumable, and `files` names the
-    /// conflicted paths.
+    /// The index already held unmerged entries, so the rewrite was refused
+    /// before anything was touched (#0720). `operation` names the git
+    /// operation those conflicts belong to (`inProgressOperation`), nil when
+    /// none is in progress. Exit class 8, like a replay that stopped — but
+    /// nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
+    /// This command's own replay conflicted: the pick is left in progress,
+    /// resumable, and `files` names the conflicted paths.
     case blockedOnConflicts(files: [ConflictedFile])
     /// A signature was attempted and could not be produced.
     case signingFailed(reason: String)
@@ -923,6 +928,12 @@ public enum RewriteError: Error, Equatable, Sendable, CustomStringConvertible {
         case let .setTipTargetNotOnBranch(target):
             "cannot set the tip to \(target): it is not on any local branch — "
                 + "only a commit a local branch names can become the tip"
+        case let .indexAlreadyConflicted(files, operation):
+            "rewrite refused: the index already holds conflicts in "
+                + files.map(\.path).joined(separator: ", ")
+                + (operation.map { " from the \($0) in progress" } ?? "")
+                + " — nothing was touched; finish or abort "
+                + (operation.map { "the \($0)" } ?? "the conflict resolution") + " first"
         case let .blockedOnConflicts(files):
             "rewrite blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -941,7 +952,7 @@ extension RewriteError: ExitClassCarrying {
              .reorderTargetNotOnBranch,
              .rootRewriteRefused, .nothingToDo, .detachedHeadRefused, .setTipTargetNotOnBranch:
             .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
     }
