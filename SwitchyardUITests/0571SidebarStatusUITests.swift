@@ -21,7 +21,6 @@ final class Spike0571SidebarStatusUITests: XCTestCase {
         print("PLAN0695 sidebar=\(sidebar.frame) row=\(probeRow.frame) old=\(probeOld.frame)")
         XCTAssertTrue(sidebar.frame.contains(probeRow.frame), "PLAN0695 row outside the sidebar")
         XCTAssertFalse(sidebar.frame.contains(probeOld.frame), "PLAN0695 old query no longer hits the subtitle")
-        probeRow.click()
         XCTAssertFalse(sidebar.staticTexts.matching(NSPredicate(
             format: "label CONTAINS %@ OR value CONTAINS %@", "in sync", "in sync")).firstMatch.exists,
                        "the row still shows a sentence")
