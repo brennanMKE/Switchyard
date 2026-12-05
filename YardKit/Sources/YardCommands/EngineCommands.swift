@@ -388,6 +388,11 @@ private func runLog(
         let result = try CommitLog.run(path: workingDirectory, rangeArguments: tail)
         let envelope = Envelope(result: EncodableResult(result))
         return (stdout: encodeJSON(envelope), stderr: "", exitCode: .success)
+    } catch where tail.isEmpty && headIsUnborn(workingDirectory) {
+        // #0718: the default range is `HEAD`, and an unborn branch has no
+        // commits — an empty history, not a repository error.
+        let envelope = Envelope(result: EncodableResult([CommitLogEntry]()))
+        return (stdout: encodeJSON(envelope), stderr: "", exitCode: .success)
     } catch {
         let message = String(describing: error)
         let fail = EnvelopeFail(code: .repositoryError, message: message)
@@ -448,6 +453,11 @@ private func runGraph(
         let result = try graphRows(at: workingDirectory, limit: limit)
         let envelope = Envelope(result: EncodableResult(result))
         return (stdout: encodeJSON(envelope), stderr: "", exitCode: .success)
+    } catch where headIsUnborn(workingDirectory) {
+        // #0718: `graph` always starts from `HEAD`, and an unborn branch has
+        // no commits — an empty graph, not a repository error.
+        let envelope = Envelope(result: EncodableResult([GraphRow]()))
+        return (stdout: encodeJSON(envelope), stderr: "", exitCode: .success)
     } catch {
         let message = String(describing: error)
         let fail = EnvelopeFail(code: .repositoryError, message: message)
@@ -500,6 +510,22 @@ private func runVerify(
         let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
         return (stdout: encodeJSON(fail), stderr: human, exitCode: .repositoryError)
     }
+}
+
+/// True when the repository at `workingDirectory` is on an unborn branch:
+/// `HEAD` is a symbolic ref to a branch that has no commit yet (#0718).
+/// Asked only after `log` or `graph` has already failed, so a repository
+/// with commits pays no extra git call. A detached or committed `HEAD`, a
+/// path outside any repository, and a git that cannot be launched all
+/// answer false, so those failures keep their repository error.
+func headIsUnborn(_ workingDirectory: String, git: GitProcess = GitProcess()) -> Bool {
+    guard let symbolic = try? git.capture(["symbolic-ref", "-q", "HEAD"],
+                                          workingDirectory: workingDirectory),
+          symbolic.exitCode == 0,
+          let resolved = try? git.capture(["rev-parse", "--verify", "-q", "HEAD"],
+                                          workingDirectory: workingDirectory)
+    else { return false }
+    return resolved.exitCode != 0
 }
 
 /// Mirrors `CommandLineRunner.jsonString(_:)`, which is `internal` to
