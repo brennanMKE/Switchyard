@@ -420,7 +420,6 @@ typeset -ga UITEST_SPIKES=(
   "0385 Spike0385AlertLiveUpdateUITests - -"
   "0386 Spike0386SectionsCollapseUITests - -"
   "0401 Spike0401SidebarBranchFocusUITests - -"
-  "0399 Spike0399CompactGraphRowsUITests - -"
   "0400 Spike0400GraphScreenshotUITests - -"
   "0406 Spike0406CommitChangesWindowUITests - -"
   "0403 Spike0403DetailWithoutDiffUITests - -"
