@@ -7,6 +7,12 @@
 // Dark (a second launch in one session opens no window, so each appearance
 // is its own class and VM run); Dark is the app's `-uiTestDarkAppearance`
 // launch flag (SwitchyardApp.init, #0606).
+//
+// #0687 (from #0648): the bubble's whole frame stays inside the map's
+// scroll view at main's tip and after the walk has scrolled the map. The
+// per-lane clamp is `BranchMapBubbleLayout.placement`, unit-tested in
+// `BranchMapBubbleTests` (every lane, both sides, narrow panes); these two
+// checks are the wiring from that placement to the window.
 
 import XCTest
 
@@ -23,6 +29,10 @@ class Spike0607MapArrowsSupport: XCTestCase {
         app.selectHistoryRow(subject: UITestMapFixture.mainTip)
         XCTAssertTrue(subject.waitFast(timeout: 10), "selecting main's tip showed no bubble")
         XCTAssertEqual(text(subject), UITestMapFixture.mainTip)
+        let bubble = bubbleElement(in: app)
+        let pane = app.scrollViews.containing(.staticText, identifier: "map-bubble-subject").firstMatch
+        XCTAssertTrue(pane.exists, "no scroll view holds the bubble")
+        checkInside(bubble, pane, at: UITestMapFixture.mainTip)
 
         // ← at the left edge: map-main is lane 0, so nothing moves.
         app.typeKey(.leftArrow, modifierFlags: [])
@@ -62,7 +72,35 @@ class Spike0607MapArrowsSupport: XCTestCase {
         while Date() < deadline, !mid.isHittable { usleep(200_000) }
         XCTAssertTrue(mid.isHittable, "→ selected \(UITestMapFixture.midTip) but did not scroll it into view")
         XCTAssertTrue(subject.isHittable, "the bubble did not follow the selection into view")
+        checkInside(bubble, pane, at: UITestMapFixture.midTip)
         app.keepScreenshot("0607-scrolled-\(dark ? "dark" : "light")", in: self)
+    }
+
+    /// The bubble's container element (`BranchMapCommitBubble`, #0648).
+    @MainActor
+    func bubbleElement(in app: XCUIApplication) -> XCUIElement {
+        let group = app.groups["map-bubble"]
+        if group.waitFast(timeout: 5) { return group }
+        return app.otherElements["map-bubble"]
+    }
+
+    /// #0648: waits for the scroll to settle (two equal reads), then asserts
+    /// the bubble's frame lies inside the map pane's, never past it into
+    /// the Detail pane.
+    @MainActor
+    func checkInside(_ bubble: XCUIElement, _ pane: XCUIElement, at subject: String) {
+        XCTAssertTrue(bubble.exists, "the bubble has no “map-bubble” element")
+        var last = CGRect.null
+        for _ in 0..<40 {
+            let now = bubble.frame
+            if now == last { break }
+            last = now
+            usleep(300_000)
+        }
+        let frame = bubble.frame
+        let bounds = pane.frame.insetBy(dx: -0.5, dy: -0.5)
+        XCTAssertTrue(bounds.contains(frame),
+                      "at “\(subject)”: the bubble \(frame) runs outside the map pane \(pane.frame)")
     }
 
     /// Waits until the bubble's subject reads `expected`.

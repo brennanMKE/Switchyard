@@ -504,7 +504,6 @@ typeset -ga UITEST_SPIKES=(
   "0635 Spike0635DiffLegibilityDarkUITests dark -"
   "0610 Spike0610StatusLineLightUITests light map"
   "0607 Spike0607MapArrowsLightUITests light map"
-  "0648 Spike0648BubbleInPaneLightUITests light map"
   "0608 Spike0608QuickViewLightUITests light map"
   "0636 Spike0636CommitDetailMetadataLightUITests light -"
   "0644 Spike0644CommitDetailDateLightUITests light -"
