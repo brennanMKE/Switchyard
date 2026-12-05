@@ -145,6 +145,9 @@ struct DescriptionCoverageTests {
                 SequencerSnapshot.Error.directoryUnreadable(
                     path: "/probe/rebase-merge", detail: "probe detail"),
                 .carries(["/probe/rebase-merge", "probe detail"])),
+            Row("MergeStateSnapshot.swift", "MergeStateSnapshot.Error",
+                MergeStateSnapshot.Error.unreadable(path: "/probe/MERGE_MSG", detail: "probe detail"),
+                .carries(["/probe/MERGE_MSG", "probe detail"])),
             Row("JournalMetadataCache.swift", "JournalMetadataCache.Error",
                 JournalMetadataCache.Error.unsupportedSchema(version: 2, path: "/probe/journal.json"),
                 .carries(["/probe/journal.json", "schema version 2", "rebuild it from refs"])),
