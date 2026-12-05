@@ -187,18 +187,39 @@ public final class AppConnection: @unchecked Sendable {
         }
     }
 
+    /// How long `perform` waits for the app's reply before giving up (#0702).
+    ///
+    /// The connection is already up when `perform` starts — the broker
+    /// lookup and any launch have their own short deadlines in `connect` —
+    /// so the only thing this bounds is how long the app takes to RUN the
+    /// command. That is measured in seconds on a large repository or a long
+    /// journal (`undo` took >5 s with ~100 journal entries; every write on
+    /// git/git took >5 s), and a fetch or push over a slow network can take
+    /// minutes. Thirty minutes is a ceiling against a wedged app, not an
+    /// expectation: RemoteControl's rule is "always use a timeout", and an
+    /// agent's own tool timeout will usually fire first.
+    public static let performReplyCeiling: Duration = .seconds(30 * 60)
+
     /// Sends `arguments` and `workingDirectory` to the app and returns
     /// exactly what it sent back: the envelope bytes and the raw exit code
     /// value. Nothing here decodes, re-encodes, or trims the bytes — the
     /// caller (the CLI) writes `stdout` to its own stdout unmodified and
     /// converts `exitCode` with ``ExitCode/init(fromAppReply:)``. See guide
     /// §11 decision 15.
+    ///
+    /// When `timeout` expires the app may still be running the command, so
+    /// this throws ``AppConnectionError/replyTimedOut(_:)`` (exit 10,
+    /// `timed_out`) — never `CLIError.timedOut`, whose exit 2 says the broker
+    /// was unreachable, which by this point is false (#0702).
     public func perform(
         arguments: [String],
         workingDirectory: String,
-        timeout: Duration = .seconds(5)
+        timeout: Duration = AppConnection.performReplyCeiling
     ) async throws -> (stdout: Data, exitCode: Int32) {
-        try await call(timeout: timeout) { app, complete in
+        try await call(
+            timeout: timeout,
+            timeoutError: { AppConnectionError.replyTimedOut($0) }
+        ) { app, complete in
             app.perform(arguments: arguments, workingDirectory: workingDirectory) { data, exitCode in
                 complete(.success((data, exitCode)))
             }
@@ -320,8 +341,14 @@ public final class AppConnection: @unchecked Sendable {
         }
     }
 
+    /// - Parameter timeoutError: what the call throws when `timeout`
+    ///   expires. Defaults to `CLIError.timedOut`, which the review, ask and
+    ///   resolve arms catch and map to exit 10 themselves; `perform` passes
+    ///   ``AppConnectionError/replyTimedOut(_:)`` so its expiry is honest
+    ///   without the caller having to remap it.
     private func call<T: Sendable>(
         timeout: Duration,
+        timeoutError: @escaping @Sendable (Duration) -> any Error = { CLIError.timedOut($0) },
         _ invoke: @escaping @Sendable (any AppServiceProtocol, @escaping @Sendable (Result<T, any Error>) -> Void) -> Void
     ) async throws -> T {
         let once = ResumeOnce<T>()
@@ -349,8 +376,17 @@ public final class AppConnection: @unchecked Sendable {
 
             group.addTask {
                 try await Task.sleep(for: timeout)
+                // Finish the reply's continuation with the timeout error
+                // BEFORE invalidating: invalidation fires the error handler
+                // above, which would otherwise race this task and could
+                // report an expired deadline as `.appTerminated` (exit 5).
+                // `ResumeOnce` drops whichever result comes second, so both
+                // children now throw the same error and `group.next()`
+                // cannot pick the wrong one.
+                let error = timeoutError(timeout)
+                once.finish(.failure(error))
                 self.connection.invalidate()
-                throw CLIError.timedOut(timeout)
+                throw error
             }
 
             let value = try await group.next()!
@@ -365,6 +401,10 @@ public enum AppConnectionError: Error, CustomStringConvertible, Sendable {
     case appNotInstalled
     case appTerminated(any Error)
     case undecodableResponse
+    /// The app accepted the request but did not reply within `perform`'s
+    /// deadline (#0702). Not `broker_unreachable`: the broker answered and
+    /// the connection is up — the app is busy, and may still finish.
+    case replyTimedOut(Duration)
 
     public var description: String {
         switch self {
@@ -376,6 +416,9 @@ public enum AppConnectionError: Error, CustomStringConvertible, Sendable {
             "lost the connection to the app: \(underlying.localizedDescription)"
         case .undecodableResponse:
             "the app replied with something that could not be decoded"
+        case .replyTimedOut(let duration):
+            "the app did not reply within \(duration.seconds)s; the operation may still be running "
+                + "in the app — check the repository's state before retrying"
         }
     }
 
@@ -388,6 +431,7 @@ public enum AppConnectionError: Error, CustomStringConvertible, Sendable {
         case .appNotInstalled: .appUnavailable
         case .appTerminated: .sessionTerminated
         case .undecodableResponse: .requestFailed
+        case .replyTimedOut: .timedOut
         }
     }
 }
