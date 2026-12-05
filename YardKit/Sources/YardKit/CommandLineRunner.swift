@@ -19,7 +19,7 @@ internal let encodingFailureEnvelope =
 /// all) is local too, but has no command name to put in a set — `runYard`
 /// and `isAnsweredLocally` each handle that case (`arguments.isEmpty`)
 /// directly.
-let localCommandNames: Set<String> = ["--help", "--version", "-v", "schema", "noop", "skill", "hook"]
+let localCommandNames: Set<String> = ["--help", "-h", "--version", "-v", "schema", "noop", "skill", "hook"]
 
 /// True when `dispatch` can answer `arguments` without reaching the app —
 /// either `arguments` is empty (bare invocation) or its first element is in
@@ -126,7 +126,8 @@ public func runYard(arguments: [String]) -> (stdout: String, stderr: String, exi
     }
 
     switch command {
-    case "--help":
+    case "--help", "-h":
+        // #0706: `-h` is the short form `switchyardSpec` advertises.
         return helpForTopLevel()
     case "--version", "-v":
         let summary = VersionResolver.cliVersionSummary(forExecutableAt: currentExecutableURL())
