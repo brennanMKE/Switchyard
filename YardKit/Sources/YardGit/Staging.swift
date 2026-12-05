@@ -183,7 +183,7 @@ func selectPatch(ids: [String], from files: [FileDiff], area: DiffArea) throws -
             throw StagingError.combinedHunkNotStageable(path: file.path)
         }
         for hunk in selected { wanted.remove(hunk.id) }
-        patch += file.headerText + selected.map(\.patchText).joined()
+        patch += file.contentPatchHeader + selected.map(\.patchText).joined()
     }
     var missing: [String] = []
     for id in ids where wanted.contains(id) {

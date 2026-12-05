@@ -112,7 +112,7 @@ func linePatch(
 
     let oldCount = body.count { $0.marker != "+" }
     let newCount = body.count { $0.marker != "-" }
-    var header = file.headerText.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    var header = file.contentPatchHeader.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
     if header.last == "" { header.removeLast() }
     if oldCount > 0, header.contains(where: { $0.hasPrefix("new file mode ") }),
        let plus = header.first(where: { $0.hasPrefix("+++ b/") }) {
