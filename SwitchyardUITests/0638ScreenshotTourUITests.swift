@@ -164,6 +164,13 @@ class Spike0638TourSupport: XCTestCase {
         capture(.stashSheet, window)
         app.buttons["stash-confirm"].click()
         XCTAssertTrue(repo.wait { repo.isClean() }, "Stash left the working tree dirty: \(repo.porcelain())")
+        // #0697: git cleans the tree before the app reloads, and the
+        // "Stashing…" line above the map is still up. When it goes, every
+        // map row moves up 25 pt — the tour's double-click on the tip was
+        // aimed with the line up and landed, after it went, on the parent.
+        // Wait for the line to clear, as #0675 does after the fold.
+        XCTAssertTrue(app.waitUntilDisappears(app.text(containing: "Stashing"), timeout: 60),
+                      "“Stashing…” never cleared")
 
         // 08: the tip's bubble and detail.
         app.selectHistoryRow(subject: TourFixture.tipSubject)
