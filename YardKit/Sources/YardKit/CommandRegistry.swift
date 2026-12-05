@@ -293,7 +293,7 @@ public enum CommandRegistry {
 
     static let verifySpec = CommandSpec(
         name: "verify",
-        summary: "Report git's verification verdict for the signature on one commit (default HEAD).",
+        summary: "Report git's verification verdict for the signature on the one commit its revision argument names (e.g. HEAD).",
         usage: "verify <revision>",
         flags: [],
         exitCodes: [
