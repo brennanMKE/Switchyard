@@ -286,7 +286,7 @@ Usage: `switchyard graph [--limit <n>]`
 
 ### `switchyard verify`
 
-Report git's verification verdict for the signature on one commit (default HEAD).
+Report git's verification verdict for the signature on the one commit its revision argument names (e.g. HEAD).
 
 Usage: `switchyard verify <revision>`
 
