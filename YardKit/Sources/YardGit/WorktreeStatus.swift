@@ -53,6 +53,19 @@ public struct WorktreeStatusEntry {
         /// unmerged (`u`) record. Measured 2026-08-17 from a real content
         /// conflict: `u UU N... 100644 100644 100644 100644 <b> <o> <t> f.txt`.
         case unmerged = "U"
+        /// Renamed: the porcelain `R` of a rename (`2`) record — staged
+        /// (`R.`, a `git mv`) or, for an intent-to-add file, in the worktree
+        /// (`.R`). `originalPath` holds the pre-rename path. Measured
+        /// 2026-12-05, git 2.54.0: `git mv b-renamed.txt b3.txt` prints
+        /// `2 R. N... 100644 100644 100644 <h> <h> R100 b3.txt\tb-renamed.txt`;
+        /// `mv old.txt new.txt && git add -N new.txt` prints `2 .R N... …
+        /// R100 new.txt\told.txt` (#0712).
+        case renamed = "R"
+        /// Copied: the porcelain `C` of a copy (`2`) record. `gitStatus` pins
+        /// `-c status.renames=true`, so it never reports one (#0334); kept so
+        /// the parser reports a hand-built or future `C` record as what it is
+        /// rather than as `.modified` (#0712).
+        case copied = "C"
 
         /// Path is tracked in the index (`A`-`M`) — not `untracked`.
         ///
@@ -66,17 +79,14 @@ public struct WorktreeStatusEntry {
             case "A", "+": self = .added
             case "D", "-": self = .deleted
             case "M": self = .modified
-            // "C" (copy) maps here alongside "R" (rename), the same as every
-            // other rename/copy status character. There is no separate
-            // `.copied` case: `gitStatus` pins `-c status.renames=true`
-            // (above), and a command-line `-c` always beats a
-            // repository-level `status.renames=copies`, so no production
-            // path can emit a `C` record through `gitStatus` for any
-            // repository, however the user configures it (#0329, #0334).
+            // A rename or copy reports its own letter (#0712): folding them
+            // into `.modified` told a consumer keyed on `staged` that a path
+            // absent from HEAD was modified. `C` stays unreachable through
+            // `gitStatus` (`-c status.renames=true`, #0329, #0334);
             // `EnumVocabularyCoverageTests`' hand-built `C.` record (#0316)
-            // is what keeps this mapping tested even though it is otherwise
-            // unreachable.
-            case "R", "C": self = .modified
+            // keeps the mapping tested.
+            case "R": self = .renamed
+            case "C": self = .copied
             case "T": self = .typechange
             case "U": self = .unmerged
             default: return nil

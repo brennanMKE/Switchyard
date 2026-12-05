@@ -28,13 +28,14 @@
 //     anywhere feeding them real bytes.
 //
 //   - `WorktreeStatusEntry.State` (WorktreeStatus.swift) — NOT 1:1 with its
-//     own case list: `R` and `C` both alias to `.modified`, `A`/`+` and
+//     own case list: `A`/`+` and
 //     `D`/`-` each alias to one case, and a leading `u` record overrides
 //     `staged` to `.conflicted` regardless of its own XY field. `allCases`
-//     therefore under-counts the real input space (9 cases, more than 9
+//     therefore under-counts the real input space (11 cases since #0712
+//     gave `R` and `C` their own, more than 11
 //     input characters map onto them), so the table below is keyed on the
 //     *character* alphabet rather than the case list — and the case count
-//     is asserted separately (`stateCaseCountIsNine`) so a case added to
+//     is asserted separately (`stateCaseCountIsEleven`) so a case added to
 //     the enum itself is still visible even though it cannot drive the
 //     character table's row count the way `Kind.allCases` drives the first
 //     test.
@@ -155,11 +156,11 @@ struct EnumVocabularyCoverageTests {
                         field: \.staged, expected: .deleted),
             AlphabetRow(char: "R", record: Self.renameOrCopyRecord(
                             xy: "R.", score: "R100", new: "renamed.txt", original: "orig-r.txt"),
-                        field: \.staged, expected: .modified),
+                        field: \.staged, expected: .renamed),
             // #0310: `C` had no assertion anywhere in the suite before this file.
             AlphabetRow(char: "C", record: Self.renameOrCopyRecord(
                             xy: "C.", score: "C100", new: "copied.txt", original: "orig-c.txt"),
-                        field: \.staged, expected: .modified),
+                        field: \.staged, expected: .copied),
             AlphabetRow(char: "U", record: Self.unmergedRecord(path: "unmerged.txt"),
                         field: \.worktree, expected: .unmerged),
             AlphabetRow(char: "u", record: Self.unmergedRecord(path: "conflicted.txt"),
@@ -190,14 +191,14 @@ struct EnumVocabularyCoverageTests {
     }
 
     /// Anchors `State`'s own case count. The alphabet table above is keyed
-    /// on input characters, which can outnumber cases (`R`/`C` both land on
-    /// `.modified`), so a case added to the enum without a new input
+    /// on input characters, which can outnumber cases (`A`/`+` both land on
+    /// `.added`), so a case added to the enum without a new input
     /// character mapping to it would not grow `alphabetRows()` — this is a
     /// second, independent anchor rather than a duplicate of the count
     /// above.
-    @Test func stateCaseCountIsNine() throws {
+    @Test func stateCaseCountIsEleven() throws {
         #expect(
-            WorktreeStatusEntry.State.allCases.count == 9,
+            WorktreeStatusEntry.State.allCases.count == 11,
             "a State case was added or removed — update the alphabet table above and this count")
     }
 }

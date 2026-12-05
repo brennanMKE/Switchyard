@@ -239,7 +239,7 @@ struct WorktreeStatusTests {
         // `R` in the XY field is a rename on the staged side. Before this was
         // added to `State(char:)` it fell through to `.unmodified`, so a renamed
         // file reported as unchanged on both sides.
-        #expect(renamed.staged == .modified)
+        #expect(renamed.staged == .renamed)
         #expect(renamed.worktree == .unmodified)
     }
 
