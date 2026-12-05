@@ -618,11 +618,11 @@ func stagedAreaListsTheIndexNotTheWorktree(format: FixtureRepository.RefFormat) 
 
 // MARK: - Rename handling (fixture-backed, #0267)
 
-/// `listHunks` pins `--no-renames` in its argument vector precisely because a
-/// rename puts two different paths on the `diff --git` line, which
-/// `HunkParser.pathFromDiffGitLine` cannot parse. Without the flag this
-/// throws `Failure.malformedFileHeader` on any repository with a rename in
-/// the diff -- the ordinary case, since `diff.renames` is on by default.
+/// A rename puts two different paths on the `diff --git` line. Since #0713
+/// the staged listing detects renames (`--find-renames`) and the parser
+/// takes the paths from the `rename from`/`rename to` lines, so a staged
+/// rename is one file with `oldPath`, not a parse failure and not a
+/// delete-plus-add pair.
 @Test(arguments: FixtureRepository.RefFormat.supported())
 func listHunksHandlesADetectedRenameInStagedArea(format: FixtureRepository.RefFormat) throws {
     let repo = try stagedRenameRepo(format)
@@ -635,13 +635,13 @@ func listHunksHandlesADetectedRenameInStagedArea(format: FixtureRepository.RefFo
                                        workingDirectory: repo.url.path).text
     #expect(status.hasPrefix("R"))
 
-    // With rename detection off, git reports this as two files -- new.txt
-    // added, old.txt deleted -- rather than one rename record. The point
-    // pinned here is that parsing succeeds and the new path is present, not
-    // that it is the only file.
+    // A pure rename: one file, both paths, no hunks, no mode lines.
     let files = try listHunks(at: repo.url.path, area: .staged)
-    let newFile = try #require(files.first { $0.path == "new.txt" })
-    #expect(newFile.newMode != nil)
+    #expect(files.map(\.path) == ["new.txt"])
+    let newFile = try #require(files.first)
+    #expect(newFile.oldPath == "old.txt")
+    #expect(newFile.hunks.isEmpty)
+    #expect(newFile.newMode == nil)
 }
 
 /// `--default-prefix` overrides `diff.noprefix`, which otherwise drops the
