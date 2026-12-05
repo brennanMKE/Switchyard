@@ -515,7 +515,6 @@ typeset -ga UITEST_SPIKES=(
   "0618 Spike0618ContentModeLightUITests light map"
   "0619 Spike0619CommitViewLightUITests light changes"
   "0620 Spike0620CommitButtonLightUITests light changes"
-  "0630 Spike0630InspectorFullWidthLightUITests light -"
   "0631 Spike0631SearchResultsLightUITests light map"
   "0640 Spike0640AdaptiveColoursLightUITests light map"
   "0640 Spike0640AdaptiveColoursDarkUITests dark map"
