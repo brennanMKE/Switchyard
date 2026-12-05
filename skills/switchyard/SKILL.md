@@ -311,6 +311,7 @@ Usage: `switchyard absorb [--dry-run]`
 | 0 | The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. |
 | 1 | Invalid arguments — an unknown or duplicated flag. The only accepted form is an optional --dry-run. |
 | 4 | The absorb could not be completed for a reason the other codes do not name — a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the autosquash rebase could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard split`
@@ -331,6 +332,7 @@ Usage: `switchyard split <commit> <hunkID> [--first <message>] [--second <messag
 | 0 | The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. |
 | 1 | Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The split could not be completed for a reason the other codes do not name — an unknown hunk id, a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard reword`
@@ -350,6 +352,7 @@ Usage: `switchyard reword <commit> --message <message> [--sign | --no-sign]`
 | 0 | The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. |
 | 1 | Invalid arguments — reword requires exactly one positional argument <commit> and one --message <message>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The reword could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, an already-matching message, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard drop`
@@ -368,6 +371,7 @@ Usage: `switchyard drop <commit> [--sign | --no-sign]`
 | 0 | The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent. |
 | 1 | Invalid arguments — drop requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (drop takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, a merge commit (dropping one would silently lose its second parent), the chain's root, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard reorder`
@@ -388,6 +392,7 @@ Usage: `switchyard reorder <commit> (--before <ref> | --after <ref>) [--sign | -
 | 0 | The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. |
 | 1 | Invalid arguments — reorder requires exactly one positional argument <commit> and exactly one of --before <ref> or --after <ref>; an unknown, duplicated, or value-missing flag (reorder takes no --message); or both --sign and --no-sign. |
 | 4 | The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch's first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain's root, a commit already at the requested position, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the replay could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard revert`
@@ -406,6 +411,7 @@ Usage: `switchyard revert <commit> [--sign | --no-sign]`
 | 0 | The revert completed; the payload carries the branch's new head oid — the inverse commit git created, with git's default Revert "<subject>" message. |
 | 1 | Invalid arguments — revert requires exactly one positional argument <commit>; an unknown or duplicated flag (revert takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The revert could not be completed for a reason the other codes do not name — an unknown commit, a merge commit (reverting one needs git's -m parent selection, not offered here), or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the inverse change could not apply cleanly and the revert is left in progress, resumable (REVERT_HEAD and the conflicted stages left in place). |
 
 ### `switchyard cherry-pick`
@@ -424,6 +430,7 @@ Usage: `switchyard cherry-pick <commit> [--sign | --no-sign]`
 | 0 | The pick completed; the payload carries the branch's new head oid — the replayed commit git created, with the picked commit's own message. |
 | 1 | Invalid arguments — cherry-pick requires exactly one positional argument <commit>; an unknown or duplicated flag (cherry-pick takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The pick could not be completed for a reason the other codes do not name — an unknown commit, a commit already reachable from the current branch, a merge commit (picking one needs git's -m parent selection, not offered here), or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the commit could not apply cleanly and the pick is left in progress, resumable (CHERRY_PICK_HEAD and the conflicted stages left in place). |
 
 ### `switchyard merge`
@@ -446,6 +453,7 @@ Usage: `switchyard merge <branch> (--ff-only | --no-ff) [--message <message>] [-
 | 0 | The merge completed; the payload carries the new head oid and whether the merge fast-forwarded. A fast-forward moved the branch straight to the target commit; --no-ff created a merge commit with two parents. |
 | 1 | Invalid arguments — merge requires exactly one positional argument <branch> and exactly one of --ff-only or --no-ff (git's fast-forward guess is never a default); an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The merge could not be completed for a reason the other codes do not name — an unknown branch, an already-up-to-date target, unrelated histories without --allow-unrelated, a target --ff-only cannot reach, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries (refused, nothing touched), or the merge itself conflicted and is left in progress, resumable with MERGE_HEAD present. |
 
 ### `switchyard rewrite-diff`
@@ -458,7 +466,8 @@ Usage: `switchyard rewrite-diff <journal-entry-id>`
 |---|---|
 | 0 | The diff computed; the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched. |
 | 1 | Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags. |
-| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, git range-diff failed or its output did not parse, or the working directory is not a repository. |
+| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, or git range-diff failed or its output did not parse. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 
 ### `switchyard rerere`
 
@@ -474,7 +483,8 @@ Usage: `switchyard rerere status [--json]`
 |---|---|
 | 0 | The status computed; the payload carries whether rerere is enabled and one entry per recorded or known resolution — its conflict id, the live paths attributed to it, and which of them currently carry the replay. Read-only: no git rerere subcommand is invoked, nothing was touched. |
 | 1 | Invalid arguments — rerere requires exactly one subcommand, status, and takes at most the --json flag; an unknown subcommand or flag, a bare rerere, or a duplicated --json. |
-| 4 | The status could not be served — the working directory is not a repository, or the rerere state (rr-cache, MERGE_RR) could not be read or parsed. |
+| 4 | The status could not be served — the rerere state (rr-cache, MERGE_RR) could not be read or parsed. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 
 ### `switchyard review`
 
@@ -576,7 +586,7 @@ Usage: `switchyard tag (<name> <commit> [--annotate] [--message <message>] [--si
 | 0 | The tag was created or deleted; the payload carries the ref, the object it names or named (the tag object when annotated, the commit when lightweight), and whether it is annotated. A deletion is one journal entry, operation tag-delete, that undo restores. |
 | 1 | Invalid arguments — tag requires exactly two positional arguments <name> <commit>, or --delete and exactly one <name> with no other flag; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The tag could not be created for a reason the other codes do not name — an invalid name, an existing tag name, a `/`-boundary clash with an existing tag, an unknown commit, a missing message on an annotated tag, a signing intent on a lightweight tag, or a signing failure among them. |
-| 6 | With --delete: not a repository, or there is no tag of that name. Nothing was touched. |
+| 6 | Not a repository; or, with --delete, there is no tag of that name. Nothing was touched. |
 
 ### `switchyard branch`
 
@@ -593,6 +603,7 @@ Usage: `switchyard branch (create <name> [<start>] | rename <old> <new> | delete
 | 0 | The operation completed; the payload carries the ref, the branch's tip (for delete, the tip the deleted ref held), and for rename whether HEAD's symref followed, for upstream the upstream's full ref name. |
 | 1 | Invalid arguments — branch requires create, rename, delete, or upstream with its own positional grammar (create <name> [<start>], rename <old> <new>, delete <name> [--force], upstream <name> <upstream>); an unknown flag is refused too (only delete takes --force). |
 | 4 | The operation could not be completed for a reason the other codes do not name — an invalid name, an existing name, a `/`-boundary clash, an unknown revision or branch or upstream, deleting the checked-out branch or one a linked worktree holds, or an unmerged branch without --force among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 
 ### `switchyard rebase-onto`
 
@@ -610,6 +621,7 @@ Usage: `switchyard rebase-onto <commit> [--sign | --no-sign]`
 | 0 | The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. |
 | 1 | Invalid arguments — rebase-onto requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (rebase-onto takes no --message or --before/--after); or both --sign and --no-sign. |
 | 4 | The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 | 8 | Blocked on conflicts (blocked_on_conflicts) — the replay could not apply cleanly and is left in progress, resumable. |
 
 ### `switchyard set-tip`
@@ -623,6 +635,7 @@ Usage: `switchyard set-tip <commit>`
 | 0 | The tip was set; the payload carries the branch's new head oid. The branch ref moved transactionally inside one journal checkpoint; the index and working tree were not touched, and undo restores the pre-state exactly. |
 | 1 | Invalid arguments — set-tip requires exactly one positional argument <commit> and takes no flags. |
 | 4 | The tip could not be set for a reason the other codes do not name — an unknown commit, a detached HEAD, a tip that already names the target, or a target no local branch names among them. |
+| 6 | The working directory is not inside a git repository. Nothing was touched. |
 
 ### `switchyard stage`
 

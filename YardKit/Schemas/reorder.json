@@ -53,6 +53,10 @@
       "meaning" : "The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch's first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain's root, a commit already at the requested position, or a signing failure among them."
     },
     {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+    },
+    {
       "code" : 8,
       "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the replay could not apply cleanly and is left in progress, resumable."
     }

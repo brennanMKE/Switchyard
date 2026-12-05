@@ -53,6 +53,10 @@
       "meaning" : "The split could not be completed for a reason the other codes do not name — an unknown hunk id, a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."
     },
     {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+    },
+    {
       "code" : 8,
       "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."
     }

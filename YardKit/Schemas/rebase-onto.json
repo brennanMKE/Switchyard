@@ -53,6 +53,10 @@
       "meaning" : "The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them."
     },
     {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+    },
+    {
       "code" : 8,
       "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the replay could not apply cleanly and is left in progress, resumable."
     }

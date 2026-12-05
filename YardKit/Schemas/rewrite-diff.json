@@ -50,7 +50,11 @@
     },
     {
       "code" : 4,
-      "meaning" : "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, git range-diff failed or its output did not parse, or the working directory is not a repository."
+      "meaning" : "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, or git range-diff failed or its output did not parse."
+    },
+    {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
     }
   ],
   "flags" : [

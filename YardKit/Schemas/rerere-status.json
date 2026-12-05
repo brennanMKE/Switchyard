@@ -50,7 +50,11 @@
     },
     {
       "code" : 4,
-      "meaning" : "The status could not be served — the working directory is not a repository, or the rerere state (rr-cache, MERGE_RR) could not be read or parsed."
+      "meaning" : "The status could not be served — the rerere state (rr-cache, MERGE_RR) could not be read or parsed."
+    },
+    {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
     }
   ],
   "flags" : [

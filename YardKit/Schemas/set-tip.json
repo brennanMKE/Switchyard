@@ -51,6 +51,10 @@
     {
       "code" : 4,
       "meaning" : "The tip could not be set for a reason the other codes do not name — an unknown commit, a detached HEAD, a tip that already names the target, or a target no local branch names among them."
+    },
+    {
+      "code" : 6,
+      "meaning" : "The working directory is not inside a git repository. Nothing was touched."
     }
   ],
   "flags" : [

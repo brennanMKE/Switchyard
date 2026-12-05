@@ -54,7 +54,7 @@
     },
     {
       "code" : 6,
-      "meaning" : "With --delete: not a repository, or there is no tag of that name. Nothing was touched."
+      "meaning" : "Not a repository; or, with --delete, there is no tag of that name. Nothing was touched."
     }
   ],
   "flags" : [
