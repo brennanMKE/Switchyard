@@ -206,15 +206,13 @@ struct AdhocSealScriptTests {
     }
 
     /// The seal must be the app target's LAST build phase — after the CLI
-    /// and the broker are embedded, and after #0700's build-info stamp
-    /// writes the Info.plist — or it seals a bundle that is then modified,
-    /// which invalidates the signature.
+    /// and the broker are embedded — or it seals a bundle that is then
+    /// modified, which invalidates the signature.
     @Test func xcodeProjectSealsAfterEveryEmbedPhase() throws {
         let pbxproj = try String(
             contentsOf: repoRoot.appendingPathComponent("Switchyard.xcodeproj/project.pbxproj"), encoding: .utf8)
         let phases = """
             59893A6AA309E3A9BC46E7F4 /* Embed Broker Agent Plist */,
-            \t\t\t\t0700A0000000000000000001 /* Stamp build info */,
             \t\t\t\t0418A0000000000000000001 /* Ad-hoc seal (unsigned builds) */,
             \t\t\t);
             """
