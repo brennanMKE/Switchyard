@@ -56,6 +56,8 @@ public nonisolated struct WorkingChanges: Equatable, Sendable {
             case .deleted: "D"
             case .untracked: "U"
             case .typechange: "T"
+            case .renamed: "R"
+            case .copied: "C"
             case .conflicted, .unmerged: "C"
             case .unmodified, .ignored: ""
             }
@@ -64,7 +66,9 @@ public nonisolated struct WorkingChanges: Equatable, Sendable {
         /// The badge's meaning, for its help tag and accessibility label.
         public var stateName: String {
             switch state {
-            case .modified: originalPath == nil ? "modified" : "renamed"
+            case .modified: "modified"
+            case .renamed: "renamed"
+            case .copied: "copied"
             case .added: "added"
             case .deleted: "deleted"
             case .untracked: "untracked"

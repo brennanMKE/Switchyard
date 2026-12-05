@@ -71,7 +71,7 @@ public nonisolated struct FileInspectorTarget: Hashable, Sendable {
             return FileInspectorTarget(
                 mode: .history, path: row.path, revision: nil,
                 blameUnavailable: "\(row.path) is deleted in the working tree")
-        case .modified, .added, .typechange:
+        case .modified, .added, .typechange, .renamed, .copied:
             return FileInspectorTarget(
                 mode: mode, path: row.path, revision: nil, historyPath: row.originalPath)
         }

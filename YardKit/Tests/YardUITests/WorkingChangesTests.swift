@@ -22,14 +22,14 @@ private func entry(
         entry("staged.txt", .added, .unmodified),
         entry("new.txt", .unmodified, .untracked),
         entry("gone.txt", .unmodified, .deleted),
-        entry("r2.txt", .modified, .unmodified, originalPath: "r.txt"),
+        entry("r2.txt", .renamed, .unmodified, originalPath: "r.txt"),
         entry("fight.txt", .conflicted, .unmerged),
     ])
 
     let changes = WorkingChanges(status: status)
 
     #expect(changes.staged.map(\.path) == ["both.txt", "staged.txt", "r2.txt"])
-    #expect(changes.staged.map(\.state) == [.modified, .added, .modified])
+    #expect(changes.staged.map(\.state) == [.modified, .added, .renamed])
     #expect(changes.staged.last?.originalPath == "r.txt")
     #expect(changes.unstaged.map(\.path) == ["both.txt", "new.txt", "gone.txt"])
     #expect(changes.unstaged.map(\.state) == [.modified, .untracked, .deleted])
@@ -42,10 +42,24 @@ private func entry(
 
 @Test func unstagingARenameNamesBothOfItsPaths() {
     let rows = [
-        WorkingChanges.Row(side: .staged, path: "r2.txt", originalPath: "r.txt", state: .modified),
+        WorkingChanges.Row(side: .staged, path: "r2.txt", originalPath: "r.txt", state: .renamed),
         WorkingChanges.Row(side: .staged, path: "m.txt", state: .modified),
     ]
     #expect(WorkingChanges.unstagePaths(for: rows) == ["r2.txt", "r.txt", "m.txt"])
+}
+
+/// #0712: a staged rename is badged `R` and named "renamed" from its own
+/// state, not from `.modified` plus an `originalPath`.
+@Test func aRenamedRowIsBadgedRAndACopiedRowC() {
+    let renamed = WorkingChanges.Row(side: .staged, path: "r2.txt", originalPath: "r.txt", state: .renamed)
+    #expect(renamed.badge == "R")
+    #expect(renamed.stateName == "renamed")
+    let copied = WorkingChanges.Row(side: .staged, path: "c2.txt", originalPath: "c.txt", state: .copied)
+    #expect(copied.badge == "C")
+    #expect(copied.stateName == "copied")
+    let modified = WorkingChanges.Row(side: .staged, path: "m.txt", state: .modified)
+    #expect(modified.badge == "M")
+    #expect(modified.stateName == "modified")
 }
 
 @Test func commitIsBlockedByConflictsThenAnEmptyIndexThenABlankMessage() {

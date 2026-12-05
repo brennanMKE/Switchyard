@@ -129,8 +129,49 @@ struct GitStatusTests {
         let renamed = try #require(status.entries.first)
         #expect(renamed.originalPath == "original.txt")
         #expect(renamed.originalPathBytes == Array("original.txt".utf8))
-        #expect(renamed.staged == .modified, "a rename is reported on the staged side")
+        #expect(renamed.staged == .renamed, "a rename reports its own R on the staged side (#0712)")
         #expect(renamed.worktree == .unmodified)
+    }
+
+    @Test("gitStatus reports a staged rename as R on the wire, and a worktree rename as .R (#0712)")
+    func reportsRenameLettersOnBothSides() throws {
+        let repo = try FixtureRepository.linear()
+        defer { repo.destroy() }
+        let git = GitProcess()
+        let path = repo.url.path
+
+        try repo.writeUntracked([
+            "staged-old.txt": "staged rename content\n",
+            "worktree-old.txt": "a\nb\nc\nd\ne\n",
+        ])
+        try git.run(["add", "staged-old.txt", "worktree-old.txt"], workingDirectory: path)
+        try git.run(["commit", "-q", "-m", "two files to rename"], workingDirectory: path)
+
+        // Staged rename: `git mv` -> `2 R.`. Worktree rename: move on disk,
+        // then `git add -N` the new name -> `2 .R` (measured 2026-12-05,
+        // git 2.54.0: `2 .R N... 100644 100644 100644 <h> <h> R100
+        // new.txt<TAB>old.txt`).
+        try git.run(["mv", "staged-old.txt", "staged-new.txt"], workingDirectory: path)
+        try FileManager.default.moveItem(
+            atPath: repo.url.appending(path: "worktree-old.txt").path,
+            toPath: repo.url.appending(path: "worktree-new.txt").path)
+        try git.run(["add", "-N", "worktree-new.txt"], workingDirectory: path)
+
+        let status = try gitStatus(at: path)
+        let staged = try #require(status.entries.first { $0.path == "staged-new.txt" })
+        #expect(staged.staged == .renamed)
+        #expect(staged.worktree == .unmodified)
+        #expect(staged.originalPath == "staged-old.txt")
+        let worktree = try #require(status.entries.first { $0.path == "worktree-new.txt" })
+        #expect(worktree.staged == .unmodified)
+        #expect(worktree.worktree == .renamed)
+        #expect(worktree.originalPath == "worktree-old.txt")
+
+        // The wire letter is the porcelain letter: `"staged":"R"`, never `"M"`.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let json = String(decoding: try encoder.encode(staged), as: UTF8.self)
+        #expect(json == #"{"originalPath":"staged-old.txt","path":"staged-new.txt","staged":"R","worktree":"."}"#)
     }
 
     @Test("gitStatus does not throw on a repository configured for copy detection")
@@ -282,7 +323,7 @@ struct GitStatusTests {
         let renamed = try #require(status.entries.first)
         #expect(renamed.path == "new.txt")
         #expect(renamed.originalPath == "old.txt")
-        #expect(renamed.staged == .modified, "a rename is reported on the staged side")
+        #expect(renamed.staged == .renamed, "a rename reports its own R on the staged side (#0712)")
         #expect(renamed.worktree == .unmodified)
     }
 }
