@@ -78,6 +78,7 @@ GUEST_HISTORY_FIXTURE="/Users/$GUEST_USER/uitest-history"
 GUEST_FIXUP_FIXTURE="/Users/$GUEST_USER/uitest-fixup-repo"
 GUEST_MERGE_FIXTURE="/Users/$GUEST_USER/uitest-merge"
 GUEST_EXTERNAL_FIXTURE="/Users/$GUEST_USER/uitest-external-repo"
+GUEST_UNSEEN_FIXTURE="/Users/$GUEST_USER/uitest-unseen"
 # #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
 # results land; every other caller gets a fresh one.
 RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
@@ -408,7 +409,7 @@ GUEST_FIXTURE_PATHS=(
   $GUEST_STASH_FIXTURE $GUEST_SWITCH_FIXTURE $GUEST_BLAME_FIXTURE $GUEST_REMOTES_FIXTURE
   $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE
   $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE
-  $GUEST_MERGE_FIXTURE $GUEST_EXTERNAL_FIXTURE $GUEST_TOUR_DIR
+  $GUEST_MERGE_FIXTURE $GUEST_EXTERNAL_FIXTURE $GUEST_UNSEEN_FIXTURE $GUEST_TOUR_DIR
 )
 
 # The spike table: `<issue> <class> <label suffix or -> <group or ->`, in run
@@ -515,6 +516,9 @@ typeset -ga UITEST_SPIKES=(
   "0640 Spike0640AdaptiveColoursLightUITests light map"
   "0640 Spike0640AdaptiveColoursDarkUITests dark map"
   "0731 Spike0731ExternalChangesUITests - -"
+  "0730 Spike0730OtherWindowUITests other -"
+  "0730 Spike0730EmptyWindowUITests empty -"
+  "0730 Spike0730NoWindowUITests none -"
 )
 
 # uitest_select <selector>...: prints `<label> <class>` for every selected
@@ -709,6 +713,8 @@ start_guest() {
    cd $GUEST_EXTERNAL_FIXTURE && \
    printf 'one\\n' > one.txt && git add one.txt && git commit -m '0731 first commit' && \
    printf 'two\\n' > two.txt && git add two.txt && git commit -m '0731 second commit'"
+  # #0730: four repositories, three of which no window shows.
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-unseen-fixture.sh $GUEST_UNSEEN_FIXTURE"
   # #0638: the tour repository, when this run exported one.
   if [[ -n "$TOUR_REPO" ]]; then
     tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
