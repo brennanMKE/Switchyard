@@ -42,7 +42,7 @@
   "exitCodes" : [
     {
       "code" : 0,
-      "meaning" : "The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions)."
+      "meaning" : "The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). With nothing conflicted in the pathspec's scope it returns at once, without waiting or showing the human anything, and the resolutions list is empty."
     },
     {
       "code" : 1,

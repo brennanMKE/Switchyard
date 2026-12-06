@@ -20,7 +20,9 @@ import Foundation
 /// surfaces through the connection's error path as exit 5 — never as a
 /// decision.
 ///
-/// **Exit codes.** 0 all conflicts resolved after the reply, 7 the human
+/// **Exit codes.** 0 all conflicts resolved after the reply — or none were
+/// conflicted in scope, which the app answers at once with an empty
+/// `resolutions` list and never shows the human (#0721) — 7 the human
 /// cancelled (nothing staged, nothing touched — a considered decision, the
 /// same code as a rejected review and a declined ask; the envelope still
 /// carries the cancelled reply with `"ok":true`), 8 conflicts remain after
