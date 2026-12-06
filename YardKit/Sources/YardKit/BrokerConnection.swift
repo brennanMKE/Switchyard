@@ -27,6 +27,21 @@ public enum CLIError: Error, CustomStringConvertible, Sendable {
         }
     }
 
+    /// The recovery hint carried in the failure envelope's `error.hint`
+    /// (#0722). An unreachable broker means launchd has no broker job: the
+    /// app has never been opened (it registers the agent on launch), or the
+    /// agent is switched off or awaiting approval in Login Items.
+    public var hint: String? {
+        switch self {
+        case .brokerUnreachable: CLIError.brokerUnreachableHint
+        case .timedOut, .protocolMismatch: nil
+        }
+    }
+
+    public static let brokerUnreachableHint =
+        "Open Switchyard once so it can register its background helper, then check System Settings "
+        + "> General > Login Items & Extensions and allow Switchyard in the background."
+
     /// The `ExitCode` this failure maps to. Switched exhaustively — no
     /// `default` — so a new case is a compile error rather than a silently
     /// wrong code.

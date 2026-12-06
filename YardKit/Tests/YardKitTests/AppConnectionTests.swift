@@ -177,6 +177,14 @@ private struct FakeAppListener {
 /// replying `nil` to `appEndpoint`. Lets `AppConnection.connect(broker:...)`
 /// be tested without launchd or the app registering anything.
 private final class FakeBrokerService: NSObject, BrokerProtocol {
+    /// What `appEndpoint` replies: nil (no app registered) unless a test
+    /// hands it a fake app's endpoint (#0722).
+    let endpoint: NSXPCListenerEndpoint?
+
+    init(endpoint: NSXPCListenerEndpoint? = nil) {
+        self.endpoint = endpoint
+    }
+
     func brokerPing(reply: @escaping @Sendable (String) -> Void) {
         reply("pong")
     }
@@ -184,12 +192,16 @@ private final class FakeBrokerService: NSObject, BrokerProtocol {
     func registerAppEndpoint(_ endpoint: NSXPCListenerEndpoint) {}
 
     func appEndpoint(reply: @escaping @Sendable (NSXPCListenerEndpoint?) -> Void) {
-        reply(nil)
+        reply(endpoint)
     }
 }
 
 private final class BrokerListenerDelegate: NSObject, NSXPCListenerDelegate {
-    let service = FakeBrokerService()
+    let service: FakeBrokerService
+
+    init(endpoint: NSXPCListenerEndpoint? = nil) {
+        service = FakeBrokerService(endpoint: endpoint)
+    }
 
     func listener(
         _ listener: NSXPCListener,
@@ -207,9 +219,9 @@ private struct FakeBroker {
     let delegate: BrokerListenerDelegate
     let connection: BrokerConnection
 
-    init() {
+    init(appEndpoint: NSXPCListenerEndpoint? = nil) {
         let listener = NSXPCListener.anonymous()
-        let delegate = BrokerListenerDelegate()
+        let delegate = BrokerListenerDelegate(endpoint: appEndpoint)
         listener.delegate = delegate
         listener.resume()
 
@@ -221,6 +233,46 @@ private struct FakeBroker {
         self.delegate = delegate
         self.connection = BrokerConnection(connection: xpc, defaultTimeout: testTimeout)
     }
+}
+
+/// Hands `AppConnection.connect(broker:reconnectBroker:...)` a fresh broker
+/// connection per call (#0722): the first `unreachableCount` calls get a
+/// Mach service name that cannot exist — unreachable at once, like a broker
+/// whose agent the never-launched app has not registered yet — and every
+/// later call gets a new connection to `endpoint`, the fake broker's
+/// listener, or another unreachable one when `endpoint` is nil.
+private final class BrokerSequence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    private let unreachableCount: Int
+    private let endpoint: Transferred<NSXPCListenerEndpoint?>
+
+    init(unreachableCount: Int, endpoint: NSXPCListenerEndpoint?) {
+        self.unreachableCount = unreachableCount
+        self.endpoint = Transferred(endpoint)
+    }
+
+    func next() -> BrokerConnection {
+        let call = lock.withLock {
+            calls += 1
+            return calls
+        }
+        guard call > unreachableCount, let endpoint = endpoint.value else {
+            return BrokerConnection(
+                machServiceName: "co.sstools.switchyard.test.\(UUID().uuidString)",
+                defaultTimeout: testTimeout)
+        }
+        let xpc = NSXPCConnection(listenerEndpoint: endpoint)
+        xpc.remoteObjectInterface = XPCInterfaces.broker
+        xpc.resume()
+        return BrokerConnection(connection: xpc, defaultTimeout: testTimeout)
+    }
+}
+
+private func unreachableBroker() -> BrokerConnection {
+    BrokerConnection(
+        machServiceName: "co.sstools.switchyard.test.\(UUID().uuidString)",
+        defaultTimeout: testTimeout)
 }
 
 /// Deadlines in this file are deliberately generous.
@@ -468,6 +520,107 @@ struct AppConnectionTests {
                 requireApp: true,
                 launchTimeout: .milliseconds(200))
         }
+    }
+
+    // MARK: - An unreachable broker before the first launch (#0722)
+
+    /// Before the app's first launch launchd has no broker job, so the
+    /// first `appEndpoint` fails with `brokerUnreachable`. `connect` must
+    /// launch the app once — that launch registers the agent — and find the
+    /// endpoint on a fresh broker connection. `launchTimeout` is generous
+    /// and nothing asserts elapsed time: the final probe after the poll
+    /// reaches the fake broker however late the scheduler runs the loop.
+    @Test func anUnreachableBrokerLaunchesTheAppOnceAndConnects() async throws {
+        let app = FakeAppListener()
+        defer { app.listener.invalidate() }
+        let broker = FakeBroker(appEndpoint: app.listener.endpoint)
+        defer { broker.listener.invalidate() }
+        let sequence = BrokerSequence(unreachableCount: 1, endpoint: broker.listener.endpoint)
+        var launches = 0
+
+        let connection = try await AppConnection.connect(
+            broker: unreachableBroker(),
+            reconnectBroker: { sequence.next() },
+            launch: { launches += 1 },
+            launchIfNeeded: true,
+            requireApp: false,
+            launchTimeout: testTimeout)
+        defer { connection.close() }
+
+        #expect(launches == 1, "an unreachable broker launches the app exactly once")
+        #expect(try await connection.appPing(timeout: testTimeout) == "pong")
+    }
+
+    /// The agent never comes up (awaiting approval, or registration
+    /// failed): after the one launch and the bounded poll the failure is
+    /// still `brokerUnreachable` (exit 2), and it carries the hint.
+    @Test func aBrokerThatNeverComesUpIsExitTwoWithAHint() async throws {
+        let sequence = BrokerSequence(unreachableCount: .max, endpoint: nil)
+        var launches = 0
+
+        do {
+            _ = try await AppConnection.connect(
+                broker: unreachableBroker(),
+                reconnectBroker: { sequence.next() },
+                launch: { launches += 1 },
+                launchIfNeeded: true,
+                requireApp: false,
+                launchTimeout: .milliseconds(200))
+            Issue.record("expected CLIError.brokerUnreachable")
+        } catch let error as CLIError {
+            guard case .brokerUnreachable = error else {
+                Issue.record("expected .brokerUnreachable, got \(error)")
+                return
+            }
+            #expect(error.exitCode == .brokerUnreachable)
+            #expect(error.hint == CLIError.brokerUnreachableHint)
+        }
+        #expect(launches == 1)
+    }
+
+    /// The launch brought the broker up but the app never registered an
+    /// endpoint: that is the app's failure, exit 3, not the broker's.
+    @Test func aBrokerThatComesUpWithNoEndpointIsExitThree() async throws {
+        let broker = FakeBroker()
+        defer { broker.listener.invalidate() }
+        let sequence = BrokerSequence(unreachableCount: 0, endpoint: broker.listener.endpoint)
+        var launches = 0
+
+        await #expect(throws: AppConnectionError.self) {
+            _ = try await AppConnection.connect(
+                broker: unreachableBroker(),
+                reconnectBroker: { sequence.next() },
+                launch: { launches += 1 },
+                launchIfNeeded: true,
+                requireApp: false,
+                launchTimeout: .milliseconds(200))
+        }
+        #expect(launches == 1)
+    }
+
+    /// `--no-launch` and `--require-app` never launch, even when the broker
+    /// is unreachable: the failure stays `brokerUnreachable`.
+    @Test(arguments: [(false, false), (true, true)])
+    func noLaunchOrRequireAppNeverLaunchesForAnUnreachableBroker(
+        launchIfNeeded: Bool, requireApp: Bool
+    ) async throws {
+        var launches = 0
+        do {
+            _ = try await AppConnection.connect(
+                broker: unreachableBroker(),
+                reconnectBroker: { unreachableBroker() },
+                launch: { launches += 1 },
+                launchIfNeeded: launchIfNeeded,
+                requireApp: requireApp,
+                launchTimeout: .milliseconds(200))
+            Issue.record("expected CLIError.brokerUnreachable")
+        } catch let error as CLIError {
+            guard case .brokerUnreachable = error else {
+                Issue.record("expected .brokerUnreachable, got \(error)")
+                return
+            }
+        }
+        #expect(launches == 0)
     }
 
     // MARK: - The exit-code table, one assertion per row

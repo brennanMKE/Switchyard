@@ -69,8 +69,19 @@ public final class AppConnection: @unchecked Sendable {
     /// (`NSXPCListener.anonymous()` exporting `BrokerProtocol`) to exercise
     /// `launchIfNeeded`/`requireApp` without launchd or the app — see
     /// `AppConnectionTests`.
+    ///
+    /// - Parameters:
+    ///   - reconnectBroker: makes a FRESH broker connection for each attempt
+    ///     after the first one failed with ``CLIError/brokerUnreachable(_:)``.
+    ///     An `NSXPCConnection` to a Mach service that was not there is
+    ///     invalidated for good, so retrying on `broker` itself can never
+    ///     succeed. A test injects a sequence of fakes (#0722).
+    ///   - launch: opens the app. A test injects a counter, so the
+    ///     launch decision is proven without launching anything (#0722).
     static func connect(
         broker: BrokerConnection,
+        reconnectBroker: @escaping @Sendable () -> BrokerConnection = { BrokerConnection() },
+        launch: () throws -> Void = { try AppConnection.launchApp() },
         launchIfNeeded: Bool,
         requireApp: Bool,
         launchTimeout: Duration,
@@ -78,11 +89,39 @@ public final class AppConnection: @unchecked Sendable {
     ) async throws -> AppConnection {
         defer { broker.close() }
 
-        // Distinguishing "broker unreachable" from "no endpoint registered"
-        // matters: the former means the agent isn't registered or is
-        // awaiting approval, which launching the app cannot fix. The latter
-        // means the broker is fine and the app simply isn't running.
-        var endpoint = try await broker.appEndpoint()
+        // "Broker unreachable" and "no endpoint registered" are different
+        // failures. The latter means the broker is fine and the app simply
+        // isn't running. The former means launchd has no broker job — and
+        // before the app's FIRST launch that is always the case, because the
+        // app is what registers the agent with `SMAppService` (#0722). So an
+        // unreachable broker launches the app once too, then polls fresh
+        // broker connections within the same bound. If the broker is still
+        // unreachable at the deadline (the agent awaits approval in Login
+        // Items, or registration failed), the final probe rethrows
+        // `brokerUnreachable` — exit 2, with `CLIError.hint`.
+        var endpoint: NSXPCListenerEndpoint?
+        do {
+            endpoint = try await broker.appEndpoint()
+        } catch CLIError.brokerUnreachable where launchIfNeeded && !requireApp {
+            try launch()
+            endpoint = try await poll(timeout: launchTimeout) {
+                do {
+                    return try await probeEndpoint(reconnectBroker)
+                } catch CLIError.brokerUnreachable {
+                    // The agent is still being registered; keep polling.
+                    return nil
+                }
+            }
+            if endpoint == nil {
+                // Decides the exit code: still unreachable throws (exit 2);
+                // reachable with no endpoint falls through to exit 3 below.
+                endpoint = try await probeEndpoint(reconnectBroker)
+            }
+            guard let endpoint else {
+                throw AppConnectionError.appUnavailable
+            }
+            return open(endpoint, exportedClient: exportedClient)
+        }
 
         if endpoint == nil {
             if requireApp {
@@ -99,7 +138,23 @@ public final class AppConnection: @unchecked Sendable {
         guard let endpoint else {
             throw AppConnectionError.appUnavailable
         }
+        return open(endpoint, exportedClient: exportedClient)
+    }
 
+    /// One `appEndpoint` call on a broker connection made for it, closed
+    /// afterwards whatever the outcome.
+    private static func probeEndpoint(
+        _ makeBroker: () -> BrokerConnection
+    ) async throws -> NSXPCListenerEndpoint? {
+        let broker = makeBroker()
+        defer { broker.close() }
+        return try await broker.appEndpoint()
+    }
+
+    private static func open(
+        _ endpoint: NSXPCListenerEndpoint,
+        exportedClient: (any WatchClientProtocol)?
+    ) -> AppConnection {
         let connection = NSXPCConnection(listenerEndpoint: endpoint)
         connection.remoteObjectInterface = XPCInterfaces.appService
         if let exportedClient {
@@ -156,7 +211,7 @@ public final class AppConnection: @unchecked Sendable {
         return nil
     }
 
-    private static func launchApp() throws {
+    static func launchApp() throws {
         guard
             let url = NSWorkspace.shared.urlForApplication(
                 withBundleIdentifier: ServiceNames.bundleIdentifier
