@@ -167,6 +167,9 @@ struct DispatchTests {
             try JSONSerialization.jsonObject(with: Data(result.stdout.utf8)) as? [String: Any])
         let error = try #require(object["error"] as? [String: Any])
         #expect(error["code"] as? String == "broker_unreachable")
+        // #0722: the envelope and the human line both say how to recover.
+        #expect(error["hint"] as? String == CLIError.brokerUnreachableHint)
+        #expect(result.stderr.contains("[hint] \(CLIError.brokerUnreachableHint)\n"))
     }
 
     /// An error type neither `AppConnectionError` nor `CLIError` (unrealistic

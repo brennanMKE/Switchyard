@@ -148,7 +148,8 @@ public func dispatch(
         } catch let error as AppConnectionError {
             return connectionFailureResult(exitCode: error.exitCode, message: String(describing: error))
         } catch let error as CLIError {
-            return connectionFailureResult(exitCode: error.exitCode, message: String(describing: error))
+            return connectionFailureResult(
+                exitCode: error.exitCode, message: String(describing: error), hint: error.hint)
         } catch {
             return connectionFailureResult(exitCode: .requestFailed, message: String(describing: error))
         }
@@ -165,10 +166,13 @@ public func dispatch(
 /// construction (`SchemaGoldenTests` pins that both surfaces agree), so the
 /// round-trip through `rawValue` cannot land on the wrong code.
 private func connectionFailureResult(
-    exitCode: ExitCode, message: String
+    exitCode: ExitCode, message: String, hint: String? = nil
 ) -> (stdout: String, stderr: String, exitCode: ExitCode) {
     let code = EnvelopeErrorCode(rawValue: exitCode.codeLabel) ?? .requestFailed
-    let env = EnvelopeFail(code: code, message: message)
-    let human = "[error] \(env.error.code.rawValue): \(env.error.message)\n"
+    let env = EnvelopeFail(code: code, message: message, hint: hint)
+    var human = "[error] \(env.error.code.rawValue): \(env.error.message)\n"
+    if let hint {
+        human += "[hint] \(hint)\n"
+    }
     return (stdout: jsonString(env), stderr: human, exitCode: exitCode)
 }
