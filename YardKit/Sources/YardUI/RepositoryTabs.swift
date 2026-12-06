@@ -90,6 +90,13 @@ public final class RepositoryTab: Identifiable {
     /// what a watcher is.
     public var onTeardown: (() -> Void)?
 
+    /// #0731: bumped when the app has just served a CLI command for this
+    /// repository (`RepositoryTabs.noteExternalChange(atPath:)`). The
+    /// window showing the tab refreshes in place when it changes -- a
+    /// count, like `AppActivation.count`, so two nudges between renders
+    /// still read as a change.
+    public internal(set) var externalChangeCount = 0
+
     public init(id: UUID = UUID(), context: WorktreeContext, openPath: String) {
         self.id = id
         self.context = context
@@ -316,5 +323,48 @@ public final class RepositoryTabs {
                 ? nil
                 : tabs[min(index, tabs.count - 1)].id
         }
+    }
+    /// #0731: the app served a command for the repository at `path` (the
+    /// CLI's working directory). Every open tab whose working tree or git
+    /// directory contains it is nudged. Matching is by path, not by git: it
+    /// runs on the main actor after every served command, and the path
+    /// came from the same `realpath` the tab's context did (`realpath(3)`
+    /// below, so `/var` and `/private/var` agree). A path no tab contains
+    /// nudges nothing; FSEvents still covers it.
+    public func noteExternalChange(atPath path: String) {
+        let resolved = Self.realPath(path)
+        for tab in tabs where Self.context(tab.context, contains: resolved) {
+            tab.externalChangeCount += 1
+        }
+    }
+
+    /// #0731: whether a served command can have changed the repository, so
+    /// its window is worth nudging. The command is the first argument that
+    /// is not a flag. Only commands that never write are excluded -- an
+    /// agent polling `status` must not reload the window each time; any
+    /// command not listed (a new one, `tag` listing or creating) nudges.
+    public nonisolated static func servedCommandMayWrite(_ arguments: [String]) -> Bool {
+        guard let command = arguments.first(where: { !$0.hasPrefix("-") }) else { return false }
+        return !readOnlyCommands.contains(command)
+    }
+
+    nonisolated static let readOnlyCommands: Set<String> = [
+        "noop", "skill", "help", "whereami", "status", "conflicts", "hunks", "log", "graph",
+        "verify", "file-history", "blame", "rewrite-diff", "watch",
+    ]
+
+    /// Pure: whether `path` (already resolved) lies in `context`'s working
+    /// tree or in its `$GIT_DIR` / `$GIT_COMMON_DIR`.
+    nonisolated static func context(_ context: WorktreeContext, contains path: String) -> Bool {
+        [context.topLevel, context.gitDir, context.commonDir].compactMap { $0 }.contains { root in
+            let root = RepositoryChangeFilter.trimmed(root)
+            return RepositoryChangeFilter.contains(root: root, path: RepositoryChangeFilter.trimmed(path))
+        }
+    }
+
+    nonisolated static func realPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 }

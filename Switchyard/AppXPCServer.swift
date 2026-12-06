@@ -507,10 +507,24 @@ private nonisolated final class AppService: NSObject, AppServiceProtocol {
         // re-check rides (`perform(arguments: ["conflicts"])`).
         if let engine = runEngineCommand(arguments: arguments, workingDirectory: workingDirectory) {
             reply(Data(engine.stdout.utf8), Int32(engine.exitCode.rawValue))
+            Self.noteServed(arguments: arguments, workingDirectory: workingDirectory)
             return
         }
         let result = performCommand(arguments: arguments, workingDirectory: workingDirectory)
         reply(result.stdout, result.exitCode)
+        Self.noteServed(arguments: arguments, workingDirectory: workingDirectory)
+    }
+
+    /// #0731: the command has finished, so the window showing its
+    /// repository re-reads now rather than whenever FSEvents delivers. The
+    /// open hop above ran BEFORE the command (and a focused, already-active
+    /// app gets no activation refresh), which is why a frontmost window
+    /// stayed stale. Fire-and-forget, after the reply, like that hop.
+    private static func noteServed(arguments: [String], workingDirectory: String) {
+        guard !workingDirectory.isEmpty, RepositoryTabs.servedCommandMayWrite(arguments) else { return }
+        Task { @MainActor in
+            RepositoryTabs.shared.noteExternalChange(atPath: workingDirectory)
+        }
     }
 
     /// Forwards to `runReferenceTransactionHook` (YardCommands), the single
