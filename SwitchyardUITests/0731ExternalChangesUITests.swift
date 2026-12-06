@@ -38,6 +38,9 @@ final class Spike0731ExternalChangesUITests: XCTestCase {
         XCTAssertTrue(
             app.historyRows(containing: Self.cliSubject).firstMatch.waitFast(timeout: 30),
             "the commit the CLI made never appeared in the open window")
+        // Proved above, with no click. Now select it so the screenshot shows
+        // its subject in the Detail pane, readable by a person.
+        app.selectHistoryRow(subject: Self.cliSubject)
         attachScreenshot(app, named: "0731-2-after-cli")
 
         // A human's turn in a terminal: plain git, nothing the app serves.
@@ -46,6 +49,7 @@ final class Spike0731ExternalChangesUITests: XCTestCase {
         XCTAssertTrue(
             app.historyRows(containing: Self.gitSubject).firstMatch.waitFast(timeout: 30),
             "the commit plain git made never appeared in the open window")
+        app.selectHistoryRow(subject: Self.gitSubject)
         attachScreenshot(app, named: "0731-3-after-git")
     }
 
