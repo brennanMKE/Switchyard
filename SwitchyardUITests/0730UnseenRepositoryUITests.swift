@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 /// #0730: an agent's CLI changes to a repository no window shows open a
@@ -26,7 +27,7 @@ extension XCTestCase {
         // A read-only command opens nothing.
         let whereami = Self.run0730(cli, ["whereami"], in: repository)
         XCTAssertEqual(whereami.status, 0, "switchyard whereami failed: \(whereami.output)")
-        let window = app.windows.matching(NSPredicate(format: "title == %@", name)).firstMatch
+        let window = Self.windows(app, titled: name).firstMatch
         XCTAssertFalse(window.waitFast(timeout: 5),
                        "whereami opened a window for \(name); windows: \(Self.titles(app))")
         XCTAssertEqual(app.state, .runningBackground, "whereami brought the app forward")
@@ -45,6 +46,10 @@ extension XCTestCase {
         XCTAssertTrue(row.waitFast(timeout: 30), "the window for \(name) does not show the agent's commit")
         XCTAssertEqual(app.state, .runningBackground,
                        "serving the CLI brought the app to the foreground (state \(app.state.rawValue))")
+        // Visible: the frontmost ordinary window on screen is Switchyard's,
+        // in front of the Finder window that was in front before.
+        XCTAssertTrue(pollUntil(timeout: 10) { Self.frontmostWindowOwner() == "Switchyard" },
+                      "the agent's window is not in front of other apps' windows; front to back: \(Self.windowOwners())")
         attach0730(XCUIScreen.main.screenshot(), named: "\(screenshotPrefix)-2-after-commit-screen")
         if window.exists {
             attach0730(window.screenshot(), named: "\(screenshotPrefix)-3-agent-window")
@@ -55,13 +60,37 @@ extension XCTestCase {
         let again = Self.run0730(cli, ["stage", "AGENT2.txt"], in: repository)
         XCTAssertEqual(again.status, 0, "the second switchyard stage failed: \(again.output)")
         XCTAssertTrue(window.waitFast(timeout: 10), "the window for \(name) went away")
-        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title == %@", name)).count, 1,
+        XCTAssertEqual(Self.windows(app, titled: name).count, 1,
                        "a later command opened a second window for \(name); windows: \(Self.titles(app))")
     }
 
+    /// The app's windows for a repository folder. AppKit's accessibility
+    /// title is "<title> – <subtitle>" once the branch is known (measured
+    /// in the VM: "agent-b – main"), and just the title before.
+    @MainActor
+    static func windows(_ app: XCUIApplication, titled name: String) -> XCUIElementQuery {
+        app.windows.matching(NSPredicate(format: "title == %@ OR title BEGINSWITH %@", name, name + " – "))
+    }
+
+    /// Owners of the on-screen ordinary (layer 0) windows, front to back.
+    /// Owner names need no Screen Recording permission; window titles would.
+    static func windowOwners() -> [String] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        return list.filter { ($0[kCGWindowLayer as String] as? Int) == 0 }
+            .compactMap { $0[kCGWindowOwnerName as String] as? String }
+    }
+
+    static func frontmostWindowOwner() -> String? { windowOwners().first }
+
+    /// Finder in front WITH a window, so a window Switchyard opens behind
+    /// it is hidden -- the terminal in front of Brennan's screen.
     @MainActor
     func putFinderInFront(_ app: XCUIApplication) {
+        _ = Self.run0730("/usr/bin/open", ["/Users/admin"], in: "/Users/admin")
         XCUIApplication(bundleIdentifier: "com.apple.finder").activate()
+        XCTAssertTrue(pollUntil(timeout: 10) { Self.frontmostWindowOwner() == "Finder" },
+                      "no Finder window in front; front to back: \(Self.windowOwners())")
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10),
                       "Switchyard is still frontmost after activating Finder")
     }
