@@ -112,6 +112,20 @@ public func runResolveRequest(
         } catch {
             enumerateError = String(describing: error)
         }
+        // #0721: nothing conflicted in the request's scope is nothing to
+        // ask the human — answer at once with no resolutions instead of
+        // registering a pending resolve that could only time out (the
+        // default wait is an hour). The CLI's re-check then counts every
+        // conflict in the repository: 0 is exit 0, and a conflict outside
+        // the pathspec is still exit 8. A failed enumeration is not
+        // "nothing conflicted" and still goes to the pane.
+        if enumerateError == nil, details.isEmpty {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting.insert(.sortedKeys)
+            if let data = try? encoder.encode(ResolveOutcome.decided(.resolutions([]))) {
+                return data
+            }
+        }
         onPending?(registered, context, details, enumerateError)
     }
 

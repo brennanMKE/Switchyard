@@ -1034,7 +1034,7 @@ public enum CommandRegistry {
             FlagSpec(long: "timeout", argument: "seconds", help: "Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a cancellation."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions)."),
+            ExitCodeSpec(code: 0, meaning: "The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). With nothing conflicted in the pathspec's scope it returns at once, without waiting or showing the human anything, and the resolutions list is empty."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — missing --wait, more than one pathspec, an empty pathspec, or a malformed --timeout."),
             ExitCodeSpec(code: 3, meaning: "The Switchyard app is not running. Resolve never launches the app."),
             ExitCodeSpec(code: 4, meaning: "The request was superseded by a newer resolve for the same repository, or the app could not serve it — no reply was received."),
