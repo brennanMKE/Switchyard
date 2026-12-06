@@ -55,6 +55,28 @@ struct HunksCommitCommandTests {
                 "the split replaced c2 with two commits on c2's parent")
     }
 
+    @Test func aRevisionOtherThanHeadListsThatCommitsHunks() throws {
+        var repo = try FixtureRepository()
+        defer { repo.destroy() }
+        try repo.build([
+            .init("c1", files: ["f.txt": "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\nl13\nl14\n"]),
+            .init("c2", files: ["f.txt": "l1\nl2\nT3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nT12\nl13\nl14\n"]),
+            .init("c3", files: ["g.txt": "only in c3\n"]),
+        ])
+
+        let listed = try #require(
+            runEngineCommand(arguments: ["hunks", "--commit", "HEAD~1"],
+                             workingDirectory: repo.url.path))
+        #expect(listed.exitCode == .success)
+        let diffs = try #require(try jsonObject(listed.stdout)["result"] as? [[String: Any]])
+        #expect(diffs.count == 1, "HEAD~1 is c2, which changed one file; got \(diffs.count)")
+        let hunks = try #require(diffs.first?["hunks"] as? [[String: Any]])
+        #expect(hunks.count == 2, "c2's two distant edits, not c3's one; got \(hunks.count)")
+        let bodies = hunks.compactMap { $0["body"] as? [String] }.flatMap { $0 }
+        #expect(bodies.contains("+T3"), "lists c2's line-3 edit")
+        #expect(!bodies.contains("+only in c3"), "does not list HEAD's (c3's) change")
+    }
+
     @Test func anUnknownRevisionIsARequestFailureAtExitFour() throws {
         let (repo, _) = try twoHunkFixture()
         defer { repo.destroy() }
