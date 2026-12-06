@@ -136,6 +136,8 @@ nonisolated enum SkillProse {
         switchyard reword HEAD~2 --message "Explain the parser change"
         switchyard drop HEAD~1
         switchyard reorder HEAD --before HEAD~2
+        switchyard hunks --commit HEAD~1
+        switchyard split HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
         switchyard absorb --dry-run
         ```
 
