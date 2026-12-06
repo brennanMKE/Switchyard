@@ -50,6 +50,17 @@ public struct ContentView: View {
         Self.repositoryPath(window: window, tabs: tabs)
     }
 
+    /// #0731: the tab this window shows -- its context names the paths the
+    /// window watches, and its `externalChangeCount` is the CLI nudge.
+    private var currentTab: RepositoryTab? {
+        guard let tabID = window?.tabIDs.first else { return nil }
+        return tabs.tab(for: tabID)
+    }
+
+    /// #0731: the running watch's coalescer, so the CLI nudge below can
+    /// signal it. `nil` while no repository is shown.
+    @State private var externalChanges: RefreshCoalescer?
+
     /// The most recent successful load. `nil` while loading or after an
     /// error, so the three states below are mutually exclusive.
     @State private var summary: RepositorySummary?
@@ -483,6 +494,10 @@ public struct ContentView: View {
                 commitDraft.adoptTemplate(commitTemplate)
             }
             await reload()
+            // #0731: then watch for changes made outside the window until
+            // the repository changes or the window closes (this task's
+            // cancellation ends the watch).
+            await watchExternalChanges()
         }
         // #0416: the entry points that are not views (app delegate, XPC,
         // menu) present windows through this action; any window's copy
@@ -728,6 +743,13 @@ public struct ContentView: View {
         // the map rather than reopening it.
         .onChange(of: selectedCommit) { _, oid in
             if oid == nil { isQuickViewOpen = false }
+        }
+        // #0731: the app just served a CLI command for this repository.
+        // Here rather than on `body`, whose modifier chain is at the
+        // type-checker's limit; only a loaded window has anything to
+        // refresh in place.
+        .onChange(of: currentTab?.externalChangeCount) {
+            externalChanges?.signal()
         }
     }
 
@@ -1154,6 +1176,41 @@ public struct ContentView: View {
             remoteNames = load.remoteNames
         } catch {
             errorMessage = String(describing: error)
+        }
+    }
+
+    /// #0731: refreshes the window when the repository changes outside it
+    /// -- FSEvents on the paths `git rev-parse` named, and the CLI nudge --
+    /// through the same in-place `refreshAfterMutation` an in-app action
+    /// and #0447's activation use. Runs until the calling task is cancelled.
+    private func watchExternalChanges() async {
+        guard let context = currentTab?.context else { return }
+        let coalescer = RefreshCoalescer(
+            settle: { try await Task.sleep(for: .milliseconds(300)) },
+            refresh: { paths in await refreshForExternalChange(paths: paths, context: context) })
+        externalChanges = coalescer
+        let events = RepositoryEventStream(paths: RepositoryChangeFilter.watchRoots(for: context)) { paths in
+            Task { @MainActor in coalescer.signal(paths: paths) }
+        }
+        await coalescer.run()
+        withExtendedLifetime(events) {}
+        if externalChanges === coalescer {
+            externalChanges = nil
+        }
+    }
+
+    /// #0731: one coalesced round. Never over a running in-app mutation --
+    /// that one refreshes when it finishes -- and not for a batch of
+    /// ignored working-tree paths.
+    private func refreshForExternalChange(paths: Set<String>, context: WorktreeContext) async {
+        guard !isBusy, !journalRunning else { return }
+        guard await RepositoryChangeFilter.needsRefresh(paths: paths, context: context) else { return }
+        guard !isBusy, !journalRunning else { return }
+        if summary != nil {
+            await refreshAfterMutation { _, _ in nil }
+        } else if errorMessage != nil {
+            // #0573's case: a window whose load failed tries again.
+            await reload()
         }
     }
 

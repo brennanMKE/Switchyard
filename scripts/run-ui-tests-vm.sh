@@ -77,6 +77,7 @@ GUEST_COMPOSER_FIXTURE="/Users/$GUEST_USER/uitest-composer-repo"
 GUEST_HISTORY_FIXTURE="/Users/$GUEST_USER/uitest-history"
 GUEST_FIXUP_FIXTURE="/Users/$GUEST_USER/uitest-fixup-repo"
 GUEST_MERGE_FIXTURE="/Users/$GUEST_USER/uitest-merge"
+GUEST_EXTERNAL_FIXTURE="/Users/$GUEST_USER/uitest-external-repo"
 # #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
 # results land; every other caller gets a fresh one.
 RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
@@ -407,7 +408,7 @@ GUEST_FIXTURE_PATHS=(
   $GUEST_STASH_FIXTURE $GUEST_SWITCH_FIXTURE $GUEST_BLAME_FIXTURE $GUEST_REMOTES_FIXTURE
   $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE
   $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE
-  $GUEST_MERGE_FIXTURE $GUEST_TOUR_DIR
+  $GUEST_MERGE_FIXTURE $GUEST_EXTERNAL_FIXTURE $GUEST_TOUR_DIR
 )
 
 # The spike table: `<issue> <class> <label suffix or -> <group or ->`, in run
@@ -513,6 +514,7 @@ typeset -ga UITEST_SPIKES=(
   "0631 Spike0631SearchResultsLightUITests light map"
   "0640 Spike0640AdaptiveColoursLightUITests light map"
   "0640 Spike0640AdaptiveColoursDarkUITests dark map"
+  "0731 Spike0731ExternalChangesUITests - -"
 )
 
 # uitest_select <selector>...: prints `<label> <class>` for every selected
@@ -697,6 +699,16 @@ start_guest() {
   # #0591: the history-operation fixture — main plus seven branches, one
   # repository copy per history spike class.
   tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-history-ops-fixture.sh $GUEST_HISTORY_FIXTURE"
+  # #0731: the external-changes fixture -- two commits and a clean tree;
+  # the spike commits into it with the embedded CLI and plain git.
+  tart exec "$CLONE" /bin/zsh -lc \
+  "$nogc git init --initial-branch=external-main $GUEST_EXTERNAL_FIXTURE && \
+   git -C $GUEST_EXTERNAL_FIXTURE config user.email uitest@example.invalid && \
+   git -C $GUEST_EXTERNAL_FIXTURE config user.name 'Switchyard UI Test' && \
+   git -C $GUEST_EXTERNAL_FIXTURE config commit.gpgsign false && \
+   cd $GUEST_EXTERNAL_FIXTURE && \
+   printf 'one\\n' > one.txt && git add one.txt && git commit -m '0731 first commit' && \
+   printf 'two\\n' > two.txt && git add two.txt && git commit -m '0731 second commit'"
   # #0638: the tour repository, when this run exported one.
   if [[ -n "$TOUR_REPO" ]]; then
     tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
