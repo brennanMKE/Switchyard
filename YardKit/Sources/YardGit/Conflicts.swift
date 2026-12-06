@@ -184,6 +184,38 @@ public func conflictedFiles(
     return try ConflictParser().parse(output.standardOutput)
 }
 
+/// The git operation an unmerged index belongs to, by the name its own
+/// `--abort` takes: `"rebase"`, `"revert"`, `"cherry-pick"` or `"merge"` —
+/// nil when none is in progress (an index made unmerged by hand, or a
+/// conflicted `stash apply`). For a refusal that must say *whose* conflicts
+/// these are (#0720).
+///
+/// The pseudo-refs are read with `rev-parse --verify`, never as files:
+/// under reftable `CHERRY_PICK_HEAD` and `REVERT_HEAD` are records in the
+/// table, and no such file exists (measured, git 2.54.0, #0705). A rebase
+/// is checked first — its stopped pick can leave a pick's state behind too.
+public func inProgressOperation(
+    at path: String,
+    git: GitProcess = GitProcess()
+) throws -> String? {
+    for directory in ["rebase-merge", "rebase-apply"] {
+        let out = try git.run(
+            ["rev-parse", "--path-format=absolute", "--git-path", directory],
+            workingDirectory: path)
+        if let resolved = out.lines.first, FileManager.default.fileExists(atPath: resolved) {
+            return "rebase"
+        }
+    }
+    for (pseudoRef, operation) in [("REVERT_HEAD", "revert"),
+                                   ("CHERRY_PICK_HEAD", "cherry-pick"),
+                                   ("MERGE_HEAD", "merge")] {
+        let out = try git.capture(["rev-parse", "--verify", "--quiet", pseudoRef],
+                                  workingDirectory: path)
+        if out.exitCode == 0 { return operation }
+    }
+    return nil
+}
+
 // MARK: - The conflicts surface with rerere replay reporting (#0065)
 
 /// The conflicts command's result: the conflicted paths plus the paths where
