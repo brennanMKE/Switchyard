@@ -475,44 +475,35 @@ private nonisolated final class AppService: NSObject, AppServiceProtocol {
     /// #0084: a request names its repository by its working directory, so
     /// the request also opens that repository through the SAME focus-or-open
     /// rule every other entry point uses (`RepositoryTabs.open(path:)`).
-    /// When the repository has no tab yet, the new one attaches to the
-    /// user's window (`openInWindow`, #0416), and the activation
-    /// below brings the app's frontmost window forward — `NSApp.windows`
-    /// ordering is only visible here, which is what makes this half
-    /// app-target code, checked by #0054's manual script. The hop is
-    /// fire-and-forget: the CLI's reply must not wait on UI work, and a
-    /// refusal is logged rather than shown as a modal the user never asked
-    /// for.
+    /// #0730 narrowed it: only a successful writing command opens the
+    /// repository, after the command, in the background and without
+    /// activating the app (`noteServed`). The hop is fire-and-forget: the
+    /// CLI's reply must not wait on UI work, and a refusal is logged rather
+    /// than shown as a modal the user never asked for.
     func perform(
         arguments: [String],
         workingDirectory: String,
         reply: @escaping @Sendable (Data, Int32) -> Void
     ) {
-        if !workingDirectory.isEmpty {
-            Task { @MainActor in
-                NSApp.activate()
-                let outcome = RepositoryTabs.shared.openInWindow(
-                    path: workingDirectory,
-                    windowStore: .shared
-                )
-                if case .refused(let path, let detail) = outcome {
-                    Self.logger.error(
-                        "XPC open refused for \(path, privacy: .public): \(detail, privacy: .public)")
-                }
-            }
-        }
+        // #0730: no window work BEFORE the command any more. The old hop
+        // here ran `NSApp.activate()` and `openInWindow` for every command,
+        // read-only ones included, and re-presented a repository's window on
+        // every call; `noteServed` below does the window work once the
+        // command has finished, for writing commands only, without
+        // activating the app.
         // #0057: the engine-backed commands run here first — the composition
         // `EngineCommands.runEngineCommand` documents as the app's (`… ?? `
         // `runYard`), and the one the resolve arm's post-reply conflicts
         // re-check rides (`perform(arguments: ["conflicts"])`).
         if let engine = runEngineCommand(arguments: arguments, workingDirectory: workingDirectory) {
-            reply(Data(engine.stdout.utf8), Int32(engine.exitCode.rawValue))
-            Self.noteServed(arguments: arguments, workingDirectory: workingDirectory)
+            let exitCode = Int32(engine.exitCode.rawValue)
+            reply(Data(engine.stdout.utf8), exitCode)
+            Self.noteServed(arguments: arguments, exitCode: exitCode, workingDirectory: workingDirectory)
             return
         }
         let result = performCommand(arguments: arguments, workingDirectory: workingDirectory)
         reply(result.stdout, result.exitCode)
-        Self.noteServed(arguments: arguments, workingDirectory: workingDirectory)
+        Self.noteServed(arguments: arguments, exitCode: result.exitCode, workingDirectory: workingDirectory)
     }
 
     /// #0731: the command has finished, so the window showing its
@@ -520,10 +511,20 @@ private nonisolated final class AppService: NSObject, AppServiceProtocol {
     /// open hop above ran BEFORE the command (and a focused, already-active
     /// app gets no activation refresh), which is why a frontmost window
     /// stayed stale. Fire-and-forget, after the reply, like that hop.
-    private static func noteServed(arguments: [String], workingDirectory: String) {
+    ///
+    /// #0730: and a repository no window shows gets one, in the background
+    /// (`ServedRepositoryWindow.show`): only after a successful writing
+    /// command, never re-presenting a window already on screen, never
+    /// activating the app.
+    private static func noteServed(arguments: [String], exitCode: Int32, workingDirectory: String) {
         guard !workingDirectory.isEmpty, RepositoryTabs.servedCommandMayWrite(arguments) else { return }
         Task { @MainActor in
             RepositoryTabs.shared.noteExternalChange(atPath: workingDirectory)
+            let outcome = ServedRepositoryWindow.show(
+                forServedCommand: arguments, exitCode: exitCode, workingDirectory: workingDirectory)
+            if case .refused = outcome {
+                Self.logger.error("XPC open refused for \(workingDirectory, privacy: .public)")
+            }
         }
     }
 

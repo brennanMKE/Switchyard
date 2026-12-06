@@ -33,18 +33,36 @@ public enum RepositoryWindowTabbing {
 
 /// A zero-size view that applies `RepositoryWindowTabbing.configure` to the
 /// window it is placed in. `ContentView` puts it in its background.
+///
+/// #0730: it also orders a window `WindowPresenter.presentInBackground`
+/// asked for in front of other apps' windows, without activating the app
+/// (`orderFrontRegardless`): visible, but the terminal keeps focus.
 struct RepositoryWindowTabbingAccessor: NSViewRepresentable {
+    var windowID: WindowID?
+
     func makeNSView(context: Context) -> TabbingView {
-        TabbingView()
+        let view = TabbingView()
+        view.windowID = windowID
+        return view
     }
 
-    func updateNSView(_ nsView: TabbingView, context: Context) {}
+    func updateNSView(_ nsView: TabbingView, context: Context) {
+        nsView.windowID = windowID
+    }
 
     final class TabbingView: NSView {
+        var windowID: WindowID?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let window {
-                RepositoryWindowTabbing.configure(window)
+            guard let window else { return }
+            RepositoryWindowTabbing.configure(window)
+            if let windowID, WindowPresenter.shared.attach(window, for: windowID) {
+                // After SwiftUI's own ordering of the new window, which for
+                // an inactive app leaves it behind the frontmost app.
+                Task { @MainActor [weak window] in
+                    window?.orderFrontRegardless()
+                }
             }
         }
     }

@@ -174,6 +174,93 @@ public final class WindowPresenter {
     public func present(_ id: WindowID) {
         show?(id)
     }
+
+    /// #0730: shows the window for an id WITHOUT activating the app --
+    /// `{ openWindow(value: $0) }` alone, installed beside `show`. The CLI
+    /// serving path uses it: an agent's command must not take focus from
+    /// the terminal the human is typing in.
+    public var showInBackground: ((WindowID) -> Void)?
+
+    /// #0730: windows asked for by `presentInBackground` that still have to
+    /// be ordered in front of other apps' windows once AppKit has them
+    /// (`attach`, called by the window's accessor view). An inactive
+    /// app's new window otherwise opens BEHIND the frontmost app's windows
+    /// -- which is how Brennan's terminal hid every window the CLI opened.
+    private var frontRequests: Set<WindowID> = []
+
+    /// #0730: the AppKit window each repository window's accessor view
+    /// joined, held weakly -- so a window already open (an empty window the
+    /// repository was placed in) can be ordered front at once.
+    private var attached: [WindowID: WeakWindow] = [:]
+
+    private struct WeakWindow {
+        weak var window: NSWindow?
+    }
+
+    public func presentInBackground(_ id: WindowID) {
+        showInBackground?(id)
+        if let window = attached[id]?.window, window.isVisible {
+            window.orderFrontRegardless()
+        } else {
+            frontRequests.insert(id)
+        }
+    }
+
+    /// #0730: the accessor view joined `window` for `id`. Records it, and
+    /// answers whether `presentInBackground` asked for it to come front.
+    func attach(_ window: NSWindow, for id: WindowID) -> Bool {
+        attached[id] = WeakWindow(window: window)
+        return frontRequests.remove(id) != nil
+    }
+}
+
+// MARK: - #0730: a CLI command for a repository no window shows
+
+/// #0730: what the app does with its windows after serving a CLI command.
+public enum ServedRepositoryWindow {
+    public enum Outcome: Equatable {
+        /// A read-only command, a failed one, or no working directory.
+        case ignored
+        /// The working directory is not a repository.
+        case refused
+        /// A window already shows the repository: left alone (#0731
+        /// refreshes it).
+        case alreadyShown(WindowID)
+        /// The repository was placed in a window, presented in the
+        /// background.
+        case presented(WindowID)
+    }
+
+    /// After a served command: a successful command that may write, for a
+    /// repository no open window shows, places the repository in a window
+    /// (`WindowStore.place`: an empty current window, else a new window,
+    /// which tabs onto the current one) and presents it without activating
+    /// the app. Read-only and failed commands, and a repository already on
+    /// screen, change nothing.
+    @discardableResult
+    public static func show(
+        forServedCommand arguments: [String],
+        exitCode: Int32,
+        workingDirectory: String,
+        tabs: RepositoryTabs = .shared,
+        windowStore: WindowStore = .shared,
+        presenter: WindowPresenter = .shared
+    ) -> Outcome {
+        guard exitCode == 0, !workingDirectory.isEmpty,
+              RepositoryTabs.servedCommandMayWrite(arguments)
+        else { return .ignored }
+        switch tabs.open(path: workingDirectory) {
+        case .refused:
+            return .refused
+        case .opened(let tab), .focusedExisting(let tab, _):
+            if let existing = windowStore.window(showing: tab.id), windowStore.isOnScreen(existing.id) {
+                return .alreadyShown(existing.id)
+            }
+            let window = windowStore.place(tab)
+            presenter.presentInBackground(window.id)
+            return .presented(window.id)
+        }
+    }
 }
 
 extension WindowStore {

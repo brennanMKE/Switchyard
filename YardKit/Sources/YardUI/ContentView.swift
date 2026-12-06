@@ -405,7 +405,7 @@ public struct ContentView: View {
         .navigationSubtitle(Self.windowSubtitle(summary: summary))
         .frame(minWidth: PaneLayout.windowMinWidth, minHeight: 480)
         // #0417: repository windows are native tabs of one another.
-        .background(RepositoryWindowTabbingAccessor())
+        .background(RepositoryWindowTabbingAccessor(windowID: window?.id))
         // #0216: the transport pane, pinned below whatever the window shows —
         // it is app-global, not per-repository, and the "the CLI can't
         // connect" diagnosis usually happens with no repository open. Only
@@ -511,6 +511,16 @@ public struct ContentView: View {
             WindowPresenter.shared.show = { [openWindow] id in
                 NSApplication.shared.activate()
                 openWindow(value: id)
+            }
+            // #0730: the CLI's way in -- no activation.
+            WindowPresenter.shared.showInBackground = { [openWindow] id in
+                openWindow(value: id)
+            }
+        }
+        // #0730: the window closed, so its repository is no longer on screen.
+        .onDisappear {
+            if let window {
+                WindowStore.shared.noteHidden(window.id)
             }
         }
         .onChange(of: appearsActive, initial: true) { _, isActive in
