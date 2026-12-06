@@ -248,6 +248,24 @@ public final class WindowStore {
     /// `ContentView` calls it from `onAppear`.
     public func noteShown(_ id: WindowID) {
         shownWindowIDs.insert(id)
+        onScreenWindowIDs.insert(id)
+    }
+
+    /// #0730: the windows on screen now -- `noteShown` adds, `noteHidden`
+    /// (`ContentView.onDisappear`, i.e. the window closed) removes. Closing
+    /// a window leaves its `WindowState` and tabs in `windows` (nothing calls
+    /// `removeWindow`), so `window(showing:)` alone cannot say whether a
+    /// repository is visible. Not observed, like `shownWindowIDs`.
+    @ObservationIgnored private var onScreenWindowIDs: Set<WindowID> = []
+
+    /// #0730: a `ContentView` for `id` disappeared -- its window closed.
+    public func noteHidden(_ id: WindowID) {
+        onScreenWindowIDs.remove(id)
+    }
+
+    /// #0730: whether a window for `id` is open now.
+    public func isOnScreen(_ id: WindowID) -> Bool {
+        onScreenWindowIDs.contains(id)
     }
 
     /// #0417: the id for a window SwiftUI opens with no value -- the
