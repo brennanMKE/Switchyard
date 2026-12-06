@@ -29,11 +29,13 @@ public struct WhereAmI: Sendable, Equatable {
     /// True when a merge is in progress.
     public let isMidMerge: Bool
 
-    /// True when a cherry-pick is in progress.
+    /// True when a cherry-pick is in progress: `CHERRY_PICK_HEAD` resolves,
+    /// tested via `git rev-parse --verify -q` in both ref formats (#0724).
     public let isMidCherryPick: Bool
 
-    /// True when a revert is in progress: `REVERT_HEAD` exists. Tested via
-    /// `git rev-parse --git-path` so it is correct in a linked worktree.
+    /// True when a revert is in progress: `REVERT_HEAD` resolves. Tested via
+    /// `git rev-parse --verify -q` so it is correct in a linked worktree and
+    /// on a reftable repository, where the pseudo-ref is no file (#0724).
     public let isMidRevert: Bool
 
     /// Number of stash entries, as returned by `git stash list`.
@@ -231,19 +233,18 @@ public func whereAmI(
         return FileManager.default.fileExists(atPath: p)
     }()
 
-    let cherryPath: Bool = {
-        guard let out = try? git.run(
-            ["rev-parse", "--path-format=absolute", "--git-path", "CHERRY_PICK_HEAD"],
-            workingDirectory: path), let p = out.lines.first, !p.isEmpty else { return false }
-        return FileManager.default.fileExists(atPath: p)
-    }()
+    // CHERRY_PICK_HEAD and REVERT_HEAD are pseudo-refs. Under the reftable
+    // format git 2.54.0 stores them in the ref table, not as files, so a
+    // `--git-path` + `fileExists` probe is always false there (#0724).
+    // `rev-parse --verify -q` resolves them in both formats: exit 0 while the
+    // operation is in progress, 1 otherwise.
+    let cherryPath: Bool = (try? git.capture(
+        pseudoRefVerifyArguments("CHERRY_PICK_HEAD"), workingDirectory: path
+    ).exitCode) == 0
 
-    let revertPath: Bool = {
-        guard let out = try? git.run(
-            ["rev-parse", "--path-format=absolute", "--git-path", "REVERT_HEAD"],
-            workingDirectory: path), let p = out.lines.first, !p.isEmpty else { return false }
-        return FileManager.default.fileExists(atPath: p)
-    }()
+    let revertPath: Bool = (try? git.capture(
+        pseudoRefVerifyArguments("REVERT_HEAD"), workingDirectory: path
+    ).exitCode) == 0
 
     // Stash count via `git stash list`. Each line is one entry. Empty output
     // (or a non-zero exit on an old git without stash) means zero. This does
@@ -464,19 +465,15 @@ public func whereAmI(
         mergePath = FileManager.default.fileExists(atPath: p)
     }
 
-    var cherryPath = false
-    if let out = try? await git.run(
-        ["rev-parse", "--path-format=absolute", "--git-path", "CHERRY_PICK_HEAD"],
-        workingDirectory: path), let p = out.lines.first, !p.isEmpty {
-        cherryPath = FileManager.default.fileExists(atPath: p)
-    }
+    // Pseudo-refs, resolved in both ref formats — see the synchronous
+    // version (#0724).
+    let cherryPath = (try? await git.capture(
+        pseudoRefVerifyArguments("CHERRY_PICK_HEAD"), workingDirectory: path
+    ).exitCode) == 0
 
-    var revertPath = false
-    if let out = try? await git.run(
-        ["rev-parse", "--path-format=absolute", "--git-path", "REVERT_HEAD"],
-        workingDirectory: path), let p = out.lines.first, !p.isEmpty {
-        revertPath = FileManager.default.fileExists(atPath: p)
-    }
+    let revertPath = (try? await git.capture(
+        pseudoRefVerifyArguments("REVERT_HEAD"), workingDirectory: path
+    ).exitCode) == 0
 
     // Stash count via `git stash list`; empty output (or a non-zero exit on
     // an old git without stash) means zero.
@@ -556,3 +553,13 @@ public func whereAmI(
 private let untrackedCountArguments = [
     "ls-files", "--others", "--exclude-standard", "--directory", "--no-empty-directory", "-z",
 ]
+
+/// The probe for an in-progress pseudo-ref such as `CHERRY_PICK_HEAD`,
+/// shared by the synchronous and async `whereAmI` (#0724). Exit 0 means the
+/// pseudo-ref resolves; `-q` keeps a missing one silent with exit 1. Measured
+/// on git 2.54.0 against a conflicted cherry-pick and a conflicted revert in
+/// both `--ref-format=files` and `--ref-format=reftable`: the verify exit is
+/// right in all four, while the `--git-path` file exists only under files.
+private func pseudoRefVerifyArguments(_ name: String) -> [String] {
+    ["rev-parse", "--verify", "-q", name]
+}
