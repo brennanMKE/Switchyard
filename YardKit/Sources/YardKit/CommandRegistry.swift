@@ -383,7 +383,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it."),
+            ExitCodeSpec(code: 0, meaning: "The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — reword requires exactly one positional argument <commit> and one --message <message>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The reword could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, an already-matching message, or a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -410,7 +410,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent."),
+            ExitCodeSpec(code: 0, meaning: "The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — drop requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (drop takes no --message or --before/--after); or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, a merge commit (dropping one would silently lose its second parent), the chain's root, or a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -433,7 +433,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged."),
+            ExitCodeSpec(code: 0, meaning: "The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — reorder requires exactly one positional argument <commit> and exactly one of --before <ref> or --after <ref>; an unknown, duplicated, or value-missing flag (reorder takes no --message); or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch's first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain's root, a commit already at the requested position, or a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -574,7 +574,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids."),
+            ExitCodeSpec(code: 0, meaning: "The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — rebase-onto requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (rebase-onto takes no --message or --before/--after); or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -900,9 +900,9 @@ public enum CommandRegistry {
         usage: "rewrite-diff <journal-entry-id>",
         flags: [],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The diff computed; the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."),
+            ExitCodeSpec(code: 0, meaning: "The diff computed for an entry id that reword, drop, reorder or rebase-onto returned as entryID (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags."),
-            ExitCodeSpec(code: 4, meaning: "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping, or git range-diff failed or its output did not parse."),
+            ExitCodeSpec(code: 4, meaning: "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (split, squash, absorb and commit --amend record none yet), or git range-diff failed or its output did not parse."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
         ],
         schemaName: "rewrite-diff",

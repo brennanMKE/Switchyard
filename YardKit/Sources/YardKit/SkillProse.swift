@@ -139,8 +139,11 @@ nonisolated enum SkillProse {
         switchyard absorb --dry-run
         ```
 
-        Each rewrite is recorded in the app's journal, so the human can undo it. `absorb --dry-run` \
-        reports where staged hunks would go without touching anything; run it before `absorb`.
+        Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, \
+        `reorder` and `rebase-onto` return the journal entry as `entryID`; \
+        `switchyard rewrite-diff <entryID>` then shows what the rewrite changed, commit by commit. \
+        `absorb --dry-run` reports where staged hunks would go without touching anything; run it \
+        before `absorb`.
 
         ### When a command exits 8
 
