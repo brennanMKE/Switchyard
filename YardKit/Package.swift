@@ -105,6 +105,16 @@ let package = Package(
             dependencies: ["YardGit", "YardKit"],
             path: "Tests/YardWireTests"
         ),
+        // Runs the BUILT `switchyard` and `yard-engine` executables as
+        // subprocesses (#0729): argument parsing, local-versus-app routing,
+        // exit codes and one-envelope-per-invocation, as a caller sees them.
+        // No dependency on the executables (SwiftPM forbids it); the tests
+        // find them next to the test bundle, which `swift build` fills.
+        .testTarget(
+            name: "SwitchyardBinaryTests",
+            dependencies: ["YardKit", "YardGit"],
+            path: "Tests/SwitchyardBinaryTests"
+        ),
         // Tests in this target import YardGit WITHOUT @testable so that any
         // member which silently drops back to internal is caught at compile-time
         // rather than passing in @testable-masked code. If this target doesn't
