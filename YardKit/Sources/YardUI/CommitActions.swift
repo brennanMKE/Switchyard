@@ -472,7 +472,13 @@ public nonisolated struct CommitActionFailure: Equatable, Sendable {
         var message = String(describing: error)
         switch (error as? any ExitClassCarrying)?.exitClass {
         case .blockedOnConflicts:
-            message += "\n\nGit stopped on a conflict. Resolve the conflicted files, then continue the operation in git."
+            // #0725: a refusal over an earlier operation's conflicts changed
+            // nothing — only a stop of this action's own is "Git stopped".
+            if (error as? any ConflictRefusalCarrying)?.isIndexAlreadyConflicted == true {
+                message += "\n\nNothing was changed. Finish or abort the operation already in progress in git, then try again."
+            } else {
+                message += "\n\nGit stopped on a conflict. Resolve the conflicted files, then continue the operation in git."
+            }
         case .signingFailed:
             message += "\n\nHistory was not changed. Check that your signing key or agent is available, then try again."
         case .repositoryError, nil:

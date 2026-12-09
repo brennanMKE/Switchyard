@@ -85,6 +85,12 @@ func runAbsorb(
             let payload = AbsorbPayload(hunks: [], head: nil, absorbed: 0, leftStaged: 0)
             return (stdout: encodeJSON(Envelope(result: EncodableResult(payload))) + "\n",
                     stderr: "", exitCode: .success)
+        case .indexAlreadyConflicted:
+            // #0725: refused before anything was touched — the conflicts
+            // belong to an earlier operation, never to a stop of ours.
+            let fail = EnvelopeFail(code: .blockedOnConflicts, message: String(describing: error))
+            let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
+            return (stdout: encodeJSON(fail), stderr: human, exitCode: .blockedOnConflicts)
         case let .blockedOnConflicts(files):
             let message = "absorb blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")

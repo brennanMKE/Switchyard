@@ -97,7 +97,7 @@ public struct Split: Equatable, Sendable {
     /// - Throws: `SplitError.unknownHunkID` when `hunkID` matches nothing in
     ///   the fresh listing; `.nothingToDo` when the commit introduces fewer
     ///   than two hunks; `.commitNotOnRef` when `commit` is not on the ref
-    ///   `HEAD` names; `.blockedOnConflicts` when the index already holds
+    ///   `HEAD` names; `.indexAlreadyConflicted` when the index already holds
     ///   unmerged entries (refused before anything is touched) or the
     ///   descendant replay conflicted (the pick is left in progress,
     ///   resumable); `.signingFailed` when a signature was attempted and
@@ -130,7 +130,8 @@ public struct Split: Equatable, Sendable {
         //    is classified).
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw SplitError.blockedOnConflicts(files: conflicts)
+            throw SplitError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
 
         // 3. The ref that moves once: the branch `HEAD` names, or `HEAD`
@@ -580,10 +581,14 @@ public enum SplitError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The commit to split is not on the ref `HEAD` names, so there are no
     /// well-defined descendants and no ref this operation could move.
     case commitNotOnRef(commit: String, ref: String)
-    /// Either the index already held unmerged entries (refused before
-    /// anything was touched), or the descendant replay conflicted — in the
-    /// replay case the pick is left in progress, resumable, and `files`
-    /// names the conflicted paths.
+    /// The descendant replay conflicted: the pick is left in progress,
+    /// resumable, and `files` names the conflicted paths.
+    /// The index already held unmerged entries from an earlier operation, so
+    /// this command refused before anything was touched (#0725). `operation`
+    /// names the git operation those conflicts belong to
+    /// (`inProgressOperation`), nil when none is in progress. Exit class 8,
+    /// like a stop — but nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
     case blockedOnConflicts(files: [ConflictedFile])
     /// A signature was attempted and could not be produced.
     case signingFailed(reason: String)
@@ -603,6 +608,8 @@ public enum SplitError: Error, Equatable, Sendable, CustomStringConvertible {
         case let .commitNotOnRef(commit, ref):
             "the commit to split (\(commit)) is not on \(ref) — "
                 + "check out the branch that contains it first"
+        case let .indexAlreadyConflicted(files, operation):
+            indexAlreadyConflictedMessage(command: "split", files: files, operation: operation)
         case let .blockedOnConflicts(files):
             "split blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -621,8 +628,14 @@ extension SplitError: ExitClassCarrying {
     public var exitClass: ExitClass {
         switch self {
         case .unknownHunkID, .nothingToDo, .commitNotOnRef, .treeMismatch: .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+
+extension SplitError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }

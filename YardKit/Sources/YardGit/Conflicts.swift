@@ -216,6 +216,21 @@ public func inProgressOperation(
     return nil
 }
 
+/// The one sentence every pre-check refusal over an already-conflicted index
+/// says (#0720, #0725): whose conflicts these are (`operation`, from
+/// `inProgressOperation`), that nothing was touched, and what to do — never
+/// that this command's own operation stopped or was left in progress.
+/// `command` is the verb the user ran (`"split"`, `"revert"`, …).
+public func indexAlreadyConflictedMessage(
+    command: String, files: [ConflictedFile], operation: String?
+) -> String {
+    "\(command) refused: the index already holds conflicts in "
+        + files.map(\.path).joined(separator: ", ")
+        + (operation.map { " from the \($0) in progress" } ?? "")
+        + " — nothing was touched; finish or abort "
+        + (operation.map { "the \($0)" } ?? "the conflict resolution") + " first"
+}
+
 // MARK: - The conflicts surface with rerere replay reporting (#0065)
 
 /// The conflicts command's result: the conflicted paths plus the paths where

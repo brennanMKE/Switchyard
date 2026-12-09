@@ -44,3 +44,13 @@ public protocol ExitClassCarrying: Error {
     /// mapping is engine contract, not per-command judgment at wiring time.
     var exitClass: ExitClass { get }
 }
+
+/// An engine failure that can be a refusal over conflicts an earlier
+/// operation left in the index (#0725) — exit class 8 like a real stop, but
+/// nothing was touched and nothing of this command's is in progress. The app
+/// asks this to tell "finish or abort what is in progress" from "git stopped
+/// on a conflict" without pattern-matching every error enum.
+public protocol ConflictRefusalCarrying: Error {
+    /// True when the error refused over an index that already held conflicts.
+    var isIndexAlreadyConflicted: Bool { get }
+}

@@ -403,18 +403,20 @@ private func fullSnapshot(_ repo: FixtureRepository) throws -> String {
     let revertThrown = #expect(throws: ReplayError.self) {
         _ = try Replay.revert(commit: "HEAD", at: repo.url.path, extraEnvironment: hermetic)
     }
-    guard case let .blockedOnConflicts(revertFiles) = try #require(revertThrown) else {
-        Issue.record("expected .blockedOnConflicts for revert, got \(String(describing: revertThrown))")
+    guard case let .indexAlreadyConflicted(revertFiles, operation) = try #require(revertThrown) else {
+        Issue.record("expected .indexAlreadyConflicted for revert, got \(String(describing: revertThrown))")
         return
     }
     #expect(!revertFiles.isEmpty, "the refusal names the unmerged paths")
+    #expect(operation == "merge", "the fixture's conflicts come from `merge --no-commit` (#0725)")
+    #expect(try #require(revertThrown).exitClass == .blockedOnConflicts, "still exit 8")
 
     let pickThrown = #expect(throws: ReplayError.self) {
         _ = try Replay.cherryPick(commit: "HEAD", at: repo.url.path, extraEnvironment: hermetic)
     }
     guard let pickError = try #require(pickThrown),
-          case .blockedOnConflicts = pickError else {
-        Issue.record("expected .blockedOnConflicts for cherry-pick, got \(String(describing: pickThrown))")
+          case .indexAlreadyConflicted = pickError else {
+        Issue.record("expected .indexAlreadyConflicted for cherry-pick, got \(String(describing: pickThrown))")
         return
     }
 
