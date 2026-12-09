@@ -117,6 +117,59 @@ struct CommitLogTests {
         #expect(entries.first?.signatureStatus == .bad)
     }
 
+    /// #0726: a commit message over the 64 KB pipe buffer makes git's
+    /// SIGPIPE on the SSH verifier's stdin deterministic (measured 10 of 10
+    /// without `SSHVerifyDrain`), and it used to fail the whole log.
+    private func oversizedBadSSHCommit(in repo: FixtureRepository) throws -> String {
+        let tree = try repo.revParse("HEAD^{tree}")
+        let ident = "Fixture <fixture@example.invalid> 1700000000 +0000"
+        let object = """
+        tree \(tree)
+        author \(ident)
+        committer \(ident)
+        gpgsig -----BEGIN SSH SIGNATURE-----
+         U1NIU0lHTAAAAAWZha2VmYWtlZmFrZQ==
+         -----END SSH SIGNATURE-----
+
+        \(String(repeating: "x", count: 200_000))
+        """ + "\n"
+        let sha = try git.run(
+            ["hash-object", "-t", "commit", "-w", "--stdin", "--literally"],
+            workingDirectory: repo.url.path,
+            standardInput: Data(object.utf8)
+        ).lines[0]
+        try repo.writeUntracked(["allowed_signers": ""])
+        try git.run(
+            ["config", "gpg.ssh.allowedSignersFile",
+             repo.url.appendingPathComponent("allowed_signers").path],
+            workingDirectory: repo.url.path
+        )
+        return sha
+    }
+
+    @Test(arguments: FixtureRepository.RefFormat.supported())
+    func oversizedBadSSHSignatureDoesNotFailTheLog(format: FixtureRepository.RefFormat) throws {
+        var repo = try FixtureRepository(refFormat: format)
+        defer { repo.destroy() }
+        try repo.build([FixtureRepository.Commit("a")])
+        let sha = try oversizedBadSSHCommit(in: repo)
+
+        let entries = try CommitLog.run(path: repo.url.path, rangeArguments: ["-1", sha])
+        #expect(entries.count == 1)
+        #expect(entries.first?.signatureStatus == .bad)
+    }
+
+    @Test func oversizedBadSSHSignatureDoesNotFailTheAsyncLog() async throws {
+        var repo = try FixtureRepository()
+        defer { repo.destroy() }
+        try repo.build([FixtureRepository.Commit("a")])
+        let sha = try oversizedBadSSHCommit(in: repo)
+
+        let entries = try await CommitLog.run(path: repo.url.path, rangeArguments: ["-1", sha])
+        #expect(entries.count == 1)
+        #expect(entries.first?.signatureStatus == .bad)
+    }
+
     // MARK: - Author field (end-to-end, through CommitLog.run)
 
     @Test func runParsesAuthorDistinctFromCommitter() throws {

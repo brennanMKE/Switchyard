@@ -92,10 +92,15 @@ public struct SignatureVerification: Equatable, Sendable {
         git: GitProcess = GitProcess(),
         extraEnvironment: [String: String] = [:]
     ) throws -> SignatureVerification {
+        // Through the drain shim, so an SSH signature the verifier rejects
+        // without reading the payload cannot SIGPIPE git (#0726).
+        let drain = SSHVerifyDrain.invocation(configuredProgram: SSHVerifyDrain.configuredProgram(
+            in: workingDirectory, git: git, extraEnvironment: extraEnvironment))
         let logOutput = try git.run(
-            ["log", "-1", "--format=%G?\u{01}%GS\u{01}%GK", "--no-show-signature", revision, "--"],
+            drain.arguments
+                + ["log", "-1", "--format=%G?\u{01}%GS\u{01}%GK", "--no-show-signature", revision, "--"],
             workingDirectory: workingDirectory,
-            extraEnvironment: extraEnvironment
+            extraEnvironment: extraEnvironment.merging(drain.environment) { _, shim in shim }
         )
         let fields = (logOutput.lines.first ?? "")
             .split(separator: "\u{01}", omittingEmptySubsequences: false)

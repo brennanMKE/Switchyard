@@ -181,7 +181,15 @@ public enum CommitLog {
     /// Run `git log`, decode its structured output and return a sequence of
     /// `CommitLogEntry`. Exceptions are propagated.
     public static func run(path: String, rangeArguments: [String], options: CommitLogOptions = [], git: GitProcess = GitProcess()) throws -> [CommitLogEntry] {
-        let output = try git.run(arguments(rangeArguments: rangeArguments), workingDirectory: path)
+        // `%G?` runs the SSH verifier; route it through the drain shim so a
+        // signature the verifier rejects unread cannot SIGPIPE git (#0726).
+        let drain = SSHVerifyDrain.invocation(configuredProgram: SSHVerifyDrain.configuredProgram(
+            in: path, git: git, extraEnvironment: [:]))
+        let output = try git.run(
+            drain.arguments + arguments(rangeArguments: rangeArguments),
+            workingDirectory: path,
+            extraEnvironment: drain.environment
+        )
         let entries = parse(output: output.text, options: options)
 
         // `agentOnly` is applied once, inside `parse`'s loop (see the comment
@@ -204,7 +212,13 @@ public enum CommitLog {
     /// the pool thread is released while git runs. Same arguments (shared
     /// `arguments(rangeArguments:)`), same parser, same result.
     public static func run(path: String, rangeArguments: [String], options: CommitLogOptions = [], git: GitProcess = GitProcess()) async throws -> [CommitLogEntry] {
-        let output = try await git.run(arguments(rangeArguments: rangeArguments), workingDirectory: path)
+        let drain = SSHVerifyDrain.invocation(configuredProgram: await SSHVerifyDrain.configuredProgram(
+            in: path, git: git, extraEnvironment: [:]))
+        let output = try await git.run(
+            drain.arguments + arguments(rangeArguments: rangeArguments),
+            workingDirectory: path,
+            extraEnvironment: drain.environment
+        )
         let entries = parse(output: output.text, options: options)
         return entries
     }
