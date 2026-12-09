@@ -56,9 +56,19 @@ public final class AppConnection: @unchecked Sendable {
         launchTimeout: Duration = .seconds(10),
         exportedClient: (any WatchClientProtocol)? = nil
     ) async throws -> AppConnection {
-        try await connect(
-            broker: BrokerConnection(),
-            launchIfNeeded: launchIfNeeded,
+        // #0729: `SWITCHYARD_BROKER_SERVICE_NAME` points the CLI at another
+        // Mach service and never launches the app — the app registers only
+        // the real name, so launching it cannot satisfy an override. The
+        // binary tests set it to a name that cannot exist, so a command that
+        // reaches this path exits 2 instead of reaching (or launching) the
+        // Switchyard.app on the machine running `swift test`.
+        let override = ProcessInfo.processInfo.environment[ServiceNames.brokerServiceOverrideVariable]
+            .flatMap { $0.isEmpty ? nil : $0 }
+        let serviceName = override ?? ServiceNames.machServiceName
+        return try await connect(
+            broker: BrokerConnection(machServiceName: serviceName),
+            reconnectBroker: { BrokerConnection(machServiceName: serviceName) },
+            launchIfNeeded: launchIfNeeded && override == nil,
             requireApp: requireApp,
             launchTimeout: launchTimeout,
             exportedClient: exportedClient)

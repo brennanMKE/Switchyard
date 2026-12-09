@@ -31,6 +31,13 @@ public enum ServiceNames {
     /// exists at all.
     public static let machServiceName = "co.sstools.Switchyard.broker"
 
+    /// Environment variable that points the CLI at a different broker Mach
+    /// service name, and stops it launching the app (#0729). Unset in normal
+    /// use. The binary tests set it to a name that cannot exist, so an
+    /// app-backed command exits 2 `broker_unreachable` instead of reaching or
+    /// launching the real app on the machine running `swift test`.
+    public static let brokerServiceOverrideVariable = "SWITCHYARD_BROKER_SERVICE_NAME"
+
     /// Filename of the launch agent's plist inside
     /// `Contents/Library/LaunchAgents/`.
     public static let agentPlistName = "co.sstools.Switchyard.broker.plist"
