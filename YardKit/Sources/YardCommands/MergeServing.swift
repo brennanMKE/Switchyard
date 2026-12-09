@@ -138,6 +138,12 @@ func runMerge(
         return engineFailure(error)
     } catch let error as MergeError {
         switch error {
+        case .indexAlreadyConflicted:
+            // #0725: refused before anything was touched — the conflicts
+            // belong to an earlier operation, never to a stop of ours.
+            let fail = EnvelopeFail(code: .blockedOnConflicts, message: String(describing: error))
+            let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
+            return (stdout: encodeJSON(fail), stderr: human, exitCode: .blockedOnConflicts)
         case let .blockedOnConflicts(files):
             let message = "merge blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")

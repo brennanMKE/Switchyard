@@ -25,7 +25,7 @@ extension Rewrite {
     /// `JournalCheckpoint.around(operation: "fixup")` — one undo step.
     ///
     /// - Throws: `RewriteError.unknownCommit` when `commit` does not resolve;
-    ///   `.blockedOnConflicts` when the index holds unmerged entries;
+    ///   `.indexAlreadyConflicted` when the index holds unmerged entries;
     ///   `.commitNotOnRef` when `commit` is not an ancestor of the ref `HEAD`
     ///   names; `.rootRewriteRefused` when `commit` is a root commit (there
     ///   is no parent); `.foldMergeRefused` when `commit` is a merge (the

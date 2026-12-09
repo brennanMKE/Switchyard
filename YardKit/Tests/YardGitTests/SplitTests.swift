@@ -357,11 +357,13 @@ private extension SplitError {
             commit: "HEAD", hunkID: "0123456789ab", at: repo.url.path,
             extraEnvironment: hermetic)
     }
-    guard case let .blockedOnConflicts(files) = try #require(thrown) else {
-        Issue.record("expected .blockedOnConflicts, got \(String(describing: thrown))")
+    guard case let .indexAlreadyConflicted(files, operation) = try #require(thrown) else {
+        Issue.record("expected .indexAlreadyConflicted, got \(String(describing: thrown))")
         return
     }
     #expect(!files.isEmpty, "the refusal names the unmerged paths")
+    #expect(operation == "merge", "the fixture's conflicts come from `merge --no-commit` (#0725)")
+    #expect(try #require(thrown).exitClass == .blockedOnConflicts, "still exit 8")
     #expect(try repo.revParse("HEAD") == before, "nothing was created or moved")
     #expect(!pickInProgress(in: repo), "the refusal precedes any replay")
 }
