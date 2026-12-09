@@ -89,7 +89,7 @@ public struct Merge: Equatable, Sendable {
     ///     ancestor (`--allow-unrelated-histories`). Refused unless stated —
     ///     an unrelated merge is almost always the wrong branch name.
     /// - Throws: `MergeError.unknownBranch` when `branch` does not resolve
-    ///   to a commit; `.blockedOnConflicts` when the index already holds
+    ///   to a commit; `.indexAlreadyConflicted` when the index already holds
     ///   unmerged entries (refused before anything is touched) or the merge
     ///   itself conflicted (left in progress, resumable, `MERGE_HEAD`
     ///   present); `.alreadyUpToDate` when the target is already reachable
@@ -210,7 +210,8 @@ private extension Merge {
     ) throws {
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw MergeError.blockedOnConflicts(files: conflicts)
+            throw MergeError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
     }
 
@@ -355,10 +356,14 @@ public enum MergeError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The two histories share no common ancestor and `allowUnrelated` was
     /// not stated. Raised before anything is touched.
     case unrelatedHistories(branch: String)
-    /// Either the index already held unmerged entries (refused before
-    /// anything was touched), or the merge itself conflicted — in the merge
-    /// case `MERGE_HEAD` is present and the state is resumable, and `files`
-    /// names the conflicted paths.
+    /// The merge itself conflicted: `MERGE_HEAD` is present, the state is
+    /// resumable, and `files` names the conflicted paths.
+    /// The index already held unmerged entries from an earlier operation, so
+    /// this command refused before anything was touched (#0725). `operation`
+    /// names the git operation those conflicts belong to
+    /// (`inProgressOperation`), nil when none is in progress. Exit class 8,
+    /// like a stop — but nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
     case blockedOnConflicts(files: [ConflictedFile])
     /// A signature was attempted and could not be produced. The merge is
     /// aborted before this is raised — a signing failure is never resumable.
@@ -373,6 +378,8 @@ public enum MergeError: Error, Equatable, Sendable, CustomStringConvertible {
         case let .unrelatedHistories(branch):
             "refusing to merge unrelated histories: '\(branch)' and HEAD share no common "
                 + "ancestor — pass --allow-unrelated to state the intent; nothing was touched"
+        case let .indexAlreadyConflicted(files, operation):
+            indexAlreadyConflictedMessage(command: "merge", files: files, operation: operation)
         case let .blockedOnConflicts(files):
             "merge blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -389,8 +396,14 @@ extension MergeError: ExitClassCarrying {
         switch self {
         case .unknownBranch, .alreadyUpToDate, .unrelatedHistories:
             .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+
+extension MergeError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }

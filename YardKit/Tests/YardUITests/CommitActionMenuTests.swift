@@ -524,6 +524,42 @@ private func state(_ action: CommitAction, in states: [CommitActionState]) throw
     #expect(fixup.title == "Couldn’t Fixup Commit")
 }
 
+/// #0725: a refusal over an earlier operation's conflicts changed nothing,
+/// so the app never says git stopped — only a stop of the action's own does.
+@Test func aConflictRefusalIsToldApartFromAConflictStop() {
+    let stopSentence =
+        "Git stopped on a conflict. Resolve the conflicted files, then continue the operation in git."
+    let refusalSentence =
+        "Nothing was changed. Finish or abort the operation already in progress in git, then try again."
+    let conflict = ConflictedFile(path: "f.txt", pathBytes: Array("f.txt".utf8),
+                                  kind: .bothModified, base: nil, ours: nil, theirs: nil)
+    let refusals: [(CommitAction, any Error)] = [
+        (CommitAction.editMessage, RewriteError.indexAlreadyConflicted(files: [conflict], operation: "merge")),
+        (CommitAction.split,
+         SplitError.indexAlreadyConflicted(files: [conflict], operation: "merge")),
+        (CommitAction.squashIntoParent,
+         SquashError.indexAlreadyConflicted(files: [conflict], operation: "merge")),
+        (CommitAction.revert, ReplayError.indexAlreadyConflicted(files: [conflict], operation: "merge")),
+        (CommitAction.merge, MergeError.indexAlreadyConflicted(files: [conflict], operation: nil)),
+    ]
+    for (action, error) in refusals {
+        let failure = CommitActionFailure.make(for: action, error: error)
+        #expect(failure.message.hasSuffix(refusalSentence), "\(failure.message)")
+        #expect(!failure.message.contains("Git stopped"), "\(failure.message)")
+    }
+    let stops: [(CommitAction, any Error)] = [
+        (CommitAction.editMessage, RewriteError.blockedOnConflicts(files: [conflict])),
+        (CommitAction.split,
+         SplitError.blockedOnConflicts(files: [conflict])),
+        (CommitAction.merge, MergeError.blockedOnConflicts(files: [conflict])),
+    ]
+    for (action, error) in stops {
+        let failure = CommitActionFailure.make(for: action, error: error)
+        #expect(failure.message.hasSuffix(stopSentence), "\(failure.message)")
+        #expect(!failure.message.contains("Nothing was changed"), "\(failure.message)")
+    }
+}
+
 // MARK: - Menu bar fallback
 
 @Test func allDisabledCoversEveryActionWithOneReason() {

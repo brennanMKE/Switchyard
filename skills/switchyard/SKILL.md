@@ -96,7 +96,7 @@ Each rewrite is recorded in the app's journal, so the human can undo it. `reword
 
 ### When a command exits 8
 
-Exit 8 (`blocked_on_conflicts`) means the operation stopped with conflicts and is left in progress. Do not start another rewrite. Either list them and resolve the files yourself:
+Exit 8 (`blocked_on_conflicts`) means the operation stopped with conflicts and is left in progress — or, when the message says `refused: the index already holds conflicts`, that an earlier operation's conflicts were already there and nothing was touched; the message names that operation. Do not start another rewrite. Either list them and resolve the files yourself:
 
 ```sh
 switchyard conflicts

@@ -101,6 +101,14 @@ func runReplay(
         return engineFailure(error)
     } catch let error as ReplayError {
         switch error {
+        case let .indexAlreadyConflicted(files, operation):
+            // #0725: refused before anything was touched — the conflicts
+            // belong to an earlier operation; named by the subcommand run.
+            let message = indexAlreadyConflictedMessage(
+                command: subcommand, files: files, operation: operation)
+            let fail = EnvelopeFail(code: .blockedOnConflicts, message: message)
+            let human = "[error] \(fail.error.code.rawValue): \(fail.error.message)\n"
+            return (stdout: encodeJSON(fail), stderr: human, exitCode: .blockedOnConflicts)
         case let .blockedOnConflicts(files):
             let message = "\(subcommand) blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")

@@ -99,7 +99,7 @@ public struct Rewrite: Equatable, Sendable {
     /// too: `commit-tree` carries every original parent, so nothing is lost.
     ///
     /// - Throws: `RewriteError.unknownCommit` when `commit` does not
-    ///   resolve; `.blockedOnConflicts` when the index already holds
+    ///   resolve; `.indexAlreadyConflicted` when the index already holds
     ///   unmerged entries (refused before anything is touched) or the
     ///   descendant replay conflicted (the pick is left in progress,
     ///   resumable); `.commitNotOnRef` when `commit` is not on the ref
@@ -1005,11 +1005,7 @@ public enum RewriteError: Error, Equatable, Sendable, CustomStringConvertible {
             "cannot set the tip to \(target): it is not on any local branch — "
                 + "only a commit a local branch names can become the tip"
         case let .indexAlreadyConflicted(files, operation):
-            "rewrite refused: the index already holds conflicts in "
-                + files.map(\.path).joined(separator: ", ")
-                + (operation.map { " from the \($0) in progress" } ?? "")
-                + " — nothing was touched; finish or abort "
-                + (operation.map { "the \($0)" } ?? "the conflict resolution") + " first"
+            indexAlreadyConflictedMessage(command: "rewrite", files: files, operation: operation)
         case let .blockedOnConflicts(files):
             "rewrite blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -1031,5 +1027,11 @@ extension RewriteError: ExitClassCarrying {
         case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+
+extension RewriteError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }

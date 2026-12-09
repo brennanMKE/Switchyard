@@ -60,7 +60,7 @@ public struct Replay: Equatable, Sendable {
     /// message, never an editor.
     ///
     /// - Throws: `ReplayError.unknownCommit` when `commit` does not resolve;
-    ///   `.blockedOnConflicts` when the index already holds unmerged entries
+    ///   `.indexAlreadyConflicted` when the index already holds unmerged entries
     ///   (refused before anything is touched) or the inverse change could
     ///   not apply cleanly (the revert is left in progress, resumable);
     ///   `.mergeRevertRefused` when `commit` is a merge; `.signingFailed`
@@ -216,7 +216,8 @@ private extension Replay {
     ) throws {
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw ReplayError.blockedOnConflicts(files: conflicts)
+            throw ReplayError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
     }
 }
@@ -391,10 +392,14 @@ public enum ReplayError: Error, Equatable, Sendable, CustomStringConvertible {
     /// on the branch, and replaying it would duplicate it. Raised before
     /// anything is touched.
     case alreadyReachable(commit: String)
-    /// Either the index already held unmerged entries (refused before
-    /// anything was touched), or the replay conflicted — in the replay case
-    /// the operation is left in progress, resumable with git's own state,
-    /// and `files` names the conflicted paths.
+    /// The replay conflicted: the operation is left in progress, resumable
+    /// with git's own state, and `files` names the conflicted paths.
+    /// The index already held unmerged entries from an earlier operation, so
+    /// this command refused before anything was touched (#0725). `operation`
+    /// names the git operation those conflicts belong to
+    /// (`inProgressOperation`), nil when none is in progress. Exit class 8,
+    /// like a stop — but nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
     case blockedOnConflicts(files: [ConflictedFile])
     /// A signature was attempted and could not be produced.
     case signingFailed(reason: String)
@@ -409,6 +414,8 @@ public enum ReplayError: Error, Equatable, Sendable, CustomStringConvertible {
         case let .alreadyReachable(commit):
             "cherry-picking \(commit) is refused: it is already reachable from HEAD — "
                 + "its change is on the branch, and replaying it would duplicate it"
+        case let .indexAlreadyConflicted(files, operation):
+            indexAlreadyConflictedMessage(command: "replay", files: files, operation: operation)
         case let .blockedOnConflicts(files):
             "replay blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -425,8 +432,14 @@ extension ReplayError: ExitClassCarrying {
         switch self {
         case .unknownCommit, .mergeRevertRefused, .alreadyReachable:
             .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+
+extension ReplayError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }

@@ -146,7 +146,7 @@ public struct Absorb: Equatable, Sendable {
     ///   every invocation. Tests use it to neutralize global and system
     ///   config scope; production callers leave it empty.
     /// - Throws: `AbsorbError.nothingStaged` when the index has nothing
-    ///   staged; `.blockedOnConflicts` when the index already holds unmerged
+    ///   staged; `.indexAlreadyConflicted` when the index already holds unmerged
     ///   entries (refused before anything is touched — proceeding would
     ///   silently drop the staged conflict resolution — or when the
     ///   autosquash rebase cannot apply cleanly, which leaves the rebase in
@@ -178,7 +178,8 @@ public struct Absorb: Equatable, Sendable {
         //    unresolved conflicts" contract guide §6 code 8 exists for.
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw AbsorbError.blockedOnConflicts(files: conflicts)
+            throw AbsorbError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
 
         // 3. Split the staged diff into per-file hunks and classify each.
@@ -598,11 +599,14 @@ extension Absorb {
 public enum AbsorbError: Error, Equatable, Sendable, CustomStringConvertible {
     /// The index has nothing staged to distribute.
     case nothingStaged
-    /// Either the index already held unmerged entries (refused before
-    /// anything was touched — proceeding would silently drop the staged
-    /// conflict resolution), or the autosquash rebase could not apply
-    /// cleanly. In the rebase case the rebase is left in progress,
-    /// resumable, and `files` names the conflicted paths.
+    /// The autosquash rebase could not apply cleanly: the rebase is left in
+    /// progress, resumable, and `files` names the conflicted paths.
+    /// The index already held unmerged entries from an earlier operation, so
+    /// this command refused before anything was touched (#0725). `operation`
+    /// names the git operation those conflicts belong to
+    /// (`inProgressOperation`), nil when none is in progress. Exit class 8,
+    /// like a stop — but nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
     case blockedOnConflicts(files: [ConflictedFile])
     /// A signature was attempted and could not be produced. No rebase is
     /// left in progress.
@@ -612,6 +616,8 @@ public enum AbsorbError: Error, Equatable, Sendable, CustomStringConvertible {
         switch self {
         case .nothingStaged:
             "nothing staged to absorb"
+        case let .indexAlreadyConflicted(files, operation):
+            indexAlreadyConflictedMessage(command: "absorb", files: files, operation: operation)
         case let .blockedOnConflicts(files):
             "absorb blocked on conflicts in "
                 + files.map(\.path).joined(separator: ", ")
@@ -627,8 +633,14 @@ extension AbsorbError: ExitClassCarrying {
     public var exitClass: ExitClass {
         switch self {
         case .nothingStaged: .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted, .blockedOnConflicts: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+
+extension AbsorbError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }

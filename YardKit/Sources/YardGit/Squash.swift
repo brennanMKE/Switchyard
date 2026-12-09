@@ -58,7 +58,7 @@ public enum Squash {
     ///   ignores `commit.gpgsign`, so the resolved intent is spelled on it
     ///   explicitly: `.config` reads `commit.gpgsign` and forwards the
     ///   answer as `--gpg-sign`/`--no-gpg-sign`.
-    /// - Throws: `SquashError.blockedOnConflicts` when the index already
+    /// - Throws: `SquashError.indexAlreadyConflicted` when the index already
     ///   holds unmerged entries (refused before anything is touched);
     ///   `.headIsRoot` when `HEAD` has no parent to fold into;
     ///   `.parentIsRoot` when `HEAD`'s parent is the root commit (the fold
@@ -78,7 +78,8 @@ public enum Squash {
         //    the same contract Rewrite refuses under, in the same place.
         let conflicts = try conflictedFiles(at: path, git: git)
         guard conflicts.isEmpty else {
-            throw SquashError.blockedOnConflicts(files: conflicts)
+            throw SquashError.indexAlreadyConflicted(
+                files: conflicts, operation: try inProgressOperation(at: path, git: git))
         }
 
         // 2. Resolve HEAD: the branch it names, or HEAD itself when detached —
@@ -171,9 +172,12 @@ public enum SquashError: Error, Equatable, Sendable, CustomStringConvertible {
     case mergeRefused(commit: String)
     /// The combined message is empty after trimming.
     case emptyMessage
-    /// The index already holds unmerged entries, refused before anything was
-    /// touched; `files` names the conflicted paths.
-    case blockedOnConflicts(files: [ConflictedFile])
+    /// The index already held unmerged entries from an earlier operation, so
+    /// this command refused before anything was touched (#0725). `operation`
+    /// names the git operation those conflicts belong to
+    /// (`inProgressOperation`), nil when none is in progress. Exit class 8,
+    /// like a stop — but nothing of this command's is left in progress.
+    case indexAlreadyConflicted(files: [ConflictedFile], operation: String?)
     /// A signature was attempted and could not be produced.
     case signingFailed(reason: String)
 
@@ -189,9 +193,8 @@ public enum SquashError: Error, Equatable, Sendable, CustomStringConvertible {
                 + "lose its second parent's line of history"
         case .emptyMessage:
             "nothing to do — the message is empty"
-        case let .blockedOnConflicts(files):
-            "squash blocked on conflicts in "
-                + files.map(\.path).joined(separator: ", ")
+        case let .indexAlreadyConflicted(files, operation):
+            indexAlreadyConflictedMessage(command: "squash", files: files, operation: operation)
         case let .signingFailed(reason):
             "signing failed: \(reason)"
         }
@@ -205,8 +208,13 @@ extension SquashError: ExitClassCarrying {
         switch self {
         case .headIsRoot, .parentIsRoot, .mergeRefused, .emptyMessage:
             .repositoryError
-        case .blockedOnConflicts: .blockedOnConflicts
+        case .indexAlreadyConflicted: .blockedOnConflicts
         case .signingFailed: .signingFailed
         }
+    }
+}
+extension SquashError: ConflictRefusalCarrying {
+    public var isIndexAlreadyConflicted: Bool {
+        if case .indexAlreadyConflicted = self { true } else { false }
     }
 }
