@@ -916,6 +916,13 @@ log "Selected ${#selected} class(es)$( (( want_launch )) && print -n ' plus the 
 if (( ${#selected} > 0 || want_launch )); then
   start_guest
   if (( ${#selected} > 0 )) && build_for_testing; then
+    # #0678: UITEST_GIT_PROFILE=1 -- per-invocation git cost in this guest,
+    # then a trace2 perf record of every git the run starts, pulled back to
+    # $RESULTS_DIR/git-profile/. Diagnostics only; off by default.
+    if [[ "${UITEST_GIT_PROFILE:-0}" == 1 ]]; then
+      log "Git profile (UITEST_GIT_PROFILE=1): per-call cost, then trace2 for the run"
+      tart exec "$CLONE" /bin/zsh -lc "zsh $GUEST_HELPER git-profile $GUEST_FIXTURE $GUEST_RESULTS/git-profile"
+    fi
     batch_index=0
     for step in ${(f)"$(uitest_plan "${UITEST_BATCH_SIZE:-20}" "${selected[@]}")"}; do
       if [[ "$step" == per-class\ * ]]; then
@@ -925,6 +932,11 @@ if (( ${#selected} > 0 || want_launch )); then
         run_batch "batch-$(printf %02d $batch_index)" ${=step#batch }
       fi
     done
+  fi
+  if [[ "${UITEST_GIT_PROFILE:-0}" == 1 ]] && (( ${#selected} > 0 )); then
+    mkdir -p "$RESULTS_DIR/git-profile"
+    tart exec "$CLONE" /bin/zsh -lc "git config --global --unset trace2.perfTarget; tar -C $GUEST_RESULTS/git-profile -cf - ." | tar -x -C "$RESULTS_DIR/git-profile" || true
+    log "Git profile: $(ls "$RESULTS_DIR/git-profile" | wc -l | tr -d ' ') trace file(s) in $RESULTS_DIR/git-profile/"
   fi
   (( want_launch )) && run_launch_smoke
   log "Boots: $BOOTS, all of one clone ($CLONE)"
