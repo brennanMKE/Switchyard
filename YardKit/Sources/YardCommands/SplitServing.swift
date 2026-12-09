@@ -10,10 +10,13 @@ import YardKit
 private struct SplitPayloadSummary: Encodable, Sendable {
     let first: String
     let second: String
+    /// The journal entry with the split's old→new mapping, for
+    /// `rewrite-diff` (#0727); absent when nil.
+    let entryID: JournalEntryID?
 
     /// The stable wire keys, identical to the stored-member names.
     private enum CodingKeys: String, CodingKey {
-        case first, second
+        case first, second, entryID
     }
 }
 
@@ -122,7 +125,8 @@ func runSplit(
             signing: signing,
             at: workingDirectory
         )
-        let summary = SplitPayloadSummary(first: result.first, second: result.second)
+        let summary = SplitPayloadSummary(
+            first: result.first, second: result.second, entryID: result.entryID)
         return (stdout: encodeJSON(Envelope(result: EncodableResult(summary))) + "\n",
                 stderr: "", exitCode: .success)
     } catch let error as WorktreeContext.Error {

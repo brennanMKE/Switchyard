@@ -142,7 +142,8 @@ nonisolated enum SkillProse {
         ```
 
         Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, \
-        `reorder` and `rebase-onto` return the journal entry as `entryID`; \
+        `reorder`, `rebase-onto`, `split`, `absorb` and `commit --amend` return the journal entry \
+        as `entryID`; \
         `switchyard rewrite-diff <entryID>` then shows what the rewrite changed, commit by commit. \
         `absorb --dry-run` reports where staged hunks would go without touching anything; run it \
         before `absorb`.

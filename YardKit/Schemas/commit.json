@@ -55,7 +55,7 @@
   "exitCodes" : [
     {
       "code" : 0,
-      "meaning" : "The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend."
+      "meaning" : "The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. With --amend it also carries entryID, the journal entry the amend was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
     },
     {
       "code" : 1,

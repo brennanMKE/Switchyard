@@ -128,9 +128,15 @@ public struct Absorb: Equatable, Sendable {
     /// commit's changes — absorbed into the tip itself).
     public let head: String?
 
-    public init(plan: AbsorbPlan, head: String?) {
+    /// The journal entry the absorb was recorded under, with its old→new
+    /// mapping — the id `rewrite-diff` takes (#0727). `nil` when nothing
+    /// was rewritten (no entry was written).
+    public let entryID: JournalEntryID?
+
+    public init(plan: AbsorbPlan, head: String?, entryID: JournalEntryID? = nil) {
         self.plan = plan
         self.head = head
+        self.entryID = entryID
     }
 
     /// Plans and, unless `dryRun`, executes the distribution.
@@ -370,6 +376,11 @@ extension Absorb {
     ) throws -> Absorb {
         let context = try WorktreeContext.resolve(path: path, git: git)
         let indexSnapshot = try IndexSnapshot.capture(in: context, git: git)
+        // The pre-absorb tip, read before any fixup! commit exists — the old
+        // side of the mapping recorded below (#0727).
+        let oldHead = try git.run(
+            ["rev-parse", "HEAD"], workingDirectory: path, extraEnvironment: extraEnvironment
+        ).lines.first ?? ""
 
         // The fixup commits are built hunk-by-hunk on a clean index: reset
         // to HEAD, apply one target's hunks, commit --fixup. What is left
@@ -414,7 +425,40 @@ extension Absorb {
         let head = try git.run(
             ["rev-parse", "HEAD"], workingDirectory: path, extraEnvironment: extraEnvironment
         ).lines.first ?? ""
-        return Absorb(plan: plan, head: head)
+        recordOwnMapping(
+            lowestTarget: targets.first!, oldHead: oldHead, newHead: head,
+            at: path, git: git, extraEnvironment: extraEnvironment)
+        return Absorb(plan: plan, head: head, entryID: git.journalEntryID)
+    }
+
+    /// Attaches absorb's old→new mapping to its journal entry (#0727). The
+    /// autosquash rebase replays every commit from the lowest target up, and
+    /// folds each fixup! commit into its target — so the pre-absorb commits
+    /// above the rebase base (`oldHead` was read before any fixup! commit
+    /// existed) pair positionally with the rebased ones. A count mismatch —
+    /// a merge the rebase linearized, a pick that emptied and was dropped —
+    /// attaches nothing rather than a mis-paired mapping.
+    private static func recordOwnMapping(
+        lowestTarget: String,
+        oldHead: String,
+        newHead: String,
+        at path: String,
+        git: GitProcess,
+        extraEnvironment: [String: String]
+    ) {
+        // The rebase base: `lowestTarget^`, or the whole history when the
+        // lowest target is the root (`rebase --root`).
+        let hasParent = (try? git.capture(
+            ["rev-parse", "--verify", "--quiet", "\(lowestTarget)^"],
+            workingDirectory: path, extraEnvironment: extraEnvironment))?.exitCode == 0
+        let prefix = hasParent ? "\(lowestTarget)^.." : ""
+        guard let old = OwnRewriteMapping.commits(
+                  prefix + oldHead, at: path, git: git, extraEnvironment: extraEnvironment),
+              let new = OwnRewriteMapping.commits(
+                  prefix + newHead, at: path, git: git, extraEnvironment: extraEnvironment),
+              let pairs = OwnRewriteMapping.positionalPairs(old: old, new: new)
+        else { return }
+        OwnRewriteMapping.attach(pairs, source: "absorb", at: path, git: git)
     }
 
     /// One `git commit --fixup=<target>`, signing per intent — the measured

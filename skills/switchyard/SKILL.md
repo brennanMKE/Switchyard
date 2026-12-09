@@ -92,7 +92,7 @@ switchyard split HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
 switchyard absorb --dry-run
 ```
 
-Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, `reorder` and `rebase-onto` return the journal entry as `entryID`; `switchyard rewrite-diff <entryID>` then shows what the rewrite changed, commit by commit. `absorb --dry-run` reports where staged hunks would go without touching anything; run it before `absorb`.
+Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, `reorder`, `rebase-onto`, `split`, `absorb` and `commit --amend` return the journal entry as `entryID`; `switchyard rewrite-diff <entryID>` then shows what the rewrite changed, commit by commit. `absorb --dry-run` reports where staged hunks would go without touching anything; run it before `absorb`.
 
 ### When a command exits 8
 
@@ -312,7 +312,7 @@ Usage: `switchyard absorb [--dry-run]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. |
+| 0 | The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. When hunks were absorbed it also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — an unknown or duplicated flag. The only accepted form is an optional --dry-run. |
 | 4 | The absorb could not be completed for a reason the other codes do not name — a signing failure among them. |
 | 6 | The working directory is not inside a git repository. Nothing was touched. |
@@ -333,7 +333,7 @@ Usage: `switchyard split <commit> <hunkID> [--first <message>] [--second <messag
 
 | Exit | Meaning |
 |---|---|
-| 0 | The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. |
+| 0 | The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign. |
 | 4 | The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them. |
 | 6 | The working directory is not inside a git repository. Nothing was touched. |
@@ -468,9 +468,9 @@ Usage: `switchyard rewrite-diff <journal-entry-id>`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The diff computed for an entry id that reword, drop, reorder or rebase-onto returned as entryID (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched. |
+| 0 | The diff computed for an entry id that reword, drop, reorder, rebase-onto, split, absorb or commit --amend returned as entryID (the app's squash and fixup record one too) (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched. |
 | 1 | Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags. |
-| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (split, squash, absorb and commit --amend record none yet), or git range-diff failed or its output did not parse. |
+| 4 | The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (an operation that rewrote nothing, or one whose replay could not be paired), or git range-diff failed or its output did not parse. |
 | 6 | The working directory is not inside a git repository. Nothing was touched. |
 
 ### `switchyard rerere`
@@ -690,7 +690,7 @@ Usage: `switchyard commit [--message <message>] [--amend] [--sign | --no-sign]`
 
 | Exit | Meaning |
 |---|---|
-| 0 | The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. |
+| 0 | The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. With --amend it also carries entryID, the journal entry the amend was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff. |
 | 1 | Invalid arguments — no --message without --amend, a positional argument, a duplicated or value-missing flag, an unknown flag, or both --sign and --no-sign. |
 | 4 | The request failed for a reason the other codes do not name. |
 | 6 | Not a repository; git refused the commit (nothing staged, a hook exited non-zero, unresolved conflicts, an empty message); or --amend was refused (no commits yet, or HEAD is already on a remote-tracking branch). |

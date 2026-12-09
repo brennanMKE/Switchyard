@@ -150,7 +150,13 @@ public enum Squash {
             try Rewrite.moveRef(
                 refName: head.refName, from: head.tip, to: foldedOid,
                 at: path, git: scoped, extraEnvironment: extraEnvironment)
-            return Rewrite.Result(head: foldedOid)
+            // Two old commits, one new (#0727): the parent and HEAD both
+            // became the folded commit.
+            OwnRewriteMapping.attach(
+                [PostRewrite.Rewrite(oldOid: parent, newOid: foldedOid),
+                 PostRewrite.Rewrite(oldOid: head.tip, newOid: foldedOid)],
+                source: "squash", at: path, git: scoped)
+            return Rewrite.Result(head: foldedOid, entryID: scoped.journalEntryID)
         }
     }
 }

@@ -15,12 +15,15 @@ struct AbsorbPayload: Encodable, Sendable {
     let head: String?
     let absorbed: Int
     let leftStaged: Int
+    /// The journal entry with the absorb's old→new mapping, for
+    /// `rewrite-diff` (#0727).
+    var entryID: JournalEntryID? = nil
 
-    /// The stable wire keys. `head` is absent when nil — a plan that touched
-    /// nothing has no rewritten HEAD to report, and JSON `null` would invite
-    /// an unwrapped read.
+    /// The stable wire keys. `head` and `entryID` are absent when nil — a
+    /// plan that touched nothing has no rewritten HEAD to report, and JSON
+    /// `null` would invite an unwrapped read.
     private enum CodingKeys: String, CodingKey {
-        case hunks, head, absorbed, leftStaged
+        case hunks, head, absorbed, leftStaged, entryID
     }
 }
 
@@ -117,7 +120,8 @@ func renderAbsorbPayload(_ result: Absorb) -> String {
         hunks: result.plan.hunks,
         head: result.head,
         absorbed: result.plan.confident.count,
-        leftStaged: result.plan.unconfident.count)
+        leftStaged: result.plan.unconfident.count,
+        entryID: result.entryID)
     return encodeJSON(Envelope(result: EncodableResult(payload))) + "\n"
 }
 

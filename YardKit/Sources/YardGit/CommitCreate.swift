@@ -49,8 +49,14 @@ public struct CommitCreate: Equatable, Sendable {
     /// The oid of the commit that was created.
     public let oid: String
 
-    public init(oid: String) {
+    /// The journal entry an amend was recorded under, with its old→new
+    /// mapping — the id `rewrite-diff` takes (#0727). `nil` for a plain
+    /// commit, which rewrites nothing.
+    public let entryID: JournalEntryID?
+
+    public init(oid: String, entryID: JournalEntryID? = nil) {
         self.oid = oid
+        self.entryID = entryID
     }
 
     /// Commits the staged index with `message`, signing per `signing`.

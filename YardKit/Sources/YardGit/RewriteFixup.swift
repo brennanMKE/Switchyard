@@ -72,18 +72,25 @@ extension Rewrite {
                 signingInEffect: inEffect, at: path, git: scoped,
                 extraEnvironment: extraEnvironment)
             var mapping = [commitOid: folded]
+            // Two old commits fold into one (#0727): the parent and
+            // `commit` both became `folded`; each copied descendant follows.
+            var rewrites = [PostRewrite.Rewrite(oldOid: parent, newOid: folded),
+                            PostRewrite.Rewrite(oldOid: commitOid, newOid: folded)]
             for line in descendants {
                 guard let oid = line.first else { continue }
                 let remapped = line.dropFirst().map { mapping[$0] ?? $0 }
-                mapping[oid] = try copyCommit(
+                let copied = try copyCommit(
                     oid, tree: "\(oid)^{tree}", parents: remapped,
                     signingInEffect: inEffect, at: path, git: scoped,
                     extraEnvironment: extraEnvironment)
+                mapping[oid] = copied
+                rewrites.append(PostRewrite.Rewrite(oldOid: oid, newOid: copied))
             }
             let newTip = mapping[head.tip] ?? folded
             try moveRef(refName: head.refName, from: head.tip, to: newTip,
                         at: path, git: scoped, extraEnvironment: extraEnvironment)
-            return Result(head: newTip)
+            OwnRewriteMapping.attach(rewrites, source: "fixup", at: path, git: scoped)
+            return Result(head: newTip, entryID: scoped.journalEntryID)
         }
     }
 

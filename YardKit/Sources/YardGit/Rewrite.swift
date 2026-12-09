@@ -63,8 +63,8 @@ public struct Rewrite: Equatable, Sendable {
     }
 
     /// What a completed rewrite produced: the branch's new head oid, and —
-    /// for reword, drop, reorder and rebase-onto — the journal entry the
-    /// rewrite was recorded under (#0715).
+    /// for reword, drop, reorder and rebase-onto (#0715), squash and fixup
+    /// (#0727) — the journal entry the rewrite was recorded under.
     public struct Result: Sendable, Equatable, Encodable {
 
         /// The full oid the moved ref now names — the replayed tip, the
@@ -73,8 +73,7 @@ public struct Rewrite: Equatable, Sendable {
 
         /// The journal entry id the rewrite was recorded under — the id
         /// `rewrite-diff` and `undo` take (#0715). `nil`, and absent from
-        /// the wire, for the callers that do not report it (set-tip,
-        /// Squash, RewriteFixup).
+        /// the wire, for the caller that does not report it (set-tip).
         public let entryID: JournalEntryID?
 
         public init(head: String, entryID: JournalEntryID? = nil) {
@@ -724,30 +723,19 @@ extension Rewrite {
         git: GitProcess,
         extraEnvironment: [String: String]
     ) {
-        guard let entryID = git.journalEntryID else { return }
+        guard git.journalEntryID != nil else { return }
         var rewrites: [PostRewrite.Rewrite] = []
         if let original = plan.rebuild?.original, let rebuiltOid {
             rewrites.append(PostRewrite.Rewrite(oldOid: original, newOid: rebuiltOid))
         }
         if !plan.picks.isEmpty {
-            guard let replayed = try? git.run(
-                ["rev-list", "--reverse", "\(replayBase)..\(newTip)"],
-                workingDirectory: path, extraEnvironment: extraEnvironment
-            ).lines, replayed.count == plan.picks.count
+            guard let replayed = OwnRewriteMapping.commits(
+                "\(replayBase)..\(newTip)", at: path, git: git, extraEnvironment: extraEnvironment),
+                  let pairs = OwnRewriteMapping.positionalPairs(old: plan.picks, new: replayed)
             else { return }
-            rewrites += zip(plan.picks, replayed).map {
-                PostRewrite.Rewrite(oldOid: $0, newOid: $1)
-            }
+            rewrites += pairs
         }
-        guard !rewrites.isEmpty,
-              let context = try? WorktreeContext.resolve(path: path, git: git),
-              let stored = try? JournalAnchor.metadata(for: entryID, in: context, git: git),
-              let existing = try? JournalEntryMetadata(serialized: stored),
-              let updated = try? existing.attachingRewrite(
-                  JournalEntryMetadata.RewriteMapping(source: plan.operation, rewrites: rewrites)
-              ).serialized()
-        else { return }
-        _ = try? JournalAnchor.updateMetadata(updated, for: entryID, in: context, git: git)
+        OwnRewriteMapping.attach(rewrites, source: plan.operation, at: path, git: git)
     }
 
     /// The flag the #0060 rule contributes to a `git commit-tree` invocation:

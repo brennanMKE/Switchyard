@@ -10,6 +10,9 @@ import YardKit
 struct CommitPayload: Encodable, Sendable, Equatable {
     let oid: String
     let amended: Bool
+    /// With `--amend`, the journal entry with the amend's old→new mapping,
+    /// for `rewrite-diff` (#0727); absent otherwise.
+    var entryID: JournalEntryID? = nil
 }
 
 /// `switchyard commit --message <message> [--amend] [--sign | --no-sign]`.
@@ -67,7 +70,7 @@ func runCommit(arguments: [String], workingDirectory: String) -> EngineReply {
         } else {
             created = try commitStaged(message: message ?? "", signing: signing, at: top)
         }
-        return engineSuccess(CommitPayload(oid: created.oid, amended: amend))
+        return engineSuccess(CommitPayload(oid: created.oid, amended: amend, entryID: created.entryID))
     } catch {
         return engineFailure(error)
     }

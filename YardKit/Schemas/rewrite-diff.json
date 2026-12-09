@@ -42,7 +42,7 @@
   "exitCodes" : [
     {
       "code" : 0,
-      "meaning" : "The diff computed for an entry id that reword, drop, reorder or rebase-onto returned as entryID (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."
+      "meaning" : "The diff computed for an entry id that reword, drop, reorder, rebase-onto, split, absorb or commit --amend returned as entryID (the app's squash and fixup record one too) (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."
     },
     {
       "code" : 1,
@@ -50,7 +50,7 @@
     },
     {
       "code" : 4,
-      "meaning" : "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (split, squash, absorb and commit --amend record none yet), or git range-diff failed or its output did not parse."
+      "meaning" : "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (an operation that rewrote nothing, or one whose replay could not be paired), or git range-diff failed or its output did not parse."
     },
     {
       "code" : 6,
