@@ -19,7 +19,9 @@ gpgsig -----BEGIN PGP SIGNATURE-----
  -----END PGP SIGNATURE-----
 """
 
-private func craftedCommit(in repo: FixtureRepository, block: String) throws -> String {
+private func craftedCommit(
+    in repo: FixtureRepository, block: String, body: String = "crafted signed commit"
+) throws -> String {
     let tree = try repo.revParse("HEAD^{tree}")
     let ident = "Fixture <fixture@example.invalid> 1700000000 +0000"
     let object = """
@@ -28,7 +30,7 @@ private func craftedCommit(in repo: FixtureRepository, block: String) throws -> 
     committer \(ident)
     \(block)
 
-    crafted signed commit
+    \(body)
     """ + "\n"
     let out = try GitProcess().run(
         ["hash-object", "-t", "commit", "-w", "--stdin", "--literally"],
@@ -66,6 +68,78 @@ private func craftedCommit(in repo: FixtureRepository, block: String) throws -> 
     let result = try SignatureVerification.run(revision: sha, in: repo.url.path, extraEnvironment: hermetic)
     #expect(result.state == .bad)
     #expect(result.format == .ssh)
+}
+
+// MARK: - #0726: git's SSH-verify stdin pipe
+
+/// A commit message larger than the 64 KB pipe buffer: git is still writing
+/// the signed payload to the verifier's stdin when a verifier that skips its
+/// stdin exits, so without `SSHVerifyDrain` git dies of SIGPIPE every time
+/// (measured: 10 of 10 runs exit 141, no load needed). That makes the race
+/// behind #0726 deterministic.
+private let oversizedBody = String(repeating: "x", count: 200_000)
+
+private func configureEmptyAllowedSigners(in repo: FixtureRepository) throws {
+    try repo.writeUntracked(["allowed_signers": ""])
+    try GitProcess().run(
+        ["config", "gpg.ssh.allowedSignersFile",
+         repo.url.appendingPathComponent("allowed_signers").path],
+        workingDirectory: repo.url.path
+    )
+}
+
+@Test(arguments: FixtureRepository.RefFormat.supported())
+func badSSHSignatureOverOversizedPayloadReportsBadNotSIGPIPE(format: FixtureRepository.RefFormat) throws {
+    var repo = try FixtureRepository(refFormat: format)
+    defer { repo.destroy() }
+    try repo.build([FixtureRepository.Commit("a")])
+
+    let sha = try craftedCommit(in: repo, block: fakeSSHSignatureBlock, body: oversizedBody)
+    try configureEmptyAllowedSigners(in: repo)
+
+    let result = try SignatureVerification.run(revision: sha, in: repo.url.path, extraEnvironment: hermetic)
+    #expect(result.state == .bad)
+    #expect(result.format == .ssh)
+}
+
+/// The shim must still run the repository's own `gpg.ssh.program`. The fake
+/// records its arguments and exits 1 without reading stdin -- the same shape
+/// as ssh-keygen rejecting a blob it cannot parse.
+@Test func configuredSSHProgramIsStillTheVerifierThroughTheDrain() throws {
+    var repo = try FixtureRepository()
+    defer { repo.destroy() }
+    try repo.build([FixtureRepository.Commit("a")])
+
+    let sha = try craftedCommit(in: repo, block: fakeSSHSignatureBlock, body: oversizedBody)
+    try configureEmptyAllowedSigners(in: repo)
+    let log = repo.url.appendingPathComponent("fake-ssh.log").path
+    try repo.writeUntracked(["fake-ssh.sh": "#!/bin/sh\necho \"$@\" >> '\(log)'\nexit 1\n"])
+    let program = repo.url.appendingPathComponent("fake-ssh.sh").path
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program)
+    try GitProcess().run(["config", "gpg.ssh.program", program], workingDirectory: repo.url.path)
+
+    let result = try SignatureVerification.run(revision: sha, in: repo.url.path, extraEnvironment: hermetic)
+    #expect(result.state == .bad)
+    let invocations = try String(contentsOfFile: log, encoding: .utf8)
+    #expect(invocations.contains("-Y check-novalidate"))
+}
+
+@Test func drainShimIsReinstalledWhenMissingOrStale() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("drain-shim-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    let first = try #require(SSHVerifyDrain.installedShim(in: directory))
+    #expect(FileManager.default.isExecutableFile(atPath: first))
+
+    try FileManager.default.removeItem(atPath: first)
+    let second = try #require(SSHVerifyDrain.installedShim(in: directory))
+    #expect(second == first)
+    #expect(try Data(contentsOf: URL(fileURLWithPath: second)) == Data(SSHVerifyDrain.script.utf8))
+
+    try Data("#!/bin/sh\nexit 0\n".utf8).write(to: URL(fileURLWithPath: second))
+    _ = try #require(SSHVerifyDrain.installedShim(in: directory))
+    #expect(try Data(contentsOf: URL(fileURLWithPath: second)) == Data(SSHVerifyDrain.script.utf8))
 }
 
 @Test func sshSignatureWithoutAllowedSignersFileIsCannotCheckNotNoSignature() throws {
