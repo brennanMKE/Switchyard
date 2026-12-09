@@ -447,25 +447,18 @@ public struct WorkingChangesView: View {
             // #0494: Stash Changes… (guide §11 decision 36), on its own row
             // above the editor: beside Amend and Commit it truncated and
             // pushed "Amend" onto two lines in a narrow Detail pane
-            // (measured in the VM).
-            HStack {
+            // (measured in the VM). #0699: the row reflows whole items onto
+            // more lines; an HStack wrapped the buttons' titles per letter
+            // in the map's 264-pt Detail pane.
+            ComposerActionsRow(
+                absorbBlockedReason: changes.absorbBlockedReason(whereAmI: whereAmI),
+                stashBlockedReason: changes.stashBlockedReason,
+                isBusy: isBusy,
+                fixUp: { showingAbsorbSheet = true },
+                stash: { showingStashSheet = true }
+            ) {
                 recentMessagesMenu
                 coAuthorMenu
-                Spacer()
-                // #0628: part of the composer, so the Commit view (#0619) has it.
-                let absorbBlocked = changes.absorbBlockedReason(whereAmI: whereAmI)
-                Button("Fix Up into Earlier Commits…") { showingAbsorbSheet = true }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-                    .disabled(absorbBlocked != nil || isBusy)
-                    .help(absorbBlocked ?? "Fold each staged hunk into the commit that last touched its lines")
-                    .accessibilityIdentifier("absorb-staged")
-                Button("Stash Changes…") { showingStashSheet = true }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-                    .disabled(changes.stashBlockedReason != nil || isBusy)
-                    .help(changes.stashBlockedReason ?? "Save the changes as a stash and clean the working tree")
-                    .accessibilityIdentifier("stash-changes")
             }
             TextEditor(text: $draft.message)
                 .font(.body)
