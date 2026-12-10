@@ -37,6 +37,9 @@
 #                        no SmokeUITests; otherwise as run-class. Needs
 #                        `arm` first, or nothing resets between classes.
 #   discard <path>...    Remove result directories under $RESULTS_ROOT.
+#   git-profile <fixture> <dir>
+#                        #0678 (UITEST_GIT_PROFILE=1): per-call git cost here,
+#                        then trace2 perf records of every git under <dir>.
 #
 # Fixtures are restored to the paths they were generated at, so absolute
 # paths inside them (a clone's `origin` URL, commit.template) stay valid.
@@ -172,8 +175,40 @@ case "$cmd" in
     rc=$?
     grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|BATCH RESET|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
       "$out/xcodebuild-$label.log"
+    # #0678: a crash report carries no exception reason; the app's own log does.
+    (( rc != 0 )) && /usr/bin/log show --last 30m --style compact \
+      --predicate 'process == "Switchyard" AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "exception")' \
+      > "$out/app-log-$label.txt" 2>&1
     leftovers "$out" "$label"
     exit $rc
+    ;;
+  git-profile)
+    # #0678: UITEST_GIT_PROFILE=1 -- what one git invocation costs in this
+    # guest, then trace2 perf records for every git the run starts (the
+    # app's, the runner's GitAssertions) under <dir>. Diagnostics only.
+    (( $# == 2 )) || { print -r -- "usage: git-profile <fixture> <trace-dir>" >&2; exit 2; }
+    fixture="$1" dir="$2"
+    zmodload zsh/datetime
+    bench() {  # bench <label> <n> <command>...
+      local label="$1" n="$2" t0 i; shift 2
+      t0=$EPOCHREALTIME
+      for i in {1..$n}; do "$@" >/dev/null 2>&1; done
+      printf 'GIT PROFILE %-38s %7.1f ms/call (n=%d)\n' "$label" $(( (EPOCHREALTIME - t0) * 1000.0 / n )) $n
+    }
+    direct="$(xcrun -f git)"
+    print -r -- "GIT PROFILE /usr/bin/git -> $direct; $(git --version)"
+    bench '/usr/bin/git --version (xcrun shim)' 20 /usr/bin/git --version
+    bench 'direct git --version' 20 "$direct" --version
+    bench '/bin/echo (process spawn floor)' 20 /bin/echo
+    bench 'git status (shim)' 10 /usr/bin/git -C "$fixture" status --porcelain=v2
+    bench 'git status (direct)' 10 "$direct" -C "$fixture" status --porcelain=v2
+    bench 'git rev-parse HEAD (shim)' 20 /usr/bin/git -C "$fixture" rev-parse HEAD
+    print -r -- "GIT PROFILE config:"; git -C "$fixture" config --show-origin --list | sed 's/^/    /'
+    print -r -- "GIT PROFILE spotlight: $(mdutil -s / 2>&1 | tr '\n' ' ')"
+    rm -rf "$dir" && mkdir -p "$dir"
+    git config --global trace2.perfTarget "$dir"
+    git config --global trace2.perfBrief false
+    git config --global trace2.envVars 'DYLD_INSERT_LIBRARIES,DYLD_LIBRARY_PATH,DYLD_FRAMEWORK_PATH,MallocStackLogging,GIT_DIR'
     ;;
   discard)
     for p in "$@"; do

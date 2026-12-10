@@ -22,12 +22,16 @@
 //   come from `WorktreeContext` (`git rev-parse`), and nothing reads the
 //   files it reports -- the refresh asks git.
 //
-// Measured 2026-12-05 (git 2.54.0, this Mac): `git status` rewrites
-// `.git/index` on every call while a tracked file's mtime falls in the same
-// second as the index's (git compares seconds), and stops once it does not:
-// four calls 1.2 s after a `touch` left the index mtime unchanged. So the
-// app's own refresh can cause one more refresh, for at most about a second;
-// the loop converges and needs no suppression.
+// The app's own refresh must never look like a change (#0734). Plain
+// `git status` creates and removes `.git/index.lock` on every call, and
+// rewrites `.git/index` on every call while a tracked file's mtime is in the
+// future (measured 2026-12-09, git 2.54.0), so each refresh caused the next,
+// forever. `GitProcess.environment` sets
+// `GIT_OPTIONAL_LOCKS=0`, so `status` never writes; the one remaining writer,
+// working-tree `git diff`, writes at most once and then converges. There is
+// deliberately no suppression here: FSEvents reports `.git/` for an external
+// `git add` exactly as for the app's own index write, so a guard would drop
+// the changes this file exists to show. `RepositoryWatcherTests` pins it.
 
 import CoreServices
 import Foundation

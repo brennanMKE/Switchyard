@@ -607,6 +607,14 @@ public struct GitProcess: Sendable {
         // Stable, parseable output regardless of the user's locale.
         env["LC_ALL"] = "C"
 
+        // Reads never touch the repository (#0734). Plain `git status` takes
+        // the optional index lock on every call -- creating and removing
+        // `.git/index.lock`, and rewriting `.git/index` when it refreshed
+        // stat data -- and #0731's watcher saw each as a change and refreshed
+        // again, forever. Also stops background reads racing the user's own
+        // git for `index.lock`.
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+
         // Lets the reference-transaction hook skip our own ref writes (#0042).
         env[markerVariable] = "1"
 
