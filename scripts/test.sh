@@ -23,12 +23,12 @@ set +e
 rc=$?
 set -e
 
-runs=("${(@f)$(grep -E 'Test run with [0-9]+ tests' "$log" || true)}")
+runs=("${(@f)$(grep -E 'Test run with [0-9]+ tests?\b' "$log" || true)}")
 runs=(${runs:#})
 total=0
 nums=()
 for line in $runs; do
-  n=${${line#*Test run with }%% tests*}
+  n=${${line#*Test run with }%% test*}
   nums+=$n
   (( total += n ))
 done
