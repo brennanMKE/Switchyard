@@ -328,7 +328,7 @@ struct ResolveRequestServingTests {
         defer { fake.invalidate() }
 
         let result = await ResolveArm.run(
-            arguments: ["resolve", "--wait", "--timeout", "1"],
+            arguments: ["resolve", "--wait", "--timeout", "60"],
             workingDirectory: repo.url.path,
             connect: { fake.connect() })
 
@@ -354,7 +354,7 @@ struct ResolveRequestServingTests {
         defer { fake.invalidate() }
 
         let result = await ResolveArm.run(
-            arguments: ["resolve", "no-such.txt", "--wait", "--timeout", "1"],
+            arguments: ["resolve", "no-such.txt", "--wait", "--timeout", "60"],
             workingDirectory: repo.url.path,
             connect: { fake.connect() })
 

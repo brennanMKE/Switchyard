@@ -519,6 +519,8 @@ typeset -ga UITEST_SPIKES=(
   "0730 Spike0730OtherWindowUITests other -"
   "0730 Spike0730EmptyWindowUITests empty -"
   "0730 Spike0730NoWindowUITests none -"
+  "0699 Spike0699ComposerButtonsLightUITests light -"
+  "0699 Spike0699ComposerButtonsDarkUITests dark -"
 )
 
 # uitest_select <selector>...: prints `<label> <class>` for every selected
