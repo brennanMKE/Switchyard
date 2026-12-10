@@ -176,7 +176,7 @@ case "$cmd" in
     grep -E "^Test Case '.*' (passed|failed)|error: -\[|opened no window within|BATCH RESET|\*\* TEST (SUCCEEDED|FAILED|EXECUTE FAILED)" \
       "$out/xcodebuild-$label.log"
     # #0678: a crash report carries no exception reason; the app's own log does.
-    (( rc != 0 )) && log show --last 30m --style compact \
+    (( rc != 0 )) && /usr/bin/log show --last 30m --style compact \
       --predicate 'process == "Switchyard" AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "exception")' \
       > "$out/app-log-$label.txt" 2>&1
     leftovers "$out" "$label"
