@@ -122,8 +122,9 @@ struct GitProcessTests {
             "GIT_ASKPASS": "",
             "SSH_ASKPASS": "",
             "LC_ALL": "C",
+            "GIT_OPTIONAL_LOCKS": "0",
         ]
-        #expect(guarantees.count == 10)
+        #expect(guarantees.count == 11)
         for (key, value) in guarantees {
             #expect(env[key] == value)
         }

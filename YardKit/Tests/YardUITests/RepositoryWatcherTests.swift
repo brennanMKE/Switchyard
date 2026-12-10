@@ -230,3 +230,48 @@ func eventStreamReportsAWrite() async throws {
     withExtendedLifetime(stream) {}
     #expect(seen, "no FSEvents batch named the repository after a write")
 }
+
+// MARK: - The app's own reads are not changes (#0734)
+
+/// What a write to the git directory would change: the index's inode (git
+/// replaces it by renaming `index.lock`), size and mtime, and the git
+/// directory's own mtime (any lock file created or renamed in it). Paths
+/// come from `git rev-parse`; nothing reads the files' contents.
+private struct GitDirStamp: Equatable {
+    let indexInode: Int?
+    let indexSize: Int?
+    let indexModified: Date?
+    let gitDirModified: Date?
+
+    init(context: WorktreeContext) throws {
+        let index = try FileManager.default.attributesOfItem(atPath: try context.path(for: "index"))
+        let gitDir = try FileManager.default.attributesOfItem(atPath: context.gitDir)
+        indexInode = (index[.systemFileNumber] as? NSNumber)?.intValue
+        indexSize = (index[.size] as? NSNumber)?.intValue
+        indexModified = index[.modificationDate] as? Date
+        gitDirModified = gitDir[.modificationDate] as? Date
+    }
+}
+
+@Test("A window refresh writes nothing under the git directory, even with a future-dated tracked file")
+func refreshDoesNotWriteTheGitDirectory() async throws {
+    var fixture = try FixtureRepository()
+    defer { fixture.destroy() }
+    try fixture.build([.init("base", files: ["a.txt": "a\n"])])
+    // A tracked file dated an hour ahead stays "racily clean" for plain
+    // `git status`, which then rewrites the index on every call (measured
+    // 2026-12-09) -- the #0734 loop.
+    try FileManager.default.setAttributes(
+        [.modificationDate: Date().addingTimeInterval(3600)],
+        ofItemAtPath: fixture.url.appendingPathComponent("a.txt").path)
+    let context = try await WorktreeContext.resolve(path: fixture.url.path)
+
+    // The first refresh may write once: working-tree `git diff` records the
+    // new stat data whatever GIT_OPTIONAL_LOCKS says, then converges.
+    _ = try await loadRepositoryWindow(at: fixture.url.path)
+    let before = try GitDirStamp(context: context)
+    _ = try await loadRepositoryWindow(at: fixture.url.path)
+    _ = try await loadRepositoryWindow(at: fixture.url.path)
+    let after = try GitDirStamp(context: context)
+    #expect(after == before, "a refresh wrote under $GIT_DIR, so the watcher would refresh again")
+}
