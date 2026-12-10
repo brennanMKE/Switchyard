@@ -326,7 +326,7 @@ public enum CommandRegistry {
             FlagSpec(long: "dry-run", argument: nil, help: "Report the planned distribution without touching anything."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed."),
+            ExitCodeSpec(code: 0, meaning: "The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. When hunks were absorbed it also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — an unknown or duplicated flag. The only accepted form is an optional --dry-run."),
             ExitCodeSpec(code: 4, meaning: "The absorb could not be completed for a reason the other codes do not name — a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -356,7 +356,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair."),
+            ExitCodeSpec(code: 0, meaning: "The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
@@ -663,7 +663,7 @@ public enum CommandRegistry {
             FlagSpec(long: "no-sign", argument: nil, help: "Never sign, even when commit.gpgsign is true."),
         ],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend."),
+            ExitCodeSpec(code: 0, meaning: "The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. With --amend it also carries entryID, the journal entry the amend was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — no --message without --amend, a positional argument, a duplicated or value-missing flag, an unknown flag, or both --sign and --no-sign."),
             ExitCodeSpec(code: 4, meaning: "The request failed for a reason the other codes do not name."),
             ExitCodeSpec(code: 6, meaning: "Not a repository; git refused the commit (nothing staged, a hook exited non-zero, unresolved conflicts, an empty message); or --amend was refused (no commits yet, or HEAD is already on a remote-tracking branch)."),
@@ -902,9 +902,9 @@ public enum CommandRegistry {
         usage: "rewrite-diff <journal-entry-id>",
         flags: [],
         exitCodes: [
-            ExitCodeSpec(code: 0, meaning: "The diff computed for an entry id that reword, drop, reorder or rebase-onto returned as entryID (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."),
+            ExitCodeSpec(code: 0, meaning: "The diff computed for an entry id that reword, drop, reorder, rebase-onto, split, absorb or commit --amend returned as entryID (the app's squash and fixup record one too) (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."),
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags."),
-            ExitCodeSpec(code: 4, meaning: "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (split, squash, absorb and commit --amend record none yet), or git range-diff failed or its output did not parse."),
+            ExitCodeSpec(code: 4, meaning: "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (an operation that rewrote nothing, or one whose replay could not be paired), or git range-diff failed or its output did not parse."),
             ExitCodeSpec(code: 6, meaning: "The working directory is not inside a git repository. Nothing was touched."),
         ],
         schemaName: "rewrite-diff",

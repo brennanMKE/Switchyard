@@ -147,13 +147,14 @@ extension AmendHead {
         git: GitProcess = GitProcess(),
         extraEnvironment: [String: String] = [:]
     ) throws -> CommitCreate {
-        if let refusal = try target(at: path, git: git, extraEnvironment: extraEnvironment).refusal {
+        let amended = try target(at: path, git: git, extraEnvironment: extraEnvironment)
+        if let refusal = amended.refusal {
             throw refusal
         }
         return try JournalCheckpoint.around(
             operation: "amend", at: path,
             label: JournalLabel.subject(ofMessage: message), git: git) { git in
-            try CommitCreate.run(
+            let created = try CommitCreate.run(
                 message: message,
                 signing: signing,
                 amend: true,
@@ -161,6 +162,14 @@ extension AmendHead {
                 git: git,
                 extraEnvironment: extraEnvironment
             )
+            // The old HEAD became the amended commit (#0727), recorded on
+            // the entry so `rewrite-diff <entryID>` serves the amend.
+            if let oldHead = amended.oid {
+                OwnRewriteMapping.attach(
+                    [PostRewrite.Rewrite(oldOid: oldHead, newOid: created.oid)],
+                    source: "amend", at: path, git: git)
+            }
+            return CommitCreate(oid: created.oid, entryID: git.journalEntryID)
         }
     }
 }

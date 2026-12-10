@@ -67,15 +67,21 @@ public struct Split: Equatable, Sendable {
         /// The second half's full oid — parent `first`, tree equal to `C`'s.
         public let second: String
 
-        public init(first: String, second: String) {
+        /// The journal entry the split was recorded under, with its
+        /// old→new mapping — the id `rewrite-diff` takes (#0727). Absent
+        /// from the wire when nil.
+        public let entryID: JournalEntryID?
+
+        public init(first: String, second: String, entryID: JournalEntryID? = nil) {
             self.first = first
             self.second = second
+            self.entryID = entryID
         }
 
         /// The stable wire keys, identical to the stored-member names on
         /// purpose; no raw values — the case name IS the wire key.
         private enum CodingKeys: String, CodingKey {
-            case first, second
+            case first, second, entryID
         }
     }
 
@@ -369,7 +375,9 @@ extension Split {
             // and an attached `HEAD` follows it symbolically.
             try moveRef(refName: refName, from: tip, to: secondOid,
                         at: path, git: git, extraEnvironment: extraEnvironment)
-            return Result(first: firstOid, second: secondOid)
+            recordOwnMapping(commitOid: commitOid, first: firstOid, second: secondOid,
+                             descendants: [], at: path, git: git)
+            return Result(first: firstOid, second: secondOid, entryID: git.journalEntryID)
         }
 
         try git.run(
@@ -415,7 +423,18 @@ extension Split {
                     ["symbolic-ref", "HEAD", refName],
                     workingDirectory: path, extraEnvironment: extraEnvironment)
             }
-            return Result(first: firstOid, second: secondOid)
+            // One `cherry-pick A B C` makes one commit per pick, in order,
+            // on top of the second half — so the replayed list pairs with
+            // `descendants` positionally; a count mismatch records only the
+            // split itself.
+            let replayed = OwnRewriteMapping.commits(
+                "\(secondOid)..\(replayedTip)", at: path, git: git,
+                extraEnvironment: extraEnvironment) ?? []
+            recordOwnMapping(
+                commitOid: commitOid, first: firstOid, second: secondOid,
+                descendants: OwnRewriteMapping.positionalPairs(old: descendants, new: replayed) ?? [],
+                at: path, git: git)
+            return Result(first: firstOid, second: secondOid, entryID: git.journalEntryID)
         } catch {
             // A conflicted pick stays exactly as the pick left it — HEAD
             // detached on the second half, the pick in progress, the branch
@@ -435,6 +454,24 @@ extension Split {
             }
             throw error
         }
+    }
+
+    /// Attaches the split's old→new mapping to its journal entry (#0727):
+    /// one old commit, two new — `C → first`, `C → second` — then each
+    /// replayed descendant. `rewrite-diff` then compares `C^..oldTip`
+    /// against `C^..newTip`, which covers both halves.
+    private static func recordOwnMapping(
+        commitOid: String,
+        first: String,
+        second: String,
+        descendants: [PostRewrite.Rewrite],
+        at path: String,
+        git: GitProcess
+    ) {
+        OwnRewriteMapping.attach(
+            [PostRewrite.Rewrite(oldOid: commitOid, newOid: first),
+             PostRewrite.Rewrite(oldOid: commitOid, newOid: second)] + descendants,
+            source: "split", at: path, git: git)
     }
 
     /// The flag the #0060 rule contributes to a `git commit-tree` invocation:
