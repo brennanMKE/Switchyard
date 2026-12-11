@@ -1,11 +1,23 @@
-// AskPlainText.swift — plain text for `switchyard ask` (#0743 stub; tailored by its #0742 child).
+// AskPlainText.swift — plain text for `switchyard ask` (#0742).
 
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+///     Answered: Ship it
+///     Note: after lunch
+///
+///     Declined
 nonisolated enum AskPlainText: PlainTextRenderer {
     static let command = "ask"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        let result = context.result
+        let first: String
+        if result["declined"]?.bool == true {
+            first = "Declined"
+        } else if let option = result["optionText"]?.string {
+            first = "Answered: \(option)"
+        } else {
+            return nil
+        }
+        guard let message = result["message"]?.string, !message.isEmpty else { return first }
+        return "\(first)\nNote: \(message)"
     }
 }

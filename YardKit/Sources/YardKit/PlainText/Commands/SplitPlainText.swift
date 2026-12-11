@@ -1,11 +1,18 @@
-// SplitPlainText.swift — plain text for `switchyard split` (#0743 stub; tailored by its #0742 child).
+// SplitPlainText.swift — plain text for `switchyard split` (#0742).
 
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+///     Split 1a2b3c4 into 2 commits: 5d6e7f8, 9a8b7c6
+///     See the rewrite: switchyard rewrite-diff <entryID>
 nonisolated enum SplitPlainText: PlainTextRenderer {
     static let command = "split"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        guard let first = context.result["first"]?.string,
+              let second = context.result["second"]?.string
+        else { return nil }
+        let commit = HistoryPlainText.positionals(
+            context.arguments, valueFlags: ["--first", "--second"]).first
+        let name = commit.map { " \(HistoryPlainText.short($0))" } ?? ""
+        let line = "Split\(name) into 2 commits: \(HistoryPlainText.short(first)), \(HistoryPlainText.short(second))"
+        return ([line] + HistoryPlainText.tail(context.result, head: nil)).joined(separator: "\n")
     }
 }

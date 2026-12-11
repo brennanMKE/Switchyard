@@ -1,11 +1,14 @@
-// RebaseOntoPlainText.swift — plain text for `switchyard rebase-onto` (#0743 stub; tailored by its #0742 child).
+// RebaseOntoPlainText.swift — plain text for `switchyard rebase-onto` (#0742).
 
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+/// The payload has no replayed-commit count, so the line names the base:
+///
+///     Rebased onto 9f8e7d6
+///     HEAD is now 5d6e7f8
+///     See the rewrite: switchyard rewrite-diff <entryID>
 nonisolated enum RebaseOntoPlainText: PlainTextRenderer {
     static let command = "rebase-onto"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        HistoryPlainText.rewrite(context, verb: "Rebased onto")
     }
 }
