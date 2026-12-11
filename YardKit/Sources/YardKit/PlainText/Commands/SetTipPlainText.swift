@@ -1,11 +1,13 @@
-// SetTipPlainText.swift — plain text for `switchyard set-tip` (#0743 stub; tailored by its #0742 child).
+// SetTipPlainText.swift — plain text for `switchyard set-tip` (#0742).
 
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+///     Branch tip set to 5d6e7f8
 nonisolated enum SetTipPlainText: PlainTextRenderer {
     static let command = "set-tip"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        guard let head = context.result["head"]?.string else { return nil }
+        let lines = ["Branch tip set to \(HistoryPlainText.short(head))"]
+            + HistoryPlainText.tail(context.result, head: nil)
+        return lines.joined(separator: "\n")
     }
 }
