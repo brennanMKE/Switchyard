@@ -72,12 +72,31 @@ for n in $NESTED; do
   [[ -f "$OUT/$n" ]] || die "missing nested binary: $n"
   sign "$OUT/$n"
 done
+# #0736: embedded frameworks (Sparkle), inside-out as Sparkle documents: XPC
+# services (Downloader.xpc keeps its entitlements), the helper app and
+# executables (Updater.app, Autoupdate), then the framework. Each signed
+# Mach-O is added to the verify list below.
+FRAMEWORK_CODE=()
+for fw in "$OUT"/Contents/Frameworks/*.framework(N); do
+  version="$fw/Versions/$(readlink "$fw/Versions/Current")"
+  for xpc in "$version"/XPCServices/*.xpc(N); do
+    sign --preserve-metadata=entitlements "$xpc"
+    FRAMEWORK_CODE+=("${xpc#$OUT/}")
+  done
+  for helper in "$version"/*.app(N) "$version"/*(N.x); do
+    [[ "${helper:t}" == "${fw:t:r}" ]] && continue   # the framework's own binary: signed with it
+    sign "$helper"
+    FRAMEWORK_CODE+=("${helper#$OUT/}")
+  done
+  sign "$fw"
+  FRAMEWORK_CODE+=("${fw#$OUT/}")
+done
 sign "$OUT"
 
 # 4. Verify: bundle seal, then each Mach-O for authority, team, hardened
 #    runtime and a secure timestamp.
 codesign --verify --deep --strict "$OUT" 2>&1 || die "codesign --verify --strict rejects $OUT"
-for m in "Contents/MacOS/Switchyard" $NESTED; do
+for m in "Contents/MacOS/Switchyard" $NESTED $FRAMEWORK_CODE; do
   info=$(codesign -dvv "$OUT/$m" 2>&1)
   [[ "$info" == *"Authority=$IDENTITY"* ]]   || die "$m: not signed by $IDENTITY"
   [[ "$info" == *"TeamIdentifier=$TEAM_ID"* ]] || die "$m: wrong team"

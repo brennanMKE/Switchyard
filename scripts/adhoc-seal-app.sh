@@ -40,6 +40,25 @@ for nested in "$APP/Contents/Resources/bin/switchyard" "$APP/Contents/MacOS/Brok
     codesign --force --sign - --options runtime "$nested"
   fi
 done
+# #0736: embedded frameworks (Sparkle). Xcode copies Sparkle.framework without
+# its Headers when signing is off, which breaks the framework's own ad-hoc
+# signature ("a sealed resource is missing or invalid", measured 2026-12-10),
+# so it is re-sealed inside-out as Sparkle documents: XPC services (keeping
+# Downloader.xpc's entitlements), helper apps and executables, then the
+# framework.
+frameworks=("$APP"/Contents/Frameworks/*.framework(N))
+for fw in $frameworks; do
+  version="$fw/Versions/$(readlink "$fw/Versions/Current")"
+  for xpc in "$version"/XPCServices/*.xpc(N); do
+    codesign --force --sign - --options runtime --preserve-metadata=entitlements "$xpc"
+  done
+  for helper in "$version"/*.app(N) "$version"/*(N.x); do
+    [[ "${helper:t}" == "${fw:t:r}" ]] && continue   # the framework's own binary: signed with it
+    codesign --force --sign - --options runtime "$helper"
+  done
+  codesign --force --sign - --options runtime "$fw"
+done
+
 # #0434: a Debug build is split into a stub executable plus
 # Contents/MacOS/<name>.debug.dylib (ENABLE_DEBUG_DYLIB). Under the hardened
 # runtime, library validation makes dyld refuse any non-system library whose
@@ -51,6 +70,15 @@ done
 bundle_options=(--options runtime)
 debug_dylibs=("$APP"/Contents/MacOS/*.dylib(N))
 if (( ${#debug_dylibs} > 0 )); then
+  bundle_options=()
+fi
+# #0736: the same holds for an embedded framework. An ad-hoc main executable
+# with the hardened runtime refuses an ad-hoc library ("mapping process and
+# mapped file (non-platform) have different Team IDs", measured 2026-12-10 with
+# a two-file C program), so an unsigned build that embeds Sparkle is sealed
+# without it. The Developer ID build (sign-developer-id.sh) signs everything
+# with one Team ID and keeps the hardened runtime.
+if (( ${#frameworks} > 0 )); then
   bundle_options=()
 fi
 codesign --force --sign - "${bundle_options[@]}" "$APP"
