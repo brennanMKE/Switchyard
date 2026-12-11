@@ -21,3 +21,6 @@ default.profraw
 
 # Release pipeline output (scripts/release.sh, #0737)
 dist/
+
+# Release DMGs live on the server and GitHub Releases, not in git (as Batty does)
+website/downloads/*.dmg

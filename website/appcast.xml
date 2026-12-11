@@ -19,7 +19,22 @@
            the release's <article> in changelog.html.
 
         Newest item must come first — Sparkle ranks by sparkle:version.
-        No release has shipped yet, so there are no items.
     -->
+    <item>
+      <title>0.5.0</title>
+      <pubDate>Fri, 11 Dec 2026 01:57:00 +0000</pubDate>
+      <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://switchyard.sstools.co/changelog.html#v0-5-0</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <p>The first public build of Switchyard: a macOS git client with journaled undo, and a command-line tool that lets a coding agent work on the same repository.</p>
+      ]]></description>
+      <enclosure
+        url="https://switchyard.sstools.co/downloads/Switchyard-0.5.0.dmg"
+        sparkle:version="202612110157"
+        sparkle:shortVersionString="0.5.0"
+        sparkle:edSignature="AXeVLCUtDOad/B8qo5thQK1IdcU5ZdN/3z1rNIYHdyfedj60ObVTNOjwvMGK2Zl+JIy5Fam3Yc2zZHSyAp9+BA=="
+        length="10126982"
+        type="application/octet-stream" />
+    </item>
   </channel>
 </rss>
