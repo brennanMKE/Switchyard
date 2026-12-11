@@ -83,6 +83,8 @@ GUEST_UNSEEN_FIXTURE="/Users/$GUEST_USER/uitest-unseen"
 GUEST_HERO_FIXTURE="/Users/$GUEST_USER/uitest-hero"
 # #0788: image, SVG and PDF previews (make-images-fixture.sh).
 GUEST_IMAGES_FIXTURE="/Users/$GUEST_USER/uitest-images-repo"
+# #0789: forty-one files and a 300-line diff in one commit (make-scroll-fixture.sh).
+GUEST_SCROLL_FIXTURE="/Users/$GUEST_USER/uitest-scroll-repo"
 # #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
 # results land; every other caller gets a fresh one.
 RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
@@ -418,7 +420,7 @@ GUEST_FIXTURE_PATHS=(
   $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE
   $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE
   $GUEST_MERGE_FIXTURE $GUEST_EXTERNAL_FIXTURE $GUEST_UNSEEN_FIXTURE $GUEST_TOUR_DIR
-  $GUEST_HERO_FIXTURE $GUEST_IMAGES_FIXTURE
+  $GUEST_HERO_FIXTURE $GUEST_IMAGES_FIXTURE $GUEST_SCROLL_FIXTURE
 )
 
 # The spike table: `<issue> <class> <label suffix or -> <group or ->`, in run
@@ -534,6 +536,7 @@ typeset -ga UITEST_SPIKES=(
   "0740 Spike0740ToolbarGroupingLightUITests light -"
   "0740 Spike0740ToolbarGroupingDarkUITests dark -"
   "0788 Spike0788DiffPreviewUITests - -"
+  "0789 Spike0789CommitChangesScrollUITests - -"
 )
 
 # uitest_select <selector>...: prints `<label> <class>` for every selected
@@ -744,6 +747,8 @@ start_guest() {
   # #0788: a PNG, an SVG and a PDF, committed, modified, and modified again
   # in the working tree.
   tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-images-fixture.sh $GUEST_IMAGES_FIXTURE"
+  # #0789: a commit whose file list and diff both scroll.
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-scroll-fixture.sh $GUEST_SCROLL_FIXTURE"
   # #0638: the tour repository, when this run exported one.
   if [[ -n "$TOUR_REPO" ]]; then
     tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
