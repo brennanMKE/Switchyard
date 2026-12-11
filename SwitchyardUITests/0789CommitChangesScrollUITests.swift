@@ -57,6 +57,10 @@ final class Spike0789CommitChangesScrollUITests: XCTestCase {
         note.lifetime = .keepAlways
         add(note)
         shot(window, "0789-scrolled-to-end")
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = "0789-screen"
+        screen.lifetime = .keepAlways
+        add(screen)
 
         // Both lie fully inside the window's visible content area. The
         // window frame includes no bottom bar of its own (the window has
