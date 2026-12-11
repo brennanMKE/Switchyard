@@ -491,6 +491,18 @@ private nonisolated final class AppService: NSObject, AppServiceProtocol {
         // every call; `noteServed` below does the window work once the
         // command has finished, for writing commands only, without
         // activating the app.
+        // #0741: `switchyard open [path]` is window work, not engine work:
+        // it opens or focuses the repository's window WITH activation and
+        // replies once the window is placed. The CLI activates the app too,
+        // through Launch Services, after this reply.
+        if arguments.first == "open" {
+            Task { @MainActor in
+                let result = ServedRepositoryOpen.serve(
+                    arguments: arguments, workingDirectory: workingDirectory)
+                reply(Data(result.stdout.utf8), Int32(result.exitCode.rawValue))
+            }
+            return
+        }
         // #0057: the engine-backed commands run here first — the composition
         // `EngineCommands.runEngineCommand` documents as the app's (`… ?? `
         // `runYard`), and the one the resolve arm's post-reply conflicts
