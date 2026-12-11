@@ -67,6 +67,28 @@ struct ToolbarLayoutTests {
         }
     }
 
+    /// #0740: Undo, Recent Operations and Redo are one group; Fetch, Pull
+    /// and Push another; the branch control and Open… stand alone — and
+    /// every item appears once, in toolbar order.
+    @Test func theJournalAndTheNetworkButtonsAreSeparateGroups() {
+        #expect(ToolbarLayout.groups.flatMap { $0 } == ToolbarLayout.Item.allCases)
+        let journal = ToolbarLayout.group(of: .undo)
+        #expect(ToolbarLayout.groups[journal] == [.undo, .recentOperations, .redo])
+        let network = ToolbarLayout.group(of: .fetch)
+        #expect(ToolbarLayout.groups[network] == [.fetch, .pull, .push])
+        #expect(journal != network)
+        #expect(ToolbarLayout.groups[ToolbarLayout.group(of: .branch)] == [.branch])
+        #expect(ToolbarLayout.groups[ToolbarLayout.group(of: .open)] == [.open])
+    }
+
+    /// #0740: the spacers between the groups are part of the budget.
+    @Test func theGroupSpacersAreCounted() {
+        let spacers = CGFloat(ToolbarLayout.groups.count - 1) * ToolbarLayout.groupSpacing
+        #expect(spacers > 0)
+        let required = ToolbarLayout.requiredWidth(state: state(), remotes: ["origin"], undoTitle: "Undo", redoTitle: "Redo")
+        #expect(required - ToolbarLayout.itemsWidth(state: state(), remotes: ["origin"], undoTitle: "Undo", redoTitle: "Redo") == spacers)
+    }
+
     /// The status the toolbar shows is the compact form; the sentence is
     /// what accessibility and the spikes read.
     @Test func theToolbarShowsTheCompactStatus() {

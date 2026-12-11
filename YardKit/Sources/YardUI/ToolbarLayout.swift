@@ -33,6 +33,29 @@ public nonisolated enum ToolbarLayout {
     /// Open… shows its icon alone; File ▸ Open… (⌘O) carries the title.
     public static let openLabel: LabelMode = .iconOnly
 
+    /// #0740: one toolbar item, left to right.
+    public enum Item: String, CaseIterable, Sendable {
+        case branch, undo, recentOperations, redo, fetch, pull, push, open
+    }
+
+    /// #0740: the toolbar's glass groups, left to right. macOS 26's toolbar
+    /// merges adjacent button items into one capsule whatever
+    /// `ToolbarItemGroup` they were declared in, so ContentView puts a
+    /// `ToolbarSpacer(.fixed)` between every two groups here, and the
+    /// journal's three controls share one `ToolbarItem` so the menu cannot
+    /// split Undo from Redo.
+    public static let groups: [[Item]] = [
+        [.branch],
+        [.undo, .recentOperations, .redo],
+        [.fetch, .pull, .push],
+        [.open],
+    ]
+
+    /// The group an item belongs to, as an index into `groups`.
+    public static func group(of item: Item) -> Int {
+        groups.firstIndex { $0.contains(item) } ?? -1
+    }
+
     /// The branch status shows its compact form ("↑1 ↓1"); the sentence
     /// ("↑1 ↓1 diverged from origin") is its help and accessibility label.
     public static let compactStatus = true
@@ -44,6 +67,9 @@ public nonisolated enum ToolbarLayout {
     /// The window title block ("toolbar-repo" over "remote-main"): 160 pt,
     /// x = 92…252, when the toolbar was full.
     static let titleReserve: CGFloat = 160
+    /// #0740: a `ToolbarSpacer(.fixed)` between two glass groups.
+    /// PROVISIONAL until measured in the VM.
+    static let groupSpacing: CGFloat = 12
     /// The last item ends 4 pt from the window's edge (1020 of 1024).
     static let trailingInset: CGFloat = 4
     /// A titled button is its title plus 54: Undo 86 (title 32.5), Redo 81
@@ -85,9 +111,18 @@ public nonisolated enum ToolbarLayout {
         windowWidth - leadingInset - titleReserve - trailingInset
     }
 
+    /// The width the toolbar takes: its items plus a `groupSpacing` between
+    /// every two `groups`.
+    public static func requiredWidth(
+        state: WhereAmI?, remotes: [String], undoTitle: String, redoTitle: String
+    ) -> CGFloat {
+        itemsWidth(state: state, remotes: remotes, undoTitle: undoTitle, redoTitle: redoTitle)
+            + CGFloat(groups.count - 1) * groupSpacing
+    }
+
     /// The width the toolbar's items take, left to right: branch group,
     /// Undo, Recent Operations, Redo, Fetch, Pull, Push, Open….
-    public static func requiredWidth(
+    public static func itemsWidth(
         state: WhereAmI?, remotes: [String], undoTitle: String, redoTitle: String
     ) -> CGFloat {
         let branchTitle = state.map(ToolbarBranchStatus.title(for:)) ?? "No repository"

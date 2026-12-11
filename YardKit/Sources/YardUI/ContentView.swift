@@ -484,7 +484,7 @@ public struct ContentView: View {
             let variant = Self.toolbarVariant0740
             ToolbarItem {
                 branchToolbarControl
-                    .padding(.trailing, variant == 0 ? 0 : 6)
+                    .padding(.trailing, variant == 0 ? 0 : 10)
                     .fixedSize(horizontal: variant != 0, vertical: false)
             }
             if variant == 0 {
