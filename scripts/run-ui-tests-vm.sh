@@ -79,6 +79,8 @@ GUEST_FIXUP_FIXTURE="/Users/$GUEST_USER/uitest-fixup-repo"
 GUEST_MERGE_FIXTURE="/Users/$GUEST_USER/uitest-merge"
 GUEST_EXTERNAL_FIXTURE="/Users/$GUEST_USER/uitest-external-repo"
 GUEST_UNSEEN_FIXTURE="/Users/$GUEST_USER/uitest-unseen"
+# #0738: the website hero screenshot's repository (make-hero-fixture.sh).
+GUEST_HERO_FIXTURE="/Users/$GUEST_USER/uitest-hero"
 # #0638: scripts/screenshot-tour-vm.sh picks the run id so it knows where the
 # results land; every other caller gets a fresh one.
 RUN_ID="${UITEST_RUN_ID:-$(date +%Y%m%d-%H%M%S)-$$}"
@@ -91,6 +93,10 @@ GUEST_TOUR_DIR="/Users/$GUEST_USER/tour"
 # app is archived onto the export and installed in the GitUp tour's guests
 # (#0661). GitUp is GPLv3: only its shipped binary is run, never its source.
 GITUP_APP="${UITEST_GITUP_APP:-}"
+# #0738: a display for the clone (`tart set --display`, e.g. 1920x1200pt) --
+# scripts/website-hero-vm.sh sets it so a hero-sized window fits. Unset keeps
+# the golden's own display.
+DISPLAY_SIZE="${UITEST_DISPLAY:-}"
 # Selectors (#0677: any number, the union runs) -- see "What to run" below.
 SELECTORS=( "$@" )
 CLONE=""
@@ -410,6 +416,7 @@ GUEST_FIXTURE_PATHS=(
   $GUEST_DIFFOPTS_FIXTURE $GUEST_LARGE_FIXTURE $GUEST_COMPOSER_FIXTURE
   $GUEST_COMPOSER_FIXTURE-template.txt $GUEST_HISTORY_FIXTURE $GUEST_FIXUP_FIXTURE
   $GUEST_MERGE_FIXTURE $GUEST_EXTERNAL_FIXTURE $GUEST_UNSEEN_FIXTURE $GUEST_TOUR_DIR
+  $GUEST_HERO_FIXTURE
 )
 
 # The spike table: `<issue> <class> <label suffix or -> <group or ->`, in run
@@ -551,6 +558,11 @@ uitest_select() {
     print -r -- "spike-0649-tour-gitup-light Spike0649GitUpTourLightUITests"
     print -r -- "spike-0649-tour-gitup-dark Spike0649GitUpTourDarkUITests"
   fi
+  # #0738: the website hero screenshots (scripts/website-hero-vm.sh).
+  if (( ${@[(Ie)hero]} )); then
+    print -r -- "spike-0738-hero-light Spike0738WebsiteHeroLightUITests"
+    print -r -- "spike-0738-hero-dark Spike0738WebsiteHeroDarkUITests"
+  fi
   return 0
 }
 
@@ -565,7 +577,7 @@ uitest_plan() {
   local size="$1" entry label pending=() n=0; shift
   for entry in "$@"; do
     label="${entry%% *}"
-    if [[ "${UITEST_PER_CLASS:-0}" == 1 || "$label" == spike-0638-* || "$label" == spike-0649-* ]]; then
+    if [[ "${UITEST_PER_CLASS:-0}" == 1 || "$label" == spike-0638-* || "$label" == spike-0649-* || "$label" == spike-0738-* ]]; then
       (( n )) && print -r -- "batch ${pending[*]}"
       pending=() n=0
       print -r -- "per-class $entry"
@@ -607,7 +619,7 @@ uitest_wants_launch() {
 uitest_keep_bundle() {
   local label="$1" rc="$2"
   (( rc != 0 )) && return 0
-  [[ "$label" == spike-0638-* || "$label" == spike-0649-* ]] && return 0
+  [[ "$label" == spike-0638-* || "$label" == spike-0649-* || "$label" == spike-0738-* ]] && return 0
   [[ "${UITEST_KEEP_BUNDLES:-0}" == 1 ]]
 }
 
@@ -641,6 +653,10 @@ start_guest() {
   CLONE="switchyard-uitest-$(date +%Y%m%d-%H%M%S)-$$-$index"
   log "Cloning $GOLDEN → $CLONE (the only clone this run makes)"
   tart clone "$GOLDEN" "$CLONE"
+  if [[ -n "$DISPLAY_SIZE" ]]; then
+    log "Setting $CLONE's display to $DISPLAY_SIZE (UITEST_DISPLAY)"
+    tart set "$CLONE" --display "$DISPLAY_SIZE"
+  fi
   boot_guest
   log "Guest reachable; copying source, generating the fixtures once"
   tart exec "$CLONE" /bin/zsh -lc "rm -rf ${GUEST_SRC:?} ${GUEST_RESULTS:?} ${GUEST_FIXTURE_PATHS[*]} && mkdir -p $GUEST_RESULTS"
@@ -717,6 +733,8 @@ start_guest() {
    printf 'two\\n' > two.txt && git add two.txt && git commit -m '0731 second commit'"
   # #0730: four repositories, three of which no window shows.
   tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-unseen-fixture.sh $GUEST_UNSEEN_FIXTURE"
+  # #0738: the website hero repository -- small, so always generated.
+  tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-hero-fixture.sh $GUEST_HERO_FIXTURE"
   # #0638: the tour repository, when this run exported one.
   if [[ -n "$TOUR_REPO" ]]; then
     tart exec "$CLONE" /bin/zsh -lc "$nogc zsh $GUEST_SRC/scripts/uitest-fixtures/make-tour-fixture.sh '/Volumes/My Shared Files/run/tour/${TOUR_REPO:t}' $GUEST_TOUR_DIR/${TOUR_REPO:t}"
@@ -898,8 +916,9 @@ run_launch_smoke() {
 # Selectors (any number; the union runs, each class once): an issue number
 # (`0383`), a group (`history`, `map`, `changes`), a class name (what
 # ui-test.sh lists as failed), a label (`spike-0606-dark`), `launch` (the
-# launch smoke), or `tour`/`tour-gitup`/`tour-both` (scripts/screenshot-tour-vm.sh).
-# No selector runs every spike plus the launch smoke, never the tours.
+# launch smoke), `tour`/`tour-gitup`/`tour-both` (scripts/screenshot-tour-vm.sh),
+# or `hero` (scripts/website-hero-vm.sh, #0738).
+# No selector runs every spike plus the launch smoke, never the tours or hero.
 
 if (( ${SELECTORS[(Ie)tour]} || ${SELECTORS[(Ie)tour-gitup]} || ${SELECTORS[(Ie)tour-both]} )); then
   [[ -n "$TOUR_REPO" ]] || fail "the tour needs UITEST_TOUR_REPO — run scripts/screenshot-tour-vm.sh"
