@@ -15,6 +15,27 @@
         <h1>Changelog</h1>
     </header>
     <main class="changelog">
+        <article id="v0-6-0">
+            <h2>0.6.0 — early release</h2>
+            <p class="meta"><time datetime="2026-12-10">December 10, 2026</time></p>
+            <h3>The command line</h3>
+            <ul>
+                <li><strong>Plain text by default.</strong> Every command now prints readable text at a terminal, in
+                the style of the matching <code>git</code> command: <code>status</code> like <code>git status -s</code>,
+                <code>log</code> like <code>git log --oneline</code>, <code>blame</code> in its columns, and a short line
+                saying what each change did. Errors print <code>error:</code> and <code>hint:</code> lines. Pass
+                <code>--json</code> for the JSON envelope, unchanged from 0.5.0; the agent skill now does this on every
+                call.</li>
+                <li><strong><code>switchyard &lt;folder&gt;</code> opens it.</strong> <code>switchyard .</code> (or
+                <code>switchyard open [path]</code>) opens the repository in the app, or brings its window to the
+                front, and activates Switchyard. A folder that is not a repository says so and opens nothing.</li>
+            </ul>
+            <h3>The app</h3>
+            <ul>
+                <li><strong>A tidier toolbar.</strong> Four groups: the branch with its full status, Undo with the
+                history menu and Redo, Fetch/Pull/Push, and Open….</li>
+            </ul>
+        </article>
         <article id="v0-5-0">
             <h2>0.5.0 — early release</h2>
             <p class="meta"><time datetime="2026-12-10">December 10, 2026</time></p>
