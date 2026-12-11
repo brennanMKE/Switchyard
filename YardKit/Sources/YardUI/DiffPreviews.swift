@@ -125,9 +125,15 @@ nonisolated enum DiffPreviews {
     /// `nil` when neither can render it.
     static func render(_ side: Materialized) async -> DiffPreview? {
         let type = UTType(filenameExtension: side.url.pathExtension)
+        // Decoded now, from bytes in memory: an image from a URL source
+        // decodes lazily, at first draw, after `load` has removed its temp
+        // file -- the VM spike's blob-side PNGs drew as an empty checkerboard
+        // while the working-tree side, still on disk, drew.
         if let type, type.conforms(to: .image), !type.conforms(to: .svg),
-           let source = CGImageSourceCreateWithURL(side.url as CFURL, nil),
-           let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+           let data = try? Data(contentsOf: side.url),
+           let source = CGImageSourceCreateWithData(data as CFData, nil),
+           let image = CGImageSourceCreateImageAtIndex(
+               source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) {
             let pixels = CGSize(width: image.width, height: image.height)
             return DiffPreview(image: image, displaySize: pixels, pixelSize: pixels, byteCount: side.byteCount)
         }

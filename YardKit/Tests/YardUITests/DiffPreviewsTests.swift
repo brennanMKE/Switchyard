@@ -69,6 +69,24 @@ private func file(_ path: String, in files: [FileDiff]) throws -> FileDiff {
     #expect(after.pixelSize == CGSize(width: 6, height: 5))
     #expect(after.displaySize == CGSize(width: 6, height: 5), "drawn at most 1:1")
     #expect(after.byteCount == (try png(width: 6, height: 5)).count)
+    // Drawn after `load` removed its temp files: the pixels are still there.
+    #expect(try centreAlpha(of: before.image) > 0, "the blob-side image draws as nothing")
+}
+
+/// The alpha of `image`'s centre pixel, drawn into a fresh bitmap.
+private func centreAlpha(of image: CGImage) throws -> UInt8 {
+    var pixel: [UInt8] = [0, 0, 0, 0]
+    let drawn = pixel.withUnsafeMutableBytes { buffer -> Bool in
+        guard let context = CGContext(
+            data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        let x = -CGFloat(image.width / 2), y = -CGFloat(image.height / 2)
+        context.draw(image, in: CGRect(x: x, y: y, width: CGFloat(image.width), height: CGFloat(image.height)))
+        return true
+    }
+    try #require(drawn)
+    return pixel[3]
 }
 
 @Test func deletedPNGHasOnlyABefore() async throws {
