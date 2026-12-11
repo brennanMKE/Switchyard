@@ -103,7 +103,7 @@ public struct FileDiffView: View {
             // #0788: a binary change Quick Look can preview, or an SVG,
             // shows its Before and After; an SVG keeps its hunks below.
             if case let .loaded(pair) = preview {
-                DiffPreviewView(pair: pair)
+                DiffPreviewView(pair: pair, path: file.path)
             }
 
             // Binary files are reported, not rendered -- `FileDiff.isBinary`

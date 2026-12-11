@@ -8,14 +8,16 @@ import SwiftUI
 
 struct DiffPreviewView: View {
     let pair: DiffPreviewPair
+    /// The file's path, in each side's accessibility identifier.
+    let path: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             if let before = pair.before {
-                side(before, title: "Before", identifier: "diff-preview-before")
+                side(before, title: "Before", identifier: "diff-preview-before-\(path)")
             }
             if let after = pair.after {
-                side(after, title: "After", identifier: "diff-preview-after")
+                side(after, title: "After", identifier: "diff-preview-after-\(path)")
             }
         }
         .padding(.vertical, 4)
