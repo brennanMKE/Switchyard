@@ -528,6 +528,12 @@ typeset -ga UITEST_SPIKES=(
   "0730 Spike0730NoWindowUITests none -"
   "0699 Spike0699ComposerButtonsLightUITests light -"
   "0699 Spike0699ComposerButtonsDarkUITests dark -"
+  "0740 Spike0740ToolbarBeforeLightUITests before-light -"
+  "0740 Spike0740ToolbarBeforeDarkUITests before-dark -"
+  "0740 Spike0740ToolbarV1LightUITests v1-light -"
+  "0740 Spike0740ToolbarV1DarkUITests v1-dark -"
+  "0740 Spike0740ToolbarV2LightUITests v2-light -"
+  "0740 Spike0740ToolbarV3LightUITests v3-light -"
 )
 
 # uitest_select <selector>...: prints `<label> <class>` for every selected
