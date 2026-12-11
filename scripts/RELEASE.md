@@ -62,7 +62,11 @@ chains one of them into another.
    `MARKETING_VERSION` lives in `Switchyard.xcodeproj/project.pbxproj`, once
    per target configuration; every occurrence must agree (the preflight,
    `release.sh` and `tag-release.sh` all refuse drift). SemVer. Commit a bump
-   on its own as `Version X.Y.Z`. 0.5.0 is already set.
+   on its own as `Version X.Y.Z`.
+
+   **Stay on 0.x (Brennan, 2026-12-10):** bump the minor, never the major,
+   until he says otherwise, so 0.9.0 is followed by 0.10.0, not 1.0.0. A
+   fix-only release bumps the patch (0.5.1).
 
    **Never set `CURRENT_PROJECT_VERSION` by hand.** `make-release.sh` stamps
    the UTC build time `YYYYMMDDHHMM` into `CFBundleVersion` (#0701), the number
