@@ -20,7 +20,13 @@ let package = Package(
         .library(name: "YardCommands", targets: ["YardCommands"]),
         .executable(name: "switchyard", targets: ["switchyard"]),
     ],
-    dependencies: [],
+    dependencies: [
+        // #0736: in-app updates, as Batty does. Linked by YardUI only, which
+        // only the app links -- never by `switchyard` (Batty's CLI crashed
+        // when it transitively linked Sparkle), YardKit, YardGit or
+        // YardCommands.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
+    ],
     targets: [
         .target(
             name: "YardGit",
@@ -34,7 +40,10 @@ let package = Package(
         ),
         .target(
             name: "YardUI",
-            dependencies: ["YardKit", "YardGit"],
+            dependencies: [
+                "YardKit", "YardGit",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
             path: "Sources/YardUI",
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),

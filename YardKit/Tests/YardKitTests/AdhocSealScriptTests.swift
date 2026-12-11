@@ -165,6 +165,88 @@ struct AdhocSealScriptTests {
         #expect(!main.output.contains("runtime"), "main executable kept the hardened runtime: \(main.output)")
     }
 
+    /// #0736: builds `<dir>/Fake.app` shaped like an unsigned **Release**
+    /// build that embeds Sparkle: a main executable linking
+    /// `@rpath/Fake.framework/Versions/A/Fake` from `Contents/Frameworks`, a
+    /// versioned framework carrying a helper executable (Sparkle's
+    /// `Autoupdate`), and no debug dylib. Everything is linker-signed.
+    private func makeFrameworkBundle(in dir: URL) throws -> URL {
+        let app = dir.appendingPathComponent("Fake.app")
+        let fm = FileManager.default
+        let macOS = app.appendingPathComponent("Contents/MacOS")
+        let framework = app.appendingPathComponent("Contents/Frameworks/Fake.framework")
+        let version = framework.appendingPathComponent("Versions/A")
+        try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
+        try fm.createDirectory(at: version.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: framework.appendingPathComponent("Versions/Current").path, withDestinationPath: "A")
+        try fm.createSymbolicLink(atPath: framework.appendingPathComponent("Fake").path, withDestinationPath: "Versions/Current/Fake")
+        try fm.createSymbolicLink(atPath: framework.appendingPathComponent("Resources").path, withDestinationPath: "Versions/Current/Resources")
+
+        let librarySource = dir.appendingPathComponent("lib.c")
+        try Data("int fake_framework_value(void) { return 7; }\n".utf8).write(to: librarySource)
+        let mainSource = dir.appendingPathComponent("main.c")
+        try Data("int fake_framework_value(void);\nint main(void) { return fake_framework_value() == 7 ? 0 : 1; }\n".utf8)
+            .write(to: mainSource)
+        let helperSource = dir.appendingPathComponent("helper.c")
+        try Data("int main(void) { return 0; }\n".utf8).write(to: helperSource)
+
+        let library = try run("/usr/bin/xcrun", [
+            "clang", "-dynamiclib", librarySource.path, "-o", version.appendingPathComponent("Fake").path,
+            "-install_name", "@rpath/Fake.framework/Versions/A/Fake",
+        ])
+        try #require(library.status == 0, "clang -dynamiclib failed: \(library.output)")
+        let helper = try run("/usr/bin/xcrun", ["clang", helperSource.path, "-o", version.appendingPathComponent("Autoupdate").path])
+        try #require(helper.status == 0, "clang failed: \(helper.output)")
+        let main = try run("/usr/bin/xcrun", [
+            "clang", mainSource.path, version.appendingPathComponent("Fake").path,
+            "-o", macOS.appendingPathComponent("Fake").path, "-Wl,-rpath,@executable_path/../Frameworks",
+        ])
+        try #require(main.status == 0, "clang failed: \(main.output)")
+
+        let frameworkInfo: [String: Any] = [
+            "CFBundleExecutable": "Fake",
+            "CFBundleIdentifier": "test.adhoc-seal.fake-framework",
+            "CFBundlePackageType": "FMWK",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: frameworkInfo, format: .xml, options: 0)
+            .write(to: version.appendingPathComponent("Resources/Info.plist"))
+        let info: [String: Any] = [
+            "CFBundleExecutable": "Fake",
+            "CFBundleIdentifier": "test.adhoc-seal.fake-release-framework",
+            "CFBundlePackageType": "APPL",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Contents/Info.plist"))
+        return app
+    }
+
+    /// #0736: a Release build that embeds Sparkle must stay LAUNCHABLE. An
+    /// ad-hoc main executable with the hardened runtime refuses an ad-hoc
+    /// framework ("different Team IDs", exit 134) while `codesign --verify`
+    /// still passes, so the seal drops the runtime when Contents/Frameworks
+    /// holds a framework, and re-signs the framework's helpers inside-out.
+    @Test func sealedFrameworkBundleStillLaunches() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("adhoc-seal-framework-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let app = try makeFrameworkBundle(in: dir)
+
+        let sealed = try run("/bin/zsh", [repoRoot.appendingPathComponent("scripts/adhoc-seal-app.sh").path, app.path])
+        #expect(sealed.status == 0, "adhoc-seal-app.sh failed: \(sealed.output)")
+
+        let verified = try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app.path])
+        #expect(verified.status == 0, "sealed bundle does not verify: \(verified.output)")
+
+        let launched = try run(app.appendingPathComponent("Contents/MacOS/Fake").path, [])
+        #expect(launched.status == 0, "sealed framework bundle did not launch: \(launched.output)")
+
+        let helper = try run("/usr/bin/codesign", [
+            "-dv", app.appendingPathComponent("Contents/Frameworks/Fake.framework/Versions/A/Autoupdate").path,
+        ])
+        #expect(helper.output.contains("adhoc,runtime"), "framework helper not re-signed: \(helper.output)")
+    }
+
     /// #0436: `build-for-testing` of the Switchyard scheme creates the hosted
     /// unit-test bundle's directories inside the app
     /// (`Contents/PlugIns/SwitchyardTests.xctest/Contents/MacOS`, empty)

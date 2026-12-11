@@ -25,6 +25,17 @@ struct SwitchyardCommands: Commands {
     let store = RepositoryTabs.shared
 
     var body: some Commands {
+        // #0736: Switchyard ▸ Check for Updates…, as Batty does. Disabled (and
+        // the updater never started) when the build has no feed URL or no
+        // EdDSA public key -- every Debug build, and Release until the key
+        // exists. See `UpdaterController`.
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") {
+                UpdaterController.shared.checkForUpdates()
+            }
+            .disabled(!UpdaterController.shared.isConfigured)
+        }
+
         // #0417: File ▸ New Tab (⌘T) replaces SwiftUI's File ▸ New Window.
         // That item opens a window from the group's `defaultValue`, which is
         // the launch window's id (`WindowStore.initialWindowID`), so it can
