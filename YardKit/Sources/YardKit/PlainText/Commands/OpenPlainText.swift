@@ -1,11 +1,18 @@
-// OpenPlainText.swift — plain text for `switchyard open` (#0743 stub; tailored by its #0742 child).
+// OpenPlainText.swift — plain text for `switchyard open` (#0786).
 
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+/// `Opened /path/to/repo` when the window was not on screen, `Focused
+/// /path/to/repo` when it already was.
 nonisolated enum OpenPlainText: PlainTextRenderer {
     static let command = "open"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        guard let path = context.result["path"]?.string,
+              let window = context.result["window"]?.string
+        else { return nil }
+        switch window {
+        case "opened": return "Opened \(path)"
+        case "focused": return "Focused \(path)"
+        default: return nil
+        }
     }
 }

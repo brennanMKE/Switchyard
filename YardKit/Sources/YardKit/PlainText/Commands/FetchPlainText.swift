@@ -1,11 +1,12 @@
-// FetchPlainText.swift — plain text for `switchyard fetch` (#0743 stub; tailored by its #0742 child).
-
-/// Returns nil until tailored, so `GenericPlainText` renders the payload.
-/// See the pattern comment in `PlainText/PlainTextRenderer.swift`.
+// FetchPlainText.swift — plain text for `switchyard fetch` (#0776).
+///
+///     Fetched origin, upstream
 nonisolated enum FetchPlainText: PlainTextRenderer {
     static let command = "fetch"
 
     static func render(_ context: PlainTextContext) -> String? {
-        nil
+        guard let remotes = context.result["remotes"]?.array else { return nil }
+        let names = remotes.compactMap(\.string)
+        return names.isEmpty ? "No remotes to fetch" : "Fetched \(names.joined(separator: ", "))"
     }
 }
