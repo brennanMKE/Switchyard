@@ -1,0 +1,20 @@
+# Switchyard
+
+> Switchyard is a macOS git client with journaled undo and an agent-facing command-line tool, `switchyard`, that prints one JSON object per command.
+
+Agents working in a git repository on a Mac with Switchyard.app installed can use `switchyard` instead of raw git: read repository state as JSON (whereami, status, log, graph, hunks), stage and commit, sync with remotes, rewrite local history without an editor, and undo any of it. `review`, `ask` and `resolve` hand a decision to the human at the app. Start with the skill, which covers the workflows.
+
+## Docs
+
+- [Agent skill](https://github.com/brennanMKE/Switchyard/blob/main/skills/switchyard/SKILL.md): commands, exit codes and workflows for coding agents; `switchyard skill` prints the installed version
+- [CLI reference](https://switchyard.sstools.co/docs/cli/index.md): every switchyard command, flag, result field and exit code
+- [schema.json](https://switchyard.sstools.co/docs/cli/schema.json): machine-readable CLI surface, the output of `switchyard schema`
+
+## Downloads
+
+- [Switchyard 0.5.0 for macOS](https://switchyard.sstools.co/downloads/Switchyard-0.5.0.dmg)
+
+## Optional
+
+- [Changelog](https://switchyard.sstools.co/changelog.html)
+- [Source on GitHub](https://github.com/brennanMKE/Switchyard)

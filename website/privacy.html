@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy — Switchyard</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" href="assets/switchyard-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page">
+    <header class="page-header">
+        <a class="back" href="index.html">← Switchyard</a>
+        <h1>Privacy</h1>
+    </header>
+    <main class="prose">
+        <h2>Summary</h2>
+        <p>
+            Switchyard collects no telemetry, no analytics and no usage data. It works on
+            repositories on your Mac and shares nothing with the developer or any third party.
+        </p>
+
+        <h2>Network requests</h2>
+        <p>
+            Switchyard itself makes one kind of outbound request:
+        </p>
+        <ul>
+            <li>
+                <strong>Update checks.</strong> The Sparkle update framework periodically fetches
+                <a href="appcast.xml">https://switchyard.sstools.co/appcast.xml</a> so the app can
+                tell you when a new version is available, and downloads the new version from
+                switchyard.sstools.co when you choose to install it.
+            </li>
+        </ul>
+        <p>
+            These requests carry nothing that identifies you beyond what any HTTPS request
+            carries: your IP address and standard request headers, which include Switchyard's
+            version. No account, cookie or identifier is sent.
+        </p>
+        <p>
+            Fetch, pull, push and prune, and adding a remote with its branches fetched, run
+            <code>git</code> against the remotes your repository is configured with, when you or
+            the <code>switchyard</code> command ask for them. They go to those hosts with your own
+            git credentials, under those hosts' privacy terms. Switchyard does not fetch on its own.
+            Your repository's git hooks run as they would with <code>git</code>, and do whatever they
+            are written to do.
+        </p>
+
+        <h2>Local data</h2>
+        <p>
+            Switchyard keeps its preferences, the repositories you had open, and unsent commit
+            message drafts in its preferences on your Mac. The undo journal lives inside each
+            repository, as git objects under <code>refs/switchyard/journal/</code>. None of it leaves
+            your Mac unless you push those refs yourself.
+        </p>
+        <p>
+            The <code>switchyard</code> command talks to the app over a local XPC connection on
+            your Mac; it does not use the network.
+        </p>
+
+        <h2>Crash reports</h2>
+        <p>
+            Switchyard does not collect, transmit or upload crash reports. macOS may keep a crash
+            log locally; sharing it with us in an issue on GitHub is entirely up to you.
+        </p>
+
+        <h2>Source</h2>
+        <p>
+            The source is open on <a href="https://github.com/brennanMKE/Switchyard">GitHub</a>.
+            What's described here can be checked against the code.
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+            Questions or concerns: file an issue at
+            <a href="https://github.com/brennanMKE/Switchyard/issues">github.com/brennanMKE/Switchyard/issues</a>.
+        </p>
+
+        <p class="meta">Last updated: 2026-12-10.</p>
+    </main>
+    <footer>
+        <nav>
+            <a href="docs/cli/index.html">CLI reference</a>
+            <a href="changelog.html">Changelog</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="https://github.com/brennanMKE/Switchyard/issues">Report an issue</a>
+        </nav>
+        <p class="copyright">© Switchyard contributors.</p>
+    </footer>
+</body>
+</html>

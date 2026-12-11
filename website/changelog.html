@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Changelog — Switchyard</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" href="assets/switchyard-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page">
+    <header class="page-header">
+        <a class="back" href="index.html">← Switchyard</a>
+        <h1>Changelog</h1>
+    </header>
+    <main class="changelog">
+        <article id="v0-5-0">
+            <h2>0.5.0 — early release</h2>
+            <p class="meta">The first public build: a macOS git client with journaled undo, and a command-line tool that lets a coding agent work on the same repository.</p>
+            <h3>The app</h3>
+            <ul>
+                <li><strong>Open repositories in tabs.</strong> File&nbsp;▸&nbsp;Open, Open Recent and drag-and-drop, one
+                window tab per repository.</li>
+                <li><strong>The branch map.</strong> History drawn with every branch tip on the top row under its label
+                and each branch's commits down its own lane. Commits only on remote-tracking branches are dimmed. The
+                sidebar lists branches with ahead/behind counts, remotes, tags, worktrees and stashes.</li>
+                <li><strong>Staging and committing.</strong> Stage, unstage and discard whole files, hunks or selected
+                lines. Commit or amend from a composer with Recent Messages and Co-Author menus, a guide line,
+                <code>commit.template</code> support and a draft kept per repository.</li>
+                <li><strong>Editing history.</strong> From a commit's menu: Edit Message, Fixup or Squash with Parent,
+                Split, Swap with Parent or Child, Delete, Revert, Cherry-Pick, Merge into Current Branch, Rebase onto
+                Here, Set Branch Tip, Add Tag and Create Branch.</li>
+                <li><strong>Journaled undo.</strong> Every change Switchyard makes is recorded first, and
+                Edit&nbsp;▸&nbsp;Undo and Redo walk the journal. Undo stops at a push, and at renaming or removing a
+                remote.</li>
+                <li><strong>Remotes.</strong> Fetch, pull (fast-forward only) and push (never forced); add, edit, rename,
+                remove and prune remotes.</li>
+                <li><strong>Branches, tags and stashes.</strong> Switch branches, check out a remote branch as a local
+                one, delete branches and tags, and push, apply, pop and drop stashes.</li>
+                <li><strong>Reading history.</strong> Blame and file history; search history by message, author, path
+                or content; diffs that can ignore whitespace, highlight changed words and show more or less context.
+                History stays quick on large repositories.</li>
+            </ul>
+            <h3>The command line</h3>
+            <ul>
+                <li><strong><code>switchyard</code>, inside the app.</strong> Install it to <code>/usr/local/bin</code>
+                with File&nbsp;▸&nbsp;Install Command Line Tool…. It drives the app, launching it when needed, so the
+                CLI and the window share one engine.</li>
+                <li><strong>44 commands, JSON out.</strong> Read state (<code>whereami</code>, <code>status</code>,
+                <code>log</code>, <code>graph</code>, <code>hunks</code>, <code>blame</code>), stage and commit, sync
+                with remotes, rewrite history without an editor, and <code>undo</code> or <code>redo</code> any of it.
+                Every reply is one JSON object with <code>"schemaVersion": 1</code>. See the
+                <a href="docs/cli/index.html">CLI reference</a>.</li>
+                <li><strong>A human in the loop.</strong> <code>review</code>, <code>ask</code> and <code>resolve</code>
+                hand a decision to the person at the app and wait for it.</li>
+                <li><strong>An agent skill.</strong> <code>switchyard skill</code> prints a skill that teaches a coding
+                agent the commands and workflows; Claude Code can install it as a plugin.</li>
+            </ul>
+            <h3>Updates</h3>
+            <ul>
+                <li><strong>Check for Updates.</strong> Switchyard updates itself with Sparkle from
+                <a href="appcast.xml">appcast.xml</a>.</li>
+            </ul>
+        </article>
+    </main>
+    <footer>
+        <nav>
+            <a href="docs/cli/index.html">CLI reference</a>
+            <a href="changelog.html">Changelog</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="https://github.com/brennanMKE/Switchyard/issues">Report an issue</a>
+        </nav>
+        <p class="copyright">© Switchyard contributors. MIT licensed.</p>
+    </footer>
+</body>
+</html>
