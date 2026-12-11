@@ -459,8 +459,9 @@ public struct ContentView: View {
         // it is app-global, not per-repository, and the "the CLI can't
         // connect" diagnosis usually happens with no repository open. Only
         // rendered when the app target injected a model; tests and previews
-        // pass nothing and see nothing.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // pass nothing and see nothing. #0789: below the content, not a
+        // safe-area inset over it -- the HSplitView panes scrolled under it.
+        .barBelow {
             if let transportStatus {
                 DisclosureGroup("Transport", isExpanded: $transportExpanded) {
                     TransportStatusPane(model: transportStatus)

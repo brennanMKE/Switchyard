@@ -34,6 +34,13 @@ struct SwitchyardApp: App {
     static let uiTestRealSurfaces: Bool = ProcessInfo.processInfo.arguments
         .contains("-uiTestRealSurfaces")
 
+    /// #0789: with `-uiTestRealSurfaces`, also draw the Transport bar a
+    /// production window always has, so a spike can check that nothing
+    /// scrolls under it. Off by default: every other spike's layout is
+    /// unchanged.
+    static let uiTestTransportBar: Bool = ProcessInfo.processInfo.arguments
+        .contains("-uiTestTransportBar")
+
     init() {
         // #0679: every scene disables restoration, so AppKit's persisted
         // state after a force-quit or crash can only restore nothing -- and
@@ -95,7 +102,9 @@ struct SwitchyardApp: App {
                 // repository. A per-view fallback made every window show
                 // the launch repository.
                 if Self.uiTestRealSurfaces {
-                    ContentView(window: WindowStore.shared.windowState(for: windowID.wrappedValue))
+                    ContentView(
+                        transportStatus: Self.uiTestTransportBar ? appDelegate.transportBridge.model : nil,
+                        window: WindowStore.shared.windowState(for: windowID.wrappedValue))
                         // #0686: and no SwiftUI animations.
                         .transaction(UITestAnimationPolicy.disableAnimations)
                 } else {
