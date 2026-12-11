@@ -128,7 +128,7 @@ public struct StashDetailView: View {
                 }
                 ForEach(files, id: \.path) { file in
                     if let shown = DiffViewOptions.file(file, in: shownFiles) {
-                        FileDiffView(file: shown)
+                        FileDiffView(file: shown, repositoryPath: repositoryPath)
                     } else {
                         WhitespaceOnlyFileView(path: file.path)
                     }
