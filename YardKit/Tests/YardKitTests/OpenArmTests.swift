@@ -141,11 +141,11 @@ struct OpenArmTests {
         #expect(OpenArm.absolutePath("~/x", relativeTo: "/a") == NSHomeDirectory() + "/x")
     }
 
-    @Test func parseTakesAtMostOnePathAndNoFlags() throws {
-        #expect(try OpenArm.parse(["open"]).get() == ".")
-        #expect(try OpenArm.parse(["open", "../x"]).get() == "../x")
-        #expect(throws: OpenArm.CLIUsageRefusal.self) { try OpenArm.parse(["open", "a", "b"]).get() }
-        #expect(throws: OpenArm.CLIUsageRefusal.self) { try OpenArm.parse(["open", "--force"]).get() }
+    @Test func parseTakesAtMostOnePathAndNoFlags() {
+        #expect(OpenArm.parse(["open"]) == .path("."))
+        #expect(OpenArm.parse(["open", "../x"]) == .path("../x"))
+        #expect(OpenArm.parse(["open", "a", "b"]) == .refusal("open takes at most one path; got 2 arguments."))
+        #expect(OpenArm.parse(["open", "--force"]) == .refusal("open takes no flags; got '--force'."))
     }
 
     // MARK: - Inside a repository: the app is asked, then activated

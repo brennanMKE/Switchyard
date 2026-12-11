@@ -59,22 +59,25 @@ public enum OpenArm {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
-    /// Parses `open [path]`: no flags (help was answered before dispatch), at
-    /// most one path. Returns the path argument, `.` when omitted.
-    static func parse(_ arguments: [String]) -> Result<String, CLIUsageRefusal> {
-        let tail = Array(arguments.dropFirst())
-        if let flag = tail.first(where: { $0.hasPrefix("-") && $0 != "-" }) {
-            return .failure(CLIUsageRefusal(message: "open takes no flags; got '\(flag)'."))
-        }
-        guard tail.count <= 1 else {
-            return .failure(CLIUsageRefusal(
-                message: "open takes at most one path; got \(tail.count) arguments."))
-        }
-        return .success(tail.first ?? ".")
+    /// What `parse` read from `open [path]`.
+    enum Parsed: Equatable {
+        /// The path argument, `.` when omitted.
+        case path(String)
+        /// A usage refusal's message (exit 1).
+        case refusal(String)
     }
 
-    struct CLIUsageRefusal: Error, Equatable {
-        let message: String
+    /// Parses `open [path]`: no flags (help was answered before dispatch), at
+    /// most one path.
+    static func parse(_ arguments: [String]) -> Parsed {
+        let tail = Array(arguments.dropFirst())
+        if let flag = tail.first(where: { $0.hasPrefix("-") && $0 != "-" }) {
+            return .refusal("open takes no flags; got '\(flag)'.")
+        }
+        guard tail.count <= 1 else {
+            return .refusal("open takes at most one path; got \(tail.count) arguments.")
+        }
+        return .path(tail.first ?? ".")
     }
 
     /// True when `directory` is inside a git repository, asking
@@ -134,9 +137,9 @@ public enum OpenArm {
     ) async -> (stdout: String, stderr: String, exitCode: ExitCode) {
         let argument: String
         switch parse(arguments) {
-        case let .failure(refusal):
-            return failure(.usage, refusal.message)
-        case let .success(value):
+        case let .refusal(message):
+            return failure(.usage, message)
+        case let .path(value):
             argument = value
         }
         let path = absolutePath(argument, relativeTo: workingDirectory)
