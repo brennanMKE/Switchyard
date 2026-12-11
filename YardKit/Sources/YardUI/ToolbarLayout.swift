@@ -67,9 +67,19 @@ public nonisolated enum ToolbarLayout {
     /// The window title block ("toolbar-repo" over "remote-main"): 160 pt,
     /// x = 92…252, when the toolbar was full.
     static let titleReserve: CGFloat = 160
-    /// #0740: a `ToolbarSpacer(.fixed)` between two glass groups.
-    /// PROVISIONAL until measured in the VM.
-    static let groupSpacing: CGFloat = 12
+    /// #0740: what a `ToolbarSpacer(.fixed)` between two glass groups adds.
+    /// Measured in the VM (build/ui-tests/0740-run1, spike-0740 v1, Dark,
+    /// 1024 pt): the grouped toolbar spans 589 pt where its items add up
+    /// to 541, so the three spacers take 48.
+    static let groupSpacing: CGFloat = 16
+    /// #0740: Undo or Redo inside the journal's one `ToolbarItem` is its
+    /// title plus 36: Undo 67 (32.5), Redo 67 (31.1).
+    static let journalTitledPadding: CGFloat = 36
+    /// #0740: the Recent Operations menu between them: 50.
+    static let journalMenuWidth: CGFloat = 50
+    /// #0740: the branch control's trailing padding, so the capsule's
+    /// rounded end does not clip the status ("in sync").
+    public static let branchTrailingPadding: CGFloat = 10
     /// The last item ends 4 pt from the window's edge (1020 of 1024).
     static let trailingInset: CGFloat = 4
     /// A titled button is its title plus 54: Undo 86 (title 32.5), Redo 81
@@ -128,11 +138,12 @@ public nonisolated enum ToolbarLayout {
         let branchTitle = state.map(ToolbarBranchStatus.title(for:)) ?? "No repository"
         let menu = textWidth(branchTitle, buttonFont) + branchMenuPadding
         let branchGroup: CGFloat = if let state, let status = statusText(for: state, remotes: remotes) {
-            menu + branchGroupPadding + textWidth(status, statusFont)
+            menu + branchGroupPadding + textWidth(status, statusFont) + branchTrailingPadding
         } else {
-            menu + branchGroupPaddingWithoutStatus
+            menu + branchGroupPaddingWithoutStatus + branchTrailingPadding
         }
-        let journal = titled(undoTitle) + recentOperationsWidth + titled(redoTitle)
+        let journal = textWidth(undoTitle, buttonFont) + textWidth(redoTitle, buttonFont)
+            + 2 * journalTitledPadding + journalMenuWidth
         let remote = RemoteOperation.allCases.reduce(CGFloat(0)) { sum, operation in
             sum + button(ToolbarBranchStatus.buttonTitle(operation, for: state), remoteLabel, iconOnly: iconOnlyWidth)
         }

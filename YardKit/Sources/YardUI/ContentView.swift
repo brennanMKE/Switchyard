@@ -313,14 +313,6 @@ public struct ContentView: View {
     /// is the right home; nothing else reads it.
     @State private var transportExpanded = false
 
-    /// #0740 EXPERIMENT: which toolbar arrangement a UI test asked for.
-    nonisolated static let toolbarVariant0740: Int = {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-uiTest0740Toolbar"),
-              index + 1 < arguments.count else { return 0 }
-        return Int(arguments[index + 1]) ?? 0
-    }()
-
     /// #0633: the branch control leads — "main ▾  in sync with
     /// origin"; its menu switches branch through `runRefAction`, so
     /// Undo reverts it like a sidebar switch.
@@ -479,51 +471,33 @@ public struct ContentView: View {
                 .background(.bar)
             }
         }
+        // #0740: four glass groups, left to right (`ToolbarLayout.groups`).
+        // macOS 26's toolbar merges adjacent button items into one capsule
+        // whatever `ToolbarItemGroup` declared them, so a fixed spacer
+        // separates every two groups, and the journal's three controls
+        // share one `ToolbarItem` — as separate items the Recent Operations
+        // menu took a capsule of its own and split Undo from Redo, and
+        // Redo merged with Fetch, Pull, Push and Open….
         .toolbar {
-            // #0740 EXPERIMENT (removed before merge): `-uiTest0740Toolbar N`.
-            let variant = Self.toolbarVariant0740
             ToolbarItem {
                 branchToolbarControl
-                    .padding(.trailing, variant == 0 ? 0 : 10)
-                    .fixedSize(horizontal: variant != 0, vertical: false)
+                    .padding(.trailing, ToolbarLayout.branchTrailingPadding)
+                    .fixedSize()
             }
-            if variant == 0 {
-                ToolbarItemGroup {
-                    JournalToolbarButtons(target: journalMenuTarget)
-                        .labelStyle(.titleAndIcon)
-                }
-            } else if variant == 1 {
-                ToolbarSpacer(.fixed)
-                ToolbarItem {
-                    HStack(spacing: 0) {
-                        JournalToolbarButtons(target: journalMenuTarget)
-                            .labelStyle(.titleAndIcon)
-                    }
-                }
-            } else if variant == 2 {
-                ToolbarSpacer(.fixed)
-                ToolbarItem {
-                    ControlGroup {
-                        JournalToolbarButtons(target: journalMenuTarget)
-                            .labelStyle(.titleAndIcon)
-                    }
-                }
-            } else {
-                ToolbarSpacer(.fixed)
-                ToolbarItemGroup {
+            ToolbarSpacer(.fixed)
+            // #0613: Undo and Redo named after the step (guide §11
+            // decision 50). Title and icon both, so the label reads.
+            ToolbarItem {
+                HStack(spacing: 0) {
                     JournalToolbarButtons(target: journalMenuTarget)
                         .labelStyle(.titleAndIcon)
                 }
             }
-            if variant != 0 {
-                ToolbarSpacer(.fixed)
-            }
+            ToolbarSpacer(.fixed)
             ToolbarItemGroup {
                 remoteToolbarButtons
             }
-            if variant != 0 {
-                ToolbarSpacer(.fixed)
-            }
+            ToolbarSpacer(.fixed)
             ToolbarItem {
                 openToolbarButton
             }

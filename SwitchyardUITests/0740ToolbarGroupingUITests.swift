@@ -9,21 +9,22 @@
 // width, Light and Dark, and checks the frames: Undo, the menu and Redo
 // abut with nothing between them, and Fetch starts a separate group.
 // Each appearance is its own class: a second launch in one session opens
-// no window (#0613).
+// no window (#0613). Run it per class (`UITEST_PER_CLASS=1`): in one batch
+// the class after a resized window's opened no window (0740-run1).
 
 import AppKit
 import XCTest
 
 class Spike0740ToolbarGroupingSupport: XCTestCase {
-    /// `nil` launches the shipping toolbar; a number picks a #0740
-    /// experiment arrangement (`-uiTest0740Toolbar`).
     @MainActor
-    func checkToolbar(dark: Bool, variant: Int? = nil, name: String) {
+    func checkToolbar(dark: Bool, name: String) {
         continueAfterFailure = true
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestRepository", UITestRemoteFixture.pullRepository, "-uiTestRealSurfaces"]
             + (dark ? ["-uiTestDarkAppearance"] : [])
-            + (variant.map { ["-uiTest0740Toolbar", String($0)] } ?? [])
+            // No AppKit restored state (UITestSupport's launch-count quirk):
+            // in 0740-run1 and -run2 every Light launch opened no window.
+            + ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitFast(timeout: 60), "the app opened no window")
@@ -32,9 +33,12 @@ class Spike0740ToolbarGroupingSupport: XCTestCase {
         let redo = app.buttons.matching(identifier: "toolbar-redo").firstMatch
         XCTAssertTrue(redo.waitFast(timeout: 30), "the toolbar has no Redo")
 
+        let defaultWidth = window.frame.width
         check(app, window, "\(name)-default")
         resize(window, toWidth: 900)
         check(app, window, "\(name)-narrow")
+        // Leave the window as it opened, for whatever class runs next.
+        resize(window, toWidth: defaultWidth)
     }
 
     @MainActor
@@ -77,7 +81,9 @@ class Spike0740ToolbarGroupingSupport: XCTestCase {
         let journalGap = max(list.minX - undo.maxX, redo.minX - list.maxX)
         XCTAssertGreaterThan(fetch.minX - redo.maxX, journalGap + 4,
                              "\(label): Fetch is not separated from Redo")
-        // The branch status is shown whole: its frame ends before Undo's.
+        // The branch status is laid out whole and ends before Undo. (XCUI
+        // reports the text's frame, not the capsule's clip, so the clipping
+        // itself is judged from the kept screenshots.)
         if let statusFrame = frames["toolbar-branch-status"], !statusFrame.isNull {
             XCTAssertLessThan(statusFrame.maxX, undo.minX, "\(label): the branch status runs into Undo")
             let font = NSFont.systemFont(ofSize: 12)
@@ -109,26 +115,10 @@ class Spike0740ToolbarGroupingSupport: XCTestCase {
     }
 }
 
-final class Spike0740ToolbarBeforeLightUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarBeforeLight() { checkToolbar(dark: false, variant: 0, name: "v0-light") }
+final class Spike0740ToolbarGroupingLightUITests: Spike0740ToolbarGroupingSupport {
+    @MainActor func testToolbarGroupsInLight() { checkToolbar(dark: false, name: "light") }
 }
 
-final class Spike0740ToolbarBeforeDarkUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarBeforeDark() { checkToolbar(dark: true, variant: 0, name: "v0-dark") }
-}
-
-final class Spike0740ToolbarV1LightUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarV1Light() { checkToolbar(dark: false, variant: 1, name: "v1-light") }
-}
-
-final class Spike0740ToolbarV1DarkUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarV1Dark() { checkToolbar(dark: true, variant: 1, name: "v1-dark") }
-}
-
-final class Spike0740ToolbarV2LightUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarV2Light() { checkToolbar(dark: false, variant: 2, name: "v2-light") }
-}
-
-final class Spike0740ToolbarV3LightUITests: Spike0740ToolbarGroupingSupport {
-    @MainActor func testToolbarV3Light() { checkToolbar(dark: false, variant: 3, name: "v3-light") }
+final class Spike0740ToolbarGroupingDarkUITests: Spike0740ToolbarGroupingSupport {
+    @MainActor func testToolbarGroupsInDark() { checkToolbar(dark: true, name: "dark") }
 }

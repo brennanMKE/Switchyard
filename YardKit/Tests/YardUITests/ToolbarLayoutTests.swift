@@ -145,3 +145,4 @@ struct SidebarFilterFieldTests {
         #expect(box.text == "")
     }
 }
+
