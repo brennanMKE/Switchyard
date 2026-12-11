@@ -21,6 +21,22 @@
         Newest item must come first — Sparkle ranks by sparkle:version.
     -->
     <item>
+      <title>0.7.0</title>
+      <pubDate>Fri, 11 Dec 2026 06:21:00 +0000</pubDate>
+      <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://switchyard.sstools.co/changelog.html#v0-7-0</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <p>Previews in diffs: changed images show Before and After, SVGs show the drawing above their text diff, and anything Quick Look can preview gets a Before/After preview.</p>
+      ]]></description>
+      <enclosure
+        url="https://switchyard.sstools.co/downloads/Switchyard-0.7.0.dmg"
+        sparkle:version="202612110621"
+        sparkle:shortVersionString="0.7.0"
+        sparkle:edSignature="K+TDHqo89erbmjpAZldIf+OtY9mlEWYJ28B36NTB917czEgcmYMQQnEWPKcJsuIg3Fa5fbVq26GoL5Tv9xpjDg=="
+        length="10662307"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>0.6.0</title>
       <pubDate>Fri, 11 Dec 2026 04:00:00 +0000</pubDate>
       <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
