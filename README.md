@@ -1,4 +1,13 @@
+<p align="center">
+  <img src="website/assets/switchyard-icon.png" alt="Switchyard icon" width="128" height="128">
+</p>
+
 # Switchyard
+
+<picture>
+  <source srcset="website/assets/screenshots/map-dark.png" media="(prefers-color-scheme: dark)">
+  <img src="website/assets/screenshots/map-light.png" alt="A Switchyard window in Map view: branches, tags, worktrees and a stash in the sidebar, the branch map, and a staged diff above the commit composer" width="1440" height="900">
+</picture>
 
 A SwiftUI git client for macOS with an agent-facing command-line tool, built for a world where a
 coding agent is a first-class user of the repository alongside a human.
