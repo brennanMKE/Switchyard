@@ -15,6 +15,17 @@
         <h1>Changelog</h1>
     </header>
     <main class="changelog">
+        <article id="v0-7-1">
+            <h2>0.7.1 — fixes</h2>
+            <p class="meta"><time datetime="2026-12-11">December 11, 2026</time></p>
+            <ul>
+                <li><strong>Pulling no longer hangs</strong> on a repository far behind its upstream. The undo
+                journal's snapshot after the pull deadlocked once the repository's tracked file names passed
+                64 KB; any operation in a large enough repository could hit it.</li>
+                <li><strong>Quick View scrolls to the end.</strong> The last files and the last diff lines are no
+                longer hidden under the Transport bar.</li>
+            </ul>
+        </article>
         <article id="v0-7-0">
             <h2>0.7.0 — early release</h2>
             <p class="meta"><time datetime="2026-12-10">December 10, 2026</time></p>
