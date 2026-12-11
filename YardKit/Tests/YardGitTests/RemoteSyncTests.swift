@@ -4,6 +4,7 @@
 // directory, reached by path. NO SIGNING KEY is created or used.
 
 import Foundation
+import Synchronization
 import Testing
 @testable import YardGit
 
@@ -342,4 +343,82 @@ func aRejectedPushThrowsGitsStderrAndWritesNoEntry(format: FixtureRepository.Ref
     await #expect(throws: CancellationError.self) { try await push.value }
     #expect(try fixture.remoteTip() == remote)
     #expect(try fixture.journalOperations() == before)
+}
+
+// MARK: - A pull from far behind (#0790)
+
+/// #0790: a fast-forward that brings in more tracked path bytes than a pipe
+/// holds (64 KiB) must complete. The post-pull journal capture feeds every
+/// tracked path to `git check-attr --stdin`, whose output streams as it
+/// reads; `GitProcess.capture` used to write all of stdin before draining
+/// stdout, so both sides blocked forever (measured: parent in `write` on
+/// stdin, child in `write` on stdout, both pipes at 65,536 bytes).
+///
+/// The pull runs detached and races a fail-safe of several minutes. That
+/// bound is never the assertion — only "it returned, with the new HEAD" is —
+/// it exists so the unfixed code fails this test instead of hanging the
+/// suite.
+@Test func aPullBringingInMoreTrackedPathsThanAPipeHoldsCompletes() async throws {
+    let fixture = try Tracked(.files)
+    defer { fixture.destroy() }
+    let git = GitProcess()
+    let writer = FileManager.default.temporaryDirectory
+        .appendingPathComponent("yard-remote-writer-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: writer) }
+    try await git.run(["clone", "-q", fixture.bare.path, writer.path])
+    // 1,500 files under a 100-byte directory: ~170 KB of path names,
+    // well past one pipe buffer.
+    let directory = "Sources/" + String(repeating: "LongComponentName/", count: 5) + "Deep"
+    try FileManager.default.createDirectory(
+        at: writer.appendingPathComponent(directory), withIntermediateDirectories: true)
+    for index in 0..<1_500 {
+        try "file \(index)\n".write(
+            to: writer.appendingPathComponent("\(directory)/file\(index).txt"),
+            atomically: false, encoding: .utf8)
+    }
+    let identity = ["-c", "user.name=Other", "-c", "user.email=other@example.invalid",
+                    "-c", "commit.gpgsign=false"]
+    try await git.run(["add", "."], workingDirectory: writer.path)
+    try await git.run(identity + ["commit", "-q", "-m", "many files"], workingDirectory: writer.path)
+    try await git.run(["push", "-q", "origin", "HEAD:refs/heads/main"], workingDirectory: writer.path)
+    let newTip = try #require(try fixture.remoteTip())
+
+    let path = fixture.path
+    let outcome = await firstToFinish(failSafe: .seconds(300)) {
+        try await RemoteSync.pull(at: path)
+    }
+
+    let result = try #require(outcome, "the pull never returned").get()
+    guard case .fastForwarded(_, let to) = result else {
+        Issue.record("expected a fast-forward, got \(result)")
+        return
+    }
+    #expect(to == newTip)
+    #expect(try fixture.repo.revParse("HEAD") == newTip)
+    #expect(try fixture.journalOperations().last == "pull")
+}
+
+/// Runs `work` unstructured and returns its result, or nil if `failSafe`
+/// passes first. Unstructured on purpose: a task group would wait for a
+/// child stuck in a blocking `write(2)` forever, and so would the test.
+private func firstToFinish<T: Sendable>(
+    failSafe: Duration, _ work: @escaping @Sendable () async throws -> T
+) async -> Result<T, any Error>? {
+    let once = Mutex(false)
+    return await withCheckedContinuation { (continuation: CheckedContinuation<Result<T, any Error>?, Never>) in
+        let resume: @Sendable (Result<T, any Error>?) -> Void = { value in
+            let first = once.withLock { done in
+                defer { done = true }
+                return !done
+            }
+            if first { continuation.resume(returning: value) }
+        }
+        Task.detached {
+            do { resume(.success(try await work())) } catch { resume(.failure(error)) }
+        }
+        Task.detached {
+            try? await Task.sleep(for: failSafe)
+            resume(nil)
+        }
+    }
 }
