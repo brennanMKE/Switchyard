@@ -61,7 +61,9 @@ public func dispatch(
     case let .success(value):
         extracted = value
     }
-    let arguments = extracted.rest
+    // #0741: `switchyard <dir>` is `switchyard open <dir>` when <dir> is an
+    // existing directory and no command of that name exists.
+    let arguments = OpenArm.shorthand(extracted.rest, workingDirectory: workingDirectory)
     let agentName = extracted.name ?? AgentFlag.name(fromEnvironment: environment)
     switch route(arguments) {
     case .local, .unknown:
@@ -89,6 +91,16 @@ public func dispatch(
         // criterion). If this interception were ever dropped, a review argv
         // would reach the app as an ordinary `perform` request and come back
         // "Unknown subcommand" at exit 1 — visible, not silent.
+        // #0741: open checks the path is a repository before it connects
+        // (a plain folder never launches the app), and activates the app
+        // after the window is shown.
+        if arguments.first == OpenArm.commandName {
+            return await OpenArm.run(
+                arguments: arguments,
+                workingDirectory: workingDirectory,
+                connect: connect,
+                performTimeout: performTimeout)
+        }
         if arguments.first == ReviewArm.commandName {
             return await ReviewArm.run(
                 arguments: arguments,

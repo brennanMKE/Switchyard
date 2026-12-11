@@ -67,6 +67,9 @@ struct GlobalJSONFlagTests {
         "ask": ["ask", "Ship it?", "--options", "yes,no"],
         "resolve": ["resolve", "--wait"],
         "watch": ["watch"],
+        // #0741: open checks the path is a repository before it connects,
+        // so in "/" it stops at exit 6 rather than reaching the connector.
+        "open": ["open"],
     ]
 
     /// A command added to the registry without a row here fails this test,
@@ -116,7 +119,8 @@ struct GlobalJSONFlagTests {
         let plain = await run(argv)
         let flagged = await run(argv + ["--json"])
 
-        #expect(plain.exitCode == .appUnavailable, "the table's argv for \(command) must parse")
+        let expected: ExitCode = command == "open" ? .repositoryError : .appUnavailable
+        #expect(plain.exitCode == expected, "the table's argv for \(command) must parse")
         #expect(flagged.exitCode == plain.exitCode, "\(command) --json: \(flagged.stdout)")
     }
 

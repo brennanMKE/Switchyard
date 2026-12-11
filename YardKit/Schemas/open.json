@@ -1,0 +1,80 @@
+{
+  "command" : "open",
+  "envelope" : {
+    "failure" : {
+      "error" : {
+        "code" : {
+          "enum" : [
+            "app_unavailable",
+            "blocked_on_conflicts",
+            "broker_unreachable",
+            "human_declined",
+            "ok",
+            "repository_error",
+            "request_failed",
+            "session_terminated",
+            "signing_failed",
+            "timed_out",
+            "usage"
+          ],
+          "type" : "string"
+        },
+        "hint" : {
+          "optional" : true,
+          "type" : "string"
+        },
+        "message" : {
+          "type" : "string"
+        }
+      },
+      "ok" : false,
+      "schemaVersion" : 1
+    },
+    "success" : {
+      "ok" : true,
+      "result" : {
+        "fields" : [
+          {
+            "description" : "The repository's working tree top level, absolute.",
+            "name" : "path",
+            "optional" : false,
+            "type" : "string"
+          },
+          {
+            "description" : "\"opened\" or \"focused\".",
+            "name" : "window",
+            "optional" : false,
+            "type" : "string"
+          }
+        ],
+        "optional" : true
+      },
+      "schemaVersion" : 1
+    }
+  },
+  "exitCodes" : [
+    {
+      "code" : 0,
+      "meaning" : "The repository's window is shown and the app is active. result: {path, window} — path is the repository's working tree top (a linked worktree's own top), window is \"opened\" when the repository was not on screen, \"focused\" when its window already was. Launches the app if it is not running."
+    },
+    {
+      "code" : 1,
+      "meaning" : "Invalid arguments — open takes at most one path and no flags."
+    },
+    {
+      "code" : 2,
+      "meaning" : "The broker could not be reached."
+    },
+    {
+      "code" : 6,
+      "meaning" : "The path is not an existing directory inside a git repository. Checked before the app is reached: nothing is launched and no window opens."
+    }
+  ],
+  "flags" : [
+
+  ],
+  "schemaName" : "open",
+  "schemaVersion" : 1,
+  "summary" : "Open the repository at a path (default .) in the app, or focus its window, and bring the app to the front. `switchyard <dir>` is the same command when <dir> is an existing directory.",
+  "usage" : "open [<path>]"
+}

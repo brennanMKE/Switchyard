@@ -526,6 +526,7 @@ typeset -ga UITEST_SPIKES=(
   "0730 Spike0730OtherWindowUITests other -"
   "0730 Spike0730EmptyWindowUITests empty -"
   "0730 Spike0730NoWindowUITests none -"
+  "0741 Spike0741OpenFromCLIUITests open -"
   "0699 Spike0699ComposerButtonsLightUITests light -"
   "0699 Spike0699ComposerButtonsDarkUITests dark -"
 )

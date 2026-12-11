@@ -9,6 +9,7 @@ import Testing
 /// arguments on 2026-09-29 (issues/0449.md, Given 3). The table is the
 /// independent source: a usage that drops one of these fails the test below.
 private let positionalPlaceholders: [String: [String]] = [
+    "open": ["<path>"],
     "log": ["<range>"],
     "verify": ["<revision>"],
     "split": ["<commit>", "<hunkID>"],
@@ -60,7 +61,7 @@ struct CommandUsageTests {
 
     @Test("every command that takes positionals names each of them in its usage")
     func positionalsAppearInUsage() throws {
-        #expect(positionalPlaceholders.count == 26)
+        #expect(positionalPlaceholders.count == 27)
         for (name, placeholders) in positionalPlaceholders {
             let spec = try #require(CommandRegistry.lookup(name: name), "\(name) is not registered")
             for placeholder in placeholders {

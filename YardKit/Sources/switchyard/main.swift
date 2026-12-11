@@ -12,7 +12,14 @@ if !result.stderr.isEmpty {
     fflush(stderr)
 }
 
-FileHandle.standardOutput.write(Data(result.stdout.utf8))
+// #0741: every envelope ends with a newline, so a shell prompt does not
+// land on the JSON's line (zsh marks a missing one with `%`). Help and
+// version text already end with one; nothing gets a second.
+var output = result.stdout
+if !output.isEmpty, !output.hasSuffix("\n") {
+    output += "\n"
+}
+FileHandle.standardOutput.write(Data(output.utf8))
 fflush(stdout)
 
 exit(Int32(result.exitCode.rawValue))
