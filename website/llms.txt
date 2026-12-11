@@ -12,7 +12,7 @@ Agents working in a git repository on a Mac with Switchyard.app installed can us
 
 ## Downloads
 
-- [Switchyard 0.6.0 for macOS](https://switchyard.sstools.co/downloads/Switchyard-0.6.0.dmg)
+- [Switchyard 0.7.0 for macOS](https://switchyard.sstools.co/downloads/Switchyard-0.7.0.dmg)
 
 ## Optional
 
