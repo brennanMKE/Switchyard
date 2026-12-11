@@ -1,0 +1,3506 @@
+{
+  "ok" : true,
+  "result" : {
+    "commands" : [
+      {
+        "command" : "switchyard",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "switchyard"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Help or version text was printed."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments or unknown subcommand."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "name",
+            "help" : "Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1.",
+            "long" : "agent",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Show this help text and exit.",
+            "long" : "help",
+            "short" : "h"
+          },
+          {
+            "argument" : null,
+            "help" : "Print the CLI version and exit.",
+            "long" : "version",
+            "short" : "v"
+          }
+        ],
+        "schemaName" : "switchyard",
+        "schemaVersion" : 1,
+        "summary" : "switchyard CLI — version, help, and command schema.",
+        "usage" : "[--help | --version | [--agent <name>] <command> [<arguments>]]"
+      },
+      {
+        "command" : "noop",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "noop"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed successfully."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments or unknown subcommand."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Show this command's help and exit.",
+            "long" : "help",
+            "short" : "h"
+          }
+        ],
+        "schemaName" : "noop",
+        "schemaVersion" : 1,
+        "summary" : "A no-op command that returns a success envelope.",
+        "usage" : "noop [--help]"
+      },
+      {
+        "command" : "skill",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "skill"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The skill markdown was printed."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — skill takes no arguments."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "skill",
+        "schemaVersion" : 1,
+        "summary" : "Print the agent skill, skills\/switchyard\/SKILL.md, as markdown. Needs no app and no repository.",
+        "usage" : "skill"
+      },
+      {
+        "command" : "whereami",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "fields" : [
+                {
+                  "description" : "Number of commits ahead of the upstream. Absent when there is no upstream to compare against.",
+                  "name" : "ahead",
+                  "optional" : true,
+                  "type" : "int"
+                },
+                {
+                  "description" : "Number of commits behind the upstream. Absent when there is no upstream to compare against.",
+                  "name" : "behind",
+                  "optional" : true,
+                  "type" : "int"
+                },
+                {
+                  "description" : "The branch name, e.g. \"main\". Absent when HEAD is detached.",
+                  "name" : "branch",
+                  "optional" : true,
+                  "type" : "string"
+                },
+                {
+                  "description" : "Number of paths with unmerged entries in the index — one per conflicted file, regardless of how many stage entries it has.",
+                  "name" : "conflictCount",
+                  "optional" : false,
+                  "type" : "int"
+                },
+                {
+                  "description" : "True when the index contains unmerged (conflicted) entries. Derived from conflictCount.",
+                  "name" : "hasConflicts",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "The seven-character short form of HEAD's object id, e.g. \"a1b2c3d\". Not the full SHA — see rawHead for that.",
+                  "name" : "headOID",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "True when a cherry-pick is in progress.",
+                  "name" : "isMidCherryPick",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "True when a merge is in progress.",
+                  "name" : "isMidMerge",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "True when a rebase is in progress.",
+                  "name" : "isMidRebase",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "True when a revert is in progress.",
+                  "name" : "isMidRevert",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "The full form of HEAD's object id, for debugging. A full SHA, or empty on a fresh repository with no commits yet.",
+                  "name" : "rawHead",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "Number of files with staged changes.",
+                  "name" : "stagedCount",
+                  "optional" : false,
+                  "type" : "int"
+                },
+                {
+                  "description" : "Number of stash entries.",
+                  "name" : "stashCount",
+                  "optional" : false,
+                  "type" : "int"
+                },
+                {
+                  "description" : "Number of files with unstaged changes.",
+                  "name" : "unstagedCount",
+                  "optional" : false,
+                  "type" : "int"
+                },
+                {
+                  "description" : "Number of untracked entries, as `status` lists them: the same from any directory, a wholly untracked directory counted once.",
+                  "name" : "untrackedCount",
+                  "optional" : false,
+                  "type" : "int"
+                },
+                {
+                  "description" : "The upstream ref, e.g. \"origin\/main\". Absent when none is set or on a detached HEAD.",
+                  "name" : "upstream",
+                  "optional" : true,
+                  "type" : "string"
+                }
+              ],
+              "optional" : true
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned repository status."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "whereami",
+        "schemaVersion" : 1,
+        "summary" : "Report branch, upstream, ahead\/behind, and worktree status in one call.",
+        "usage" : "whereami"
+      },
+      {
+        "command" : "status",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "status"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the worktree status."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "status",
+        "schemaVersion" : 1,
+        "summary" : "Report the per-file worktree status, as `git status --porcelain=v2` sees it.",
+        "usage" : "status"
+      },
+      {
+        "command" : "conflicts",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "conflicts"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the conflicts surface: the conflicted paths, plus rerereReplayed — the paths where a recorded rerere resolution has been replayed into the working file during the live conflict (#0065)."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "conflicts",
+        "schemaVersion" : 1,
+        "summary" : "Report every conflicted path in the index, with the blob id and mode of each stage.",
+        "usage" : "conflicts"
+      },
+      {
+        "command" : "wt",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "wt-list"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the worktree list."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Missing or unknown wt subcommand."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "wt-list",
+        "schemaVersion" : 1,
+        "summary" : "Report the repository's worktrees, as `git worktree list --porcelain` sees them.",
+        "usage" : "wt list"
+      },
+      {
+        "command" : "wt where",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "wt-where"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the worktree context."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "wt-where",
+        "schemaVersion" : 1,
+        "summary" : "Report the current worktree's name, path, git dir, common dir, and the main worktree's path.",
+        "usage" : "wt where"
+      },
+      {
+        "command" : "hunks",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "hunks"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the hunks."
+          },
+          {
+            "code" : 1,
+            "meaning" : "The selector is missing, unknown, or duplicated — pass exactly one of --staged, --unstaged, or --commit <rev>."
+          },
+          {
+            "code" : 4,
+            "meaning" : "With --commit, the revision does not name a commit."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "rev",
+            "help" : "The diff the commit introduced; its hunk ids are the ids `split <rev> <hunkID>` takes.",
+            "long" : "commit",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Diff HEAD against the index, as `git diff --cached` sees it.",
+            "long" : "staged",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Diff the index against the worktree.",
+            "long" : "unstaged",
+            "short" : null
+          }
+        ],
+        "schemaName" : "hunks",
+        "schemaVersion" : 1,
+        "summary" : "Report the per-file diff hunks for one area, staged or unstaged, or for one commit.",
+        "usage" : "hunks (--staged | --unstaged | --commit <rev>)"
+      },
+      {
+        "command" : "log",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "log"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the commit log."
+          },
+          {
+            "code" : 1,
+            "meaning" : "An option flag was passed; log takes only range arguments, e.g. main..HEAD."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "log",
+        "schemaVersion" : 1,
+        "summary" : "List the commit history reachable from HEAD (or a given range), newest first.",
+        "usage" : "log [<range>...]"
+      },
+      {
+        "command" : "graph",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "graph"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the graph rows."
+          },
+          {
+            "code" : 1,
+            "meaning" : "A flag was malformed, unknown, or repeated — the only accepted form is --limit <n> with a positive integer value."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "n",
+            "help" : "Cap the number of rows, newest first (git rev-list --max-count).",
+            "long" : "limit",
+            "short" : null
+          }
+        ],
+        "schemaName" : "graph",
+        "schemaVersion" : 1,
+        "summary" : "List the commit DAG as lane-assigned rows, one per commit, newest first.",
+        "usage" : "graph [--limit <n>]"
+      },
+      {
+        "command" : "verify",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "verify"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed and returned the verification verdict. A bad or missing signature is still a completed command — the verdict is in the payload."
+          },
+          {
+            "code" : 1,
+            "meaning" : "The revision argument is missing, duplicated, or looks like a flag — pass exactly one revision, e.g. verify HEAD."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository, or the revision could not be read."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "verify",
+        "schemaVersion" : 1,
+        "summary" : "Report git's verification verdict for the signature on the one commit its revision argument names (e.g. HEAD).",
+        "usage" : "verify <revision>"
+      },
+      {
+        "command" : "absorb",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "absorb"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. When hunks were absorbed it also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — an unknown or duplicated flag. The only accepted form is an optional --dry-run."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The absorb could not be completed for a reason the other codes do not name — a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the autosquash rebase could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Report the planned distribution without touching anything.",
+            "long" : "dry-run",
+            "short" : null
+          }
+        ],
+        "schemaName" : "absorb",
+        "schemaVersion" : 1,
+        "summary" : "Distribute the staged hunks into the commits that last touched their lines.",
+        "usage" : "absorb [--dry-run]"
+      },
+      {
+        "command" : "split",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "split"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The split completed; the payload carries both new commit oids. The second half's tree equals the original commit's tree, and any descendants were replayed onto the new pair. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — split requires exactly two positional arguments <commit> <hunkID>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit's ids with hunks --commit <commit>), a commit with fewer than two hunks, a commit not on the caller's branch, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "message",
+            "help" : "The first half's commit message (default: the original commit's).",
+            "long" : "first",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : "message",
+            "help" : "The second half's commit message (default: the original commit's).",
+            "long" : "second",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign both halves and the replayed descendants, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "split",
+        "schemaVersion" : 1,
+        "summary" : "Split one commit into two commits along a hunk boundary.",
+        "usage" : "split <commit> <hunkID> [--first <message>] [--second <message>] [--sign | --no-sign]"
+      },
+      {
+        "command" : "reword",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "reword"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The reword completed; the payload carries the branch's new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — reword requires exactly one positional argument <commit> and one --message <message>; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The reword could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, an already-matching message, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "message",
+            "help" : "The commit's new message, passed as a flag — GIT_EDITOR is never invoked.",
+            "long" : "message",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the rebuilt commit and the replayed descendants, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "reword",
+        "schemaVersion" : 1,
+        "summary" : "Rewrite one commit's message without invoking an editor.",
+        "usage" : "reword <commit> --message <message> [--sign | --no-sign]"
+      },
+      {
+        "command" : "drop",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "drop"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The drop completed; the payload carries the branch's new head oid. The commit's changes are gone, and its descendants were replayed onto its parent. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — drop requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (drop takes no --message or --before\/--after); or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller's branch, a merge commit (dropping one would silently lose its second parent), the chain's root, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the replayed descendants, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "drop",
+        "schemaVersion" : 1,
+        "summary" : "Remove one commit from the branch, its changes and all.",
+        "usage" : "drop <commit> [--sign | --no-sign]"
+      },
+      {
+        "command" : "reorder",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "reorder"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The reorder completed; the payload carries the branch's new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch's final tree is unchanged. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — reorder requires exactly one positional argument <commit> and exactly one of --before <ref> or --after <ref>; an unknown, duplicated, or value-missing flag (reorder takes no --message); or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch's first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain's root, a commit already at the requested position, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the replay could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "ref",
+            "help" : "Move the commit to immediately after this reference commit.",
+            "long" : "after",
+            "short" : null
+          },
+          {
+            "argument" : "ref",
+            "help" : "Move the commit to immediately before this reference commit.",
+            "long" : "before",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the replayed commits, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "reorder",
+        "schemaVersion" : 1,
+        "summary" : "Move one commit to immediately before or after another commit on the branch.",
+        "usage" : "reorder <commit> (--before <ref> | --after <ref>) [--sign | --no-sign]"
+      },
+      {
+        "command" : "revert",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "revert"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The revert completed; the payload carries the branch's new head oid — the inverse commit git created, with git's default Revert \"<subject>\" message."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — revert requires exactly one positional argument <commit>; an unknown or duplicated flag (revert takes no --message or --before\/--after); or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The revert could not be completed for a reason the other codes do not name — an unknown commit, a merge commit (reverting one needs git's -m parent selection, not offered here), or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the inverse change could not apply cleanly and the revert is left in progress, resumable (REVERT_HEAD and the conflicted stages left in place)."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the inverse commit, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "revert",
+        "schemaVersion" : 1,
+        "summary" : "Apply the inverse of one commit to the current branch as a new commit.",
+        "usage" : "revert <commit> [--sign | --no-sign]"
+      },
+      {
+        "command" : "cherry-pick",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "cherry-pick"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The pick completed; the payload carries the branch's new head oid — the replayed commit git created, with the picked commit's own message."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — cherry-pick requires exactly one positional argument <commit>; an unknown or duplicated flag (cherry-pick takes no --message or --before\/--after); or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The pick could not be completed for a reason the other codes do not name — an unknown commit, a commit already reachable from the current branch, a merge commit (picking one needs git's -m parent selection, not offered here), or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the commit could not apply cleanly and the pick is left in progress, resumable (CHERRY_PICK_HEAD and the conflicted stages left in place)."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the replayed commit, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "cherry-pick",
+        "schemaVersion" : 1,
+        "summary" : "Replay one commit from elsewhere onto the current branch as a new commit.",
+        "usage" : "cherry-pick <commit> [--sign | --no-sign]"
+      },
+      {
+        "command" : "merge",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "merge"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The merge completed; the payload carries the new head oid and whether the merge fast-forwarded. A fast-forward moved the branch straight to the target commit; --no-ff created a merge commit with two parents."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — merge requires exactly one positional argument <branch> and exactly one of --ff-only or --no-ff (git's fast-forward guess is never a default); an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The merge could not be completed for a reason the other codes do not name — an unknown branch, an already-up-to-date target, unrelated histories without --allow-unrelated, a target --ff-only cannot reach, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries (refused, nothing touched), or the merge itself conflicted and is left in progress, resumable with MERGE_HEAD present."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Allow merging histories that share no common ancestor.",
+            "long" : "allow-unrelated",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Refuse unless the target can be reached by fast-forward; never creates a merge commit.",
+            "long" : "ff-only",
+            "short" : null
+          },
+          {
+            "argument" : "message",
+            "help" : "The merge commit's message, passed as a flag — GIT_EDITOR is never invoked. A fast-forward creates no commit and ignores it.",
+            "long" : "message",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Always create a merge commit, even when a fast-forward is possible.",
+            "long" : "no-ff",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the merge commit, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "merge",
+        "schemaVersion" : 1,
+        "summary" : "Merge a branch into the current branch, stating the fast-forward intent explicitly.",
+        "usage" : "merge <branch> (--ff-only | --no-ff) [--message <message>] [--allow-unrelated] [--sign | --no-sign]"
+      },
+      {
+        "command" : "rewrite-diff",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "rewrite-diff"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The diff computed for an entry id that reword, drop, reorder, rebase-onto, split, absorb or commit --amend returned as entryID (the app's squash and fixup record one too) (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — rewrite-diff requires exactly one positional argument <journal-entry-id>, a 26-character journal entry id, and takes no flags."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (an operation that rewrote nothing, or one whose replay could not be paired), or git range-diff failed or its output did not parse."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "rewrite-diff",
+        "schemaVersion" : 1,
+        "summary" : "Compare one journal entry's rewritten commits against their originals with git range-diff.",
+        "usage" : "rewrite-diff <journal-entry-id>"
+      },
+      {
+        "command" : "rerere",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "rerere-status"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The status computed; the payload carries whether rerere is enabled and one entry per recorded or known resolution — its conflict id, the live paths attributed to it, and which of them currently carry the replay. Read-only: no git rerere subcommand is invoked, nothing was touched."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — rerere requires exactly one subcommand, status, and takes at most the --json flag; an unknown subcommand or flag, a bare rerere, or a duplicated --json."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The status could not be served — the rerere state (rr-cache, MERGE_RR) could not be read or parsed."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing.",
+            "long" : "json",
+            "short" : null
+          }
+        ],
+        "schemaName" : "rerere-status",
+        "schemaVersion" : 1,
+        "summary" : "Report what git rerere has recorded: the repository's recorded conflict resolutions and whether rerere is enabled.",
+        "usage" : "rerere status [--json]"
+      },
+      {
+        "command" : "review",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "review"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The human approved or amended; the payload is the review reply. Amend is not a rejection — its editedPatch carries the edited patch."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — missing --wait, no selector, both a range and --staged, or a malformed --timeout."
+          },
+          {
+            "code" : 3,
+            "meaning" : "The Switchyard app is not running. Review never launches the app."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request was superseded by a newer review for the same repository, or the app could not serve it — no decision was received."
+          },
+          {
+            "code" : 5,
+            "meaning" : "The app quit before the human decided — never reported as a decision."
+          },
+          {
+            "code" : 7,
+            "meaning" : "The human rejected the review; the payload still carries the full reply with ok:true."
+          },
+          {
+            "code" : 10,
+            "meaning" : "No decision arrived within --timeout — a typed timeout outcome, never a rejection and never an app failure."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Review the staged changes (HEAD against the index) instead of a range.",
+            "long" : "staged",
+            "short" : null
+          },
+          {
+            "argument" : "seconds",
+            "help" : "Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a rejection.",
+            "long" : "timeout",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Block until the human decides. Required in this build; a non-blocking form does not exist yet.",
+            "long" : "wait",
+            "short" : null
+          }
+        ],
+        "schemaName" : "review",
+        "schemaVersion" : 1,
+        "summary" : "Push a diff to the app and block until the human decides, returning the decision as structured data.",
+        "usage" : "review (<range> | --staged) --wait [--timeout <seconds>]"
+      },
+      {
+        "command" : "ask",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "ask"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The human picked an option; the payload is the ask reply (optionIndex, optionText, optional message)."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no question, no --options, an empty option in the list, or a malformed --timeout."
+          },
+          {
+            "code" : 3,
+            "meaning" : "The Switchyard app is not running. Ask never launches the app."
+          },
+          {
+            "code" : 5,
+            "meaning" : "The app quit before the human decided — never reported as a decision."
+          },
+          {
+            "code" : 7,
+            "meaning" : "The human declined to answer; the payload still carries the declined reply with ok:true."
+          },
+          {
+            "code" : 10,
+            "meaning" : "No answer arrived within --timeout — a typed timeout outcome, never a decline and never an app failure."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "a,b,c",
+            "help" : "The answer options, comma-separated, presented in this order. Required; an empty list or an empty option is a usage refusal.",
+            "long" : "options",
+            "short" : null
+          },
+          {
+            "argument" : "seconds",
+            "help" : "Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a decline. A queued ask's timer starts when it reaches the head of its repository's queue.",
+            "long" : "timeout",
+            "short" : null
+          }
+        ],
+        "schemaName" : "ask",
+        "schemaVersion" : 1,
+        "summary" : "Ask the human a question in the app and block until they pick an option, decline, or the wait times out.",
+        "usage" : "ask <question> --options <a,b,c> [--timeout <seconds>]"
+      },
+      {
+        "command" : "resolve",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "resolve"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). With nothing conflicted in the pathspec's scope it returns at once, without waiting or showing the human anything, and the resolutions list is empty."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — missing --wait, more than one pathspec, an empty pathspec, or a malformed --timeout."
+          },
+          {
+            "code" : 3,
+            "meaning" : "The Switchyard app is not running. Resolve never launches the app."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request was superseded by a newer resolve for the same repository, or the app could not serve it — no reply was received."
+          },
+          {
+            "code" : 5,
+            "meaning" : "The app quit before the human decided — never reported as a decision."
+          },
+          {
+            "code" : 7,
+            "meaning" : "The human cancelled; nothing was staged and nothing was touched; the payload still carries the cancelled reply with ok:true."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Conflicts remain after the reply (blocked_on_conflicts) — some paths were left unresolved; the payload still carries the reply with ok:true."
+          },
+          {
+            "code" : 10,
+            "meaning" : "No reply arrived within --timeout — a typed timeout outcome, never a cancellation and never an app failure."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "seconds",
+            "help" : "Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a cancellation.",
+            "long" : "timeout",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Block until the human resolves or cancels. Required in this build; a non-blocking form does not exist yet.",
+            "long" : "wait",
+            "short" : null
+          }
+        ],
+        "schemaName" : "resolve",
+        "schemaVersion" : 1,
+        "summary" : "Open the three-way merge UI for the repository's conflicts and block until the human resolves them, cancels, or the wait times out.",
+        "usage" : "resolve [<pathspec>] --wait [--timeout <seconds>]"
+      },
+      {
+        "command" : "watch",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "watch"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The session ended cleanly — Ctrl-C, the --timeout deadline, or the app's detached\/timedOut reply."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — a malformed --timeout, an unknown flag, or more than one repository path."
+          },
+          {
+            "code" : 3,
+            "meaning" : "The Switchyard app is not running. Watch never launches the app."
+          },
+          {
+            "code" : 5,
+            "meaning" : "The app terminated the session (shutting down) or quit mid-stream — never reported as a detach."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "seconds",
+            "help" : "Detach after this many seconds, exiting 0. Without it the session runs until the CLI detaches (Ctrl-C) or the app ends it.",
+            "long" : "timeout",
+            "short" : null
+          }
+        ],
+        "schemaName" : "watch",
+        "schemaVersion" : 1,
+        "summary" : "Stream repository and app events as newline-delimited JSON until detached.",
+        "usage" : "watch [<repository-path>] [--timeout <seconds>]"
+      },
+      {
+        "command" : "tag",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "tag"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The tag was created or deleted; the payload carries the ref, the object it names or named (the tag object when annotated, the commit when lightweight), and whether it is annotated. A deletion is one journal entry, operation tag-delete, that undo restores."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — tag requires exactly two positional arguments <name> <commit>, or --delete and exactly one <name> with no other flag; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The tag could not be created for a reason the other codes do not name — an invalid name, an existing tag name, a `\/`-boundary clash with an existing tag, an unknown commit, a missing message on an annotated tag, a signing intent on a lightweight tag, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; or, with --delete, there is no tag of that name. Nothing was touched."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Create an annotated tag (implied by --message). Requires a message.",
+            "long" : "annotate",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Delete the tag <name> (git tag --delete), lightweight or annotated. One journal entry: undo restores it. Takes no other flag.",
+            "long" : "delete",
+            "short" : null
+          },
+          {
+            "argument" : "message",
+            "help" : "The tag's message, passed as a flag — implies an annotated tag; GIT_EDITOR is never invoked.",
+            "long" : "message",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when tag.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the annotated tag, even when tag.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "tag",
+        "schemaVersion" : 1,
+        "summary" : "Create a lightweight or annotated tag at a commit, or delete a tag.",
+        "usage" : "tag (<name> <commit> [--annotate] [--message <message>] [--sign | --no-sign] | --delete <name>)"
+      },
+      {
+        "command" : "branch",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "branch"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The operation completed; the payload carries the ref, the branch's tip (for delete, the tip the deleted ref held), and for rename whether HEAD's symref followed, for upstream the upstream's full ref name."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — branch requires create, rename, delete, or upstream with its own positional grammar (create <name> [<start>], rename <old> <new>, delete <name> [--force], upstream <name> <upstream>); an unknown flag is refused too (only delete takes --force)."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The operation could not be completed for a reason the other codes do not name — an invalid name, an existing name, a `\/`-boundary clash, an unknown revision or branch or upstream, deleting the checked-out branch or one a linked worktree holds, or an unmerged branch without --force among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "With delete: delete an unmerged branch, whose commits would otherwise be lost (the journal records the deletion).",
+            "long" : "force",
+            "short" : null
+          }
+        ],
+        "schemaName" : "branch",
+        "schemaVersion" : 1,
+        "summary" : "Create, rename, or delete a local branch, or set its upstream.",
+        "usage" : "branch (create <name> [<start>] | rename <old> <new> | delete <name> [--force] | upstream <name> <upstream>)"
+      },
+      {
+        "command" : "rebase-onto",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "rebase-onto"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The rebase completed; the payload carries the branch's new head oid. The branch's commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — rebase-onto requires exactly one positional argument <commit>; an unknown, duplicated, or value-missing flag (rebase-onto takes no --message or --before\/--after); or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          },
+          {
+            "code" : 8,
+            "meaning" : "Blocked on conflicts (blocked_on_conflicts) — the replay could not apply cleanly and is left in progress, resumable."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the replayed commits, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "rebase-onto",
+        "schemaVersion" : 1,
+        "summary" : "Replay the current branch's commits onto the named base commit.",
+        "usage" : "rebase-onto <commit> [--sign | --no-sign]"
+      },
+      {
+        "command" : "set-tip",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "set-tip"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The tip was set; the payload carries the branch's new head oid. The branch ref moved transactionally inside one journal checkpoint; the index and working tree were not touched, and undo restores the pre-state exactly."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — set-tip requires exactly one positional argument <commit> and takes no flags."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The tip could not be set for a reason the other codes do not name — an unknown commit, a detached HEAD, a tip that already names the target, or a target no local branch names among them."
+          },
+          {
+            "code" : 6,
+            "meaning" : "The working directory is not inside a git repository. Nothing was touched."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "set-tip",
+        "schemaVersion" : 1,
+        "summary" : "Move the current branch's tip to the named commit without replaying anything.",
+        "usage" : "set-tip <commit>"
+      },
+      {
+        "command" : "stage",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "stage"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The paths or hunks were staged; the payload echoes them as paths or hunks. One journal entry, operation stage."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, a path git cannot match, or a hunk id that is unknown, stale, or a conflicted file's combined hunk; nothing was staged."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "id",
+            "help" : "Stage this unstaged hunk, by the id `switchyard hunks --unstaged` prints. Repeatable; not combinable with paths.",
+            "long" : "hunk",
+            "short" : null
+          }
+        ],
+        "schemaName" : "stage",
+        "schemaVersion" : 1,
+        "summary" : "Stage whole paths, or unstaged hunks by id, into the index.",
+        "usage" : "stage (<path>... | --hunk <id>...)"
+      },
+      {
+        "command" : "unstage",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "unstage"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The paths or hunks were unstaged; the payload echoes them as paths or hunks. A staged rename named by its new path is unstaged whole. One journal entry, operation unstage."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, or a hunk id that is unknown or stale; nothing was unstaged."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "id",
+            "help" : "Unstage this staged hunk, by the id `switchyard hunks --staged` prints. Repeatable; not combinable with paths.",
+            "long" : "hunk",
+            "short" : null
+          }
+        ],
+        "schemaName" : "unstage",
+        "schemaVersion" : 1,
+        "summary" : "Unstage whole paths, or staged hunks by id, leaving the worktree untouched.",
+        "usage" : "unstage (<path>... | --hunk <id>...)"
+      },
+      {
+        "command" : "commit",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "fields" : [
+                {
+                  "description" : "True when --amend replaced HEAD rather than adding a child of it.",
+                  "name" : "amended",
+                  "optional" : false,
+                  "type" : "bool"
+                },
+                {
+                  "description" : "The new commit's full object id.",
+                  "name" : "oid",
+                  "optional" : false,
+                  "type" : "string"
+                }
+              ],
+              "optional" : true
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. With --amend it also carries entryID, the journal entry the amend was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no --message without --amend, a positional argument, a duplicated or value-missing flag, an unknown flag, or both --sign and --no-sign."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; git refused the commit (nothing staged, a hook exited non-zero, unresolved conflicts, an empty message); or --amend was refused (no commits yet, or HEAD is already on a remote-tracking branch)."
+          },
+          {
+            "code" : 9,
+            "meaning" : "Signing failed (signing_failed); no commit was written."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "Replace HEAD with a commit of the index and the message. Refused when a remote-tracking branch already contains HEAD.",
+            "long" : "amend",
+            "short" : null
+          },
+          {
+            "argument" : "message",
+            "help" : "The commit message, passed as a flag — GIT_EDITOR is never invoked. Required unless --amend, which otherwise keeps HEAD's message.",
+            "long" : "message",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Never sign, even when commit.gpgsign is true.",
+            "long" : "no-sign",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "Sign the commit, even when commit.gpgsign is false.",
+            "long" : "sign",
+            "short" : null
+          }
+        ],
+        "schemaName" : "commit",
+        "schemaVersion" : 1,
+        "summary" : "Commit the index as it stands, or amend HEAD, without invoking an editor.",
+        "usage" : "commit [--message <message>] [--amend] [--sign | --no-sign]"
+      },
+      {
+        "command" : "discard",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "discard"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The changes were discarded: tracked paths went back to their index version, untracked paths were deleted, hunks were reverse-applied. One journal entry, operation discard; `switchyard undo` brings every byte back."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; a path that is conflicted, intent-to-add, a nested repository, a submodule, or has no unstaged change; or a hunk id that is unknown or stale. Nothing was discarded."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "id",
+            "help" : "Discard this unstaged hunk, by the id `switchyard hunks --unstaged` prints. Repeatable; not combinable with paths.",
+            "long" : "hunk",
+            "short" : null
+          }
+        ],
+        "schemaName" : "discard",
+        "schemaVersion" : 1,
+        "summary" : "Throw away unstaged changes to whole paths, or unstaged hunks by id. Staged changes are kept.",
+        "usage" : "discard (<path>... | --hunk <id>...)"
+      },
+      {
+        "command" : "fetch",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "fetch"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The fetch completed; the payload lists the remotes fetched. One journal entry, operation fetch, written first: undo puts the remote-tracking refs back."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — fetch takes at most one <remote>, and no flags."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; no remote of that name; or git fetch failed — an unreachable remote or a missing credential (terminal prompts are disabled)."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "fetch",
+        "schemaVersion" : 1,
+        "summary" : "Fetch every remote (git fetch --all), or one. Never prompts for credentials.",
+        "usage" : "fetch [<remote>]"
+      },
+      {
+        "command" : "pull",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "fields" : [
+                {
+                  "description" : "The branch's full oid before the fast-forward. Absent when upToDate.",
+                  "name" : "from",
+                  "optional" : true,
+                  "type" : "string"
+                },
+                {
+                  "description" : "Whether the branch already contained its upstream or moved forward to it.",
+                  "enum" : [
+                    "fastForwarded",
+                    "upToDate"
+                  ],
+                  "name" : "outcome",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "The branch's full oid after the fast-forward. Absent when upToDate.",
+                  "name" : "to",
+                  "optional" : true,
+                  "type" : "string"
+                }
+              ],
+              "optional" : true
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The branch is up to date or was fast-forwarded; the payload says which. One journal entry, operation pull: undo puts the branch, index, worktree and remote-tracking refs back."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — pull takes none."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, a detached HEAD, a branch with no upstream, a branch that has diverged from its upstream (not possible to fast-forward), or a failed fetch."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "pull",
+        "schemaVersion" : 1,
+        "summary" : "Fetch the current branch's upstream and fast-forward to it. Never merges or rebases.",
+        "usage" : "pull"
+      },
+      {
+        "command" : "push",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "fields" : [
+                {
+                  "description" : "The remote pushed to, e.g. \"origin\".",
+                  "name" : "remote",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "The full ref updated on the remote, e.g. \"refs\/heads\/main\".",
+                  "name" : "remoteRef",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "True when this push also set the branch's upstream (the branch had none).",
+                  "name" : "setUpstream",
+                  "optional" : false,
+                  "type" : "bool"
+                }
+              ],
+              "optional" : true
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The push completed; the payload names the remote, the ref updated there, and whether the upstream was set. Its journal entry is written after the push, and undo refuses to cross it."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — push takes none."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, a detached HEAD, no remote, several remotes and none named origin, an upstream in this repository, or git push failed — rejected as non-fast-forward, a hook refused, or a missing credential. Nothing was journaled."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "push",
+        "schemaVersion" : 1,
+        "summary" : "Push the current branch to its upstream, or to the same name on origin (setting the upstream). Never forces.",
+        "usage" : "push"
+      },
+      {
+        "command" : "stash",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "stash"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Done. list: {stashes:[…]}, newest first. push: the new stash@{0}. apply\/pop: {oid, outcome:\"applied\"}. drop: {dropped: oid}. Each mutating subcommand is one journal entry."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no or an unknown subcommand, a flag another subcommand owns, a missing or extra <stash>, or a duplicated flag. <stash> is stash@{n}, n, or a full oid from stash list."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; no commits; nothing to stash; unresolved conflicts; an intent-to-add path; a <stash> the list does not hold; or git refused the apply (local changes or an untracked file in the way, --index not applicable)."
+          },
+          {
+            "code" : 8,
+            "meaning" : "apply or pop conflicted (blocked_on_conflicts) — ok:true, outcome \"conflicted\", conflictedPaths listed; git applied what it could and kept the stash. Resolve, or undo."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : null,
+            "help" : "With push: stash untracked files too (git's default is not to).",
+            "long" : "include-untracked",
+            "short" : null
+          },
+          {
+            "argument" : null,
+            "help" : "With apply or pop: bring staged changes back staged, not unstaged.",
+            "long" : "index",
+            "short" : null
+          },
+          {
+            "argument" : "message",
+            "help" : "With push: the stash's message.",
+            "long" : "message",
+            "short" : null
+          }
+        ],
+        "schemaName" : "stash",
+        "schemaVersion" : 1,
+        "summary" : "List, push, apply, pop or drop stashes. A subcommand is required.",
+        "usage" : "stash (list | push [--message <message>] [--include-untracked] | apply <stash> [--index] | pop <stash> [--index] | drop <stash>)"
+      },
+      {
+        "command" : "undo",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "undo"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Every step was restored; the payload lists each step's entry, the operation it undid, and the pieces restored."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — --steps without a positive integer, or anything else."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; fewer operations than --steps remain; the walk would cross a push (the remote already has it) or a remote rename or removal (a remote's configuration is not journaled); or a restore was refused. Nothing was changed by a refused walk."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "n",
+            "help" : "How many operations to undo (a positive integer, default 1). All or nothing.",
+            "long" : "steps",
+            "short" : null
+          }
+        ],
+        "schemaName" : "undo",
+        "schemaVersion" : 1,
+        "summary" : "Undo the last journaled operations in this worktree, as Edit ▸ Undo does.",
+        "usage" : "undo [--steps <n>]"
+      },
+      {
+        "command" : "redo",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "redo"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Every step was restored; the payload lists each step's entry and the pieces restored."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — --steps without a positive integer, or anything else."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository; fewer undone operations than --steps remain (a new operation since the undo ends the redo run); or a restore was refused."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "n",
+            "help" : "How many undone operations to redo (a positive integer, default 1). All or nothing.",
+            "long" : "steps",
+            "short" : null
+          }
+        ],
+        "schemaName" : "redo",
+        "schemaVersion" : 1,
+        "summary" : "Redo operations undone in this worktree, as Edit ▸ Redo does.",
+        "usage" : "redo [--steps <n>]"
+      },
+      {
+        "command" : "switch",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "fields" : [
+                {
+                  "description" : "The checked-out branch's short name. Absent when HEAD is detached.",
+                  "name" : "branch",
+                  "optional" : true,
+                  "type" : "string"
+                },
+                {
+                  "description" : "HEAD's full oid after the switch.",
+                  "name" : "head",
+                  "optional" : false,
+                  "type" : "string"
+                },
+                {
+                  "description" : "The journal operation recorded; undo names it.",
+                  "enum" : [
+                    "switch",
+                    "switch-detach",
+                    "switch-track"
+                  ],
+                  "name" : "operation",
+                  "optional" : false,
+                  "type" : "string"
+                }
+              ],
+              "optional" : true
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Switched; the payload carries HEAD's oid, the branch (absent when detached) and the journal operation (switch, switch-track or switch-detach). One journal entry: undo puts HEAD, the index and the working tree back (a branch --track created stays)."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — not exactly one target, both --track and --detach, or an unknown flag."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Nothing was touched and nothing journaled: not a repository; an unknown branch, remote branch or commit; already there; the branch is checked out in another worktree; a local branch of that name exists (--track); a rebase, merge, cherry-pick or revert in progress or unresolved conflicts; or local changes the switch would overwrite (the message names them — commit or stash them first)."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "commit",
+            "help" : "Detach HEAD at <commit>.",
+            "long" : "detach",
+            "short" : null
+          },
+          {
+            "argument" : "remote-branch",
+            "help" : "Create the local branch named after <remote-branch> without its remote (origin\/x → x), tracking it, and switch to it.",
+            "long" : "track",
+            "short" : null
+          }
+        ],
+        "schemaName" : "switch",
+        "schemaVersion" : 1,
+        "summary" : "Switch to a branch, check out a remote branch as a new tracking branch, or detach at a commit. Never discards local changes.",
+        "usage" : "switch (<branch> | --track <remote-branch> | --detach <commit>)"
+      },
+      {
+        "command" : "file-history",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "file-history"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The payload carries the path, the revision walked from, and commits:[{oid, author, authorTime, subject, status, path, previousPath?}] — status is what the commit did to the file (M, A, D, R, C, T). A path no commit touched is an empty list. Merges are not listed."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — not exactly one <path>, an unknown or duplicated flag, or a --revision value that is missing or starts with '-'. Use -- before a path that starts with '-'."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, or git refused the walk (an unknown --revision)."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "rev",
+            "help" : "Walk from <rev> instead of HEAD.",
+            "long" : "revision",
+            "short" : null
+          }
+        ],
+        "schemaName" : "file-history",
+        "schemaVersion" : 1,
+        "summary" : "List the commits that changed one file, newest first, following renames (git log --follow). Read-only.",
+        "usage" : "file-history <path> [--revision <rev>]"
+      },
+      {
+        "command" : "blame",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "blame"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "The payload carries the path, the revision (absent for the working tree) and lines:[{oid, finalLine, originalLine, originalPath, author, authorEmail, authorTime, authorTimeZone, summary, isBoundary, content}]."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — not exactly one <path>, an unknown or duplicated flag, a flag value that is missing or starts with '-', or --lines that is not two positive integers <start>,<end> with start ≤ end."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Not a repository, or git refused the blame — no such file (at that revision), an unknown revision, or a --lines range past the end of the file."
+          }
+        ],
+        "flags" : [
+          {
+            "argument" : "range",
+            "help" : "Only the lines <start>,<end> — 1-based, inclusive, e.g. 10,20. Bounds the work as well as the output.",
+            "long" : "lines",
+            "short" : null
+          },
+          {
+            "argument" : "rev",
+            "help" : "Blame the file as of <rev>. Without it, the working tree's file, with uncommitted lines given the all-zero oid.",
+            "long" : "revision",
+            "short" : null
+          }
+        ],
+        "schemaName" : "blame",
+        "schemaVersion" : 1,
+        "summary" : "Show which commit last changed each line of a file (git blame). Read-only.",
+        "usage" : "blame <path> [--revision <rev>] [--lines <range>]"
+      },
+      {
+        "command" : "remote",
+        "envelope" : {
+          "failure" : {
+            "error" : {
+              "code" : {
+                "enum" : [
+                  "app_unavailable",
+                  "blocked_on_conflicts",
+                  "broker_unreachable",
+                  "human_declined",
+                  "ok",
+                  "repository_error",
+                  "request_failed",
+                  "session_terminated",
+                  "signing_failed",
+                  "timed_out",
+                  "usage"
+                ],
+                "type" : "string"
+              },
+              "hint" : {
+                "optional" : true,
+                "type" : "string"
+              },
+              "message" : {
+                "type" : "string"
+              }
+            },
+            "ok" : false,
+            "schemaVersion" : 1
+          },
+          "success" : {
+            "ok" : true,
+            "result" : {
+              "optional" : true,
+              "schema" : "remote"
+            },
+            "schemaVersion" : 1
+          }
+        },
+        "exitCodes" : [
+          {
+            "code" : 0,
+            "meaning" : "Done. list: {remotes:[{name, fetchURL?, pushURLs}]}. add\/set-url: {remote, undoable:false} — configuration only, not journaled; undo neither reverses it nor stops at it. rename: {name, previousName, trackingBranches, upstreamOf, undoable:false}; remove: {removed, trackingBranches, upstreamOf, undoable:false} — each writes a journal entry after it succeeds that undo refuses to cross (exit 6), as a push's. prune: {remote, pruned, undoable:true} — one journal entry first; undo brings the pruned branches back. Nothing fetches: add a remote, then fetch <name>."
+          },
+          {
+            "code" : 1,
+            "meaning" : "Invalid arguments — no or an unknown subcommand, the wrong number of arguments for it, or any flag (none is taken)."
+          },
+          {
+            "code" : 4,
+            "meaning" : "The request failed for a reason the other codes do not name."
+          },
+          {
+            "code" : 6,
+            "meaning" : "Nothing was changed: not a repository; no remote of that name; a name git would refuse, already in use, or nesting with another remote's (a beside a\/b); an empty URL or one with control characters; or git failed (prune could not reach the remote)."
+          }
+        ],
+        "flags" : [
+
+        ],
+        "schemaName" : "remote",
+        "schemaVersion" : 1,
+        "summary" : "List, add, re-point, rename, remove or prune remotes. A subcommand is required.",
+        "usage" : "remote (list | add <name> <url> | set-url <name> <url> | rename <old> <new> | remove <name> | prune <name>)"
+      }
+    ]
+  },
+  "schemaVersion" : 1
+}
