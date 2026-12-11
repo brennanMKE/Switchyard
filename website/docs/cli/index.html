@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CLI reference — Switchyard</title>
+    <meta name="description" content="Every switchyard command, its flags, exit codes and JSON result fields, generated from switchyard schema.">
+
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+    <link rel="icon" href="../../assets/switchyard-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body class="page">
+    <header class="page-header">
+        <a class="back" href="../../index.html">← Switchyard</a>
+        <h1>switchyard command-line reference</h1>
+    </header>
+
+    <main class="prose cli-reference">
+        <p class="meta">Generated from <code>switchyard schema</code>. Machine-readable copy: <a href="schema.json">schema.json</a>.</p>
+        <p><code>switchyard</code> is the command-line companion to Switchyard.app. The app owns the git engine; each command is sent to it over XPC and its reply printed. Most commands launch the app when it is not running. Run <code>switchyard schema</code> for the exact surface of the build you have installed, and <code>switchyard skill</code> for the agent skill, which adds workflows to this reference.</p>
+        <h2 id="envelope">The JSON envelope</h2>
+        <p>Every command prints exactly one JSON object on stdout (<code>watch</code> streams one per line). Success is <code>{"schemaVersion":1,"ok":true,"result":{…}}</code>; failure is <code>{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}</code>, with <code>hint</code> optional. The error codes are:</p>
+        <p><code>app_unavailable</code>, <code>blocked_on_conflicts</code>, <code>broker_unreachable</code>, <code>human_declined</code>, <code>ok</code>, <code>repository_error</code>, <code>request_failed</code>, <code>session_terminated</code>, <code>signing_failed</code>, <code>timed_out</code>, <code>usage</code>.</p>
+        <h2 id="commands">Commands</h2>
+        <ul class="toc">
+            <li><a href="#cmd-switchyard">switchyard</a></li>
+            <li><a href="#cmd-noop">noop</a></li>
+            <li><a href="#cmd-skill">skill</a></li>
+            <li><a href="#cmd-whereami">whereami</a></li>
+            <li><a href="#cmd-status">status</a></li>
+            <li><a href="#cmd-conflicts">conflicts</a></li>
+            <li><a href="#cmd-wt">wt</a></li>
+            <li><a href="#cmd-wt-where">wt where</a></li>
+            <li><a href="#cmd-hunks">hunks</a></li>
+            <li><a href="#cmd-log">log</a></li>
+            <li><a href="#cmd-graph">graph</a></li>
+            <li><a href="#cmd-verify">verify</a></li>
+            <li><a href="#cmd-absorb">absorb</a></li>
+            <li><a href="#cmd-split">split</a></li>
+            <li><a href="#cmd-reword">reword</a></li>
+            <li><a href="#cmd-drop">drop</a></li>
+            <li><a href="#cmd-reorder">reorder</a></li>
+            <li><a href="#cmd-revert">revert</a></li>
+            <li><a href="#cmd-cherry-pick">cherry-pick</a></li>
+            <li><a href="#cmd-merge">merge</a></li>
+            <li><a href="#cmd-rewrite-diff">rewrite-diff</a></li>
+            <li><a href="#cmd-rerere">rerere</a></li>
+            <li><a href="#cmd-review">review</a></li>
+            <li><a href="#cmd-ask">ask</a></li>
+            <li><a href="#cmd-resolve">resolve</a></li>
+            <li><a href="#cmd-watch">watch</a></li>
+            <li><a href="#cmd-tag">tag</a></li>
+            <li><a href="#cmd-branch">branch</a></li>
+            <li><a href="#cmd-rebase-onto">rebase-onto</a></li>
+            <li><a href="#cmd-set-tip">set-tip</a></li>
+            <li><a href="#cmd-stage">stage</a></li>
+            <li><a href="#cmd-unstage">unstage</a></li>
+            <li><a href="#cmd-commit">commit</a></li>
+            <li><a href="#cmd-discard">discard</a></li>
+            <li><a href="#cmd-fetch">fetch</a></li>
+            <li><a href="#cmd-pull">pull</a></li>
+            <li><a href="#cmd-push">push</a></li>
+            <li><a href="#cmd-stash">stash</a></li>
+            <li><a href="#cmd-undo">undo</a></li>
+            <li><a href="#cmd-redo">redo</a></li>
+            <li><a href="#cmd-switch">switch</a></li>
+            <li><a href="#cmd-file-history">file-history</a></li>
+            <li><a href="#cmd-blame">blame</a></li>
+            <li><a href="#cmd-remote">remote</a></li>
+        </ul>
+        <h3 id="cmd-switchyard"><code>switchyard</code></h3>
+        <p>switchyard CLI — version, help, and command schema.</p>
+        <p>Usage: <code>[--help | --version | [--agent &lt;name&gt;] &lt;command&gt; [&lt;arguments&gt;]]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--agent &lt;name&gt;</code></td><td>Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1.</td></tr>
+                <tr><td><code>-h, --help</code></td><td>Show this help text and exit.</td></tr>
+                <tr><td><code>-v, --version</code></td><td>Print the CLI version and exit.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Help or version text was printed.</td></tr>
+                <tr><td>1</td><td>Invalid arguments or unknown subcommand.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-noop"><code>switchyard noop</code></h3>
+        <p>A no-op command that returns a success envelope.</p>
+        <p>Usage: <code>switchyard noop [--help]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>-h, --help</code></td><td>Show this command&#x27;s help and exit.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed successfully.</td></tr>
+                <tr><td>1</td><td>Invalid arguments or unknown subcommand.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-skill"><code>switchyard skill</code></h3>
+        <p>Print the agent skill, skills/switchyard/SKILL.md, as markdown. Needs no app and no repository.</p>
+        <p>Usage: <code>switchyard skill</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The skill markdown was printed.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — skill takes no arguments.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-whereami"><code>switchyard whereami</code></h3>
+        <p>Report branch, upstream, ahead/behind, and worktree status in one call.</p>
+        <p>Usage: <code>switchyard whereami</code></p>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>ahead</code></td><td>int</td><td>yes</td><td>Number of commits ahead of the upstream. Absent when there is no upstream to compare against.</td></tr>
+                <tr><td><code>behind</code></td><td>int</td><td>yes</td><td>Number of commits behind the upstream. Absent when there is no upstream to compare against.</td></tr>
+                <tr><td><code>branch</code></td><td>string</td><td>yes</td><td>The branch name, e.g. &quot;main&quot;. Absent when HEAD is detached.</td></tr>
+                <tr><td><code>conflictCount</code></td><td>int</td><td>no</td><td>Number of paths with unmerged entries in the index — one per conflicted file, regardless of how many stage entries it has.</td></tr>
+                <tr><td><code>hasConflicts</code></td><td>bool</td><td>no</td><td>True when the index contains unmerged (conflicted) entries. Derived from conflictCount.</td></tr>
+                <tr><td><code>headOID</code></td><td>string</td><td>no</td><td>The seven-character short form of HEAD&#x27;s object id, e.g. &quot;a1b2c3d&quot;. Not the full SHA — see rawHead for that.</td></tr>
+                <tr><td><code>isMidCherryPick</code></td><td>bool</td><td>no</td><td>True when a cherry-pick is in progress.</td></tr>
+                <tr><td><code>isMidMerge</code></td><td>bool</td><td>no</td><td>True when a merge is in progress.</td></tr>
+                <tr><td><code>isMidRebase</code></td><td>bool</td><td>no</td><td>True when a rebase is in progress.</td></tr>
+                <tr><td><code>isMidRevert</code></td><td>bool</td><td>no</td><td>True when a revert is in progress.</td></tr>
+                <tr><td><code>rawHead</code></td><td>string</td><td>no</td><td>The full form of HEAD&#x27;s object id, for debugging. A full SHA, or empty on a fresh repository with no commits yet.</td></tr>
+                <tr><td><code>stagedCount</code></td><td>int</td><td>no</td><td>Number of files with staged changes.</td></tr>
+                <tr><td><code>stashCount</code></td><td>int</td><td>no</td><td>Number of stash entries.</td></tr>
+                <tr><td><code>unstagedCount</code></td><td>int</td><td>no</td><td>Number of files with unstaged changes.</td></tr>
+                <tr><td><code>untrackedCount</code></td><td>int</td><td>no</td><td>Number of untracked entries, as `status` lists them: the same from any directory, a wholly untracked directory counted once.</td></tr>
+                <tr><td><code>upstream</code></td><td>string</td><td>yes</td><td>The upstream ref, e.g. &quot;origin/main&quot;. Absent when none is set or on a detached HEAD.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned repository status.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-status"><code>switchyard status</code></h3>
+        <p>Report the per-file worktree status, as `git status --porcelain=v2` sees it.</p>
+        <p>Usage: <code>switchyard status</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the worktree status.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-conflicts"><code>switchyard conflicts</code></h3>
+        <p>Report every conflicted path in the index, with the blob id and mode of each stage.</p>
+        <p>Usage: <code>switchyard conflicts</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the conflicts surface: the conflicted paths, plus rerereReplayed — the paths where a recorded rerere resolution has been replayed into the working file during the live conflict (#0065).</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-wt"><code>switchyard wt</code></h3>
+        <p>Report the repository&#x27;s worktrees, as `git worktree list --porcelain` sees them.</p>
+        <p>Usage: <code>switchyard wt list</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the worktree list.</td></tr>
+                <tr><td>1</td><td>Missing or unknown wt subcommand.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-wt-where"><code>switchyard wt where</code></h3>
+        <p>Report the current worktree&#x27;s name, path, git dir, common dir, and the main worktree&#x27;s path.</p>
+        <p>Usage: <code>switchyard wt where</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the worktree context.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-hunks"><code>switchyard hunks</code></h3>
+        <p>Report the per-file diff hunks for one area, staged or unstaged, or for one commit.</p>
+        <p>Usage: <code>switchyard hunks (--staged | --unstaged | --commit &lt;rev&gt;)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--commit &lt;rev&gt;</code></td><td>The diff the commit introduced; its hunk ids are the ids `split &lt;rev&gt; &lt;hunkID&gt;` takes.</td></tr>
+                <tr><td><code>--staged</code></td><td>Diff HEAD against the index, as `git diff --cached` sees it.</td></tr>
+                <tr><td><code>--unstaged</code></td><td>Diff the index against the worktree.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the hunks.</td></tr>
+                <tr><td>1</td><td>The selector is missing, unknown, or duplicated — pass exactly one of --staged, --unstaged, or --commit &lt;rev&gt;.</td></tr>
+                <tr><td>4</td><td>With --commit, the revision does not name a commit.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-log"><code>switchyard log</code></h3>
+        <p>List the commit history reachable from HEAD (or a given range), newest first.</p>
+        <p>Usage: <code>switchyard log [&lt;range&gt;...]</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the commit log.</td></tr>
+                <tr><td>1</td><td>An option flag was passed; log takes only range arguments, e.g. main..HEAD.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-graph"><code>switchyard graph</code></h3>
+        <p>List the commit DAG as lane-assigned rows, one per commit, newest first.</p>
+        <p>Usage: <code>switchyard graph [--limit &lt;n&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--limit &lt;n&gt;</code></td><td>Cap the number of rows, newest first (git rev-list --max-count).</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the graph rows.</td></tr>
+                <tr><td>1</td><td>A flag was malformed, unknown, or repeated — the only accepted form is --limit &lt;n&gt; with a positive integer value.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-verify"><code>switchyard verify</code></h3>
+        <p>Report git&#x27;s verification verdict for the signature on the one commit its revision argument names (e.g. HEAD).</p>
+        <p>Usage: <code>switchyard verify &lt;revision&gt;</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed and returned the verification verdict. A bad or missing signature is still a completed command — the verdict is in the payload.</td></tr>
+                <tr><td>1</td><td>The revision argument is missing, duplicated, or looks like a flag — pass exactly one revision, e.g. verify HEAD.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository, or the revision could not be read.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-absorb"><code>switchyard absorb</code></h3>
+        <p>Distribute the staged hunks into the commits that last touched their lines.</p>
+        <p>Usage: <code>switchyard absorb [--dry-run]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--dry-run</code></td><td>Report the planned distribution without touching anything.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The command completed — hunks were absorbed, or there was nothing to do (nothing staged, no confident hunk, or a --dry-run plan). The payload reports the distribution either way; hunks with no confident target stay staged and are reported, never guessed. When hunks were absorbed it also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — an unknown or duplicated flag. The only accepted form is an optional --dry-run.</td></tr>
+                <tr><td>4</td><td>The absorb could not be completed for a reason the other codes do not name — a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the autosquash rebase could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-split"><code>switchyard split</code></h3>
+        <p>Split one commit into two commits along a hunk boundary.</p>
+        <p>Usage: <code>switchyard split &lt;commit&gt; &lt;hunkID&gt; [--first &lt;message&gt;] [--second &lt;message&gt;] [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--first &lt;message&gt;</code></td><td>The first half&#x27;s commit message (default: the original commit&#x27;s).</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--second &lt;message&gt;</code></td><td>The second half&#x27;s commit message (default: the original commit&#x27;s).</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign both halves and the replayed descendants, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The split completed; the payload carries both new commit oids. The second half&#x27;s tree equals the original commit&#x27;s tree, and any descendants were replayed onto the new pair. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — split requires exactly two positional arguments &lt;commit&gt; &lt;hunkID&gt;; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The split could not be completed for a reason the other codes do not name — an unknown hunk id (list the commit&#x27;s ids with hunks --commit &lt;commit&gt;), a commit with fewer than two hunks, a commit not on the caller&#x27;s branch, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-reword"><code>switchyard reword</code></h3>
+        <p>Rewrite one commit&#x27;s message without invoking an editor.</p>
+        <p>Usage: <code>switchyard reword &lt;commit&gt; --message &lt;message&gt; [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--message &lt;message&gt;</code></td><td>The commit&#x27;s new message, passed as a flag — GIT_EDITOR is never invoked.</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the rebuilt commit and the replayed descendants, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The reword completed; the payload carries the branch&#x27;s new head oid. The commit was rebuilt with its original tree and parents, and any descendants were replayed onto it. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — reword requires exactly one positional argument &lt;commit&gt; and one --message &lt;message&gt;; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The reword could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller&#x27;s branch, an already-matching message, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-drop"><code>switchyard drop</code></h3>
+        <p>Remove one commit from the branch, its changes and all.</p>
+        <p>Usage: <code>switchyard drop &lt;commit&gt; [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the replayed descendants, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The drop completed; the payload carries the branch&#x27;s new head oid. The commit&#x27;s changes are gone, and its descendants were replayed onto its parent. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — drop requires exactly one positional argument &lt;commit&gt;; an unknown, duplicated, or value-missing flag (drop takes no --message or --before/--after); or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The drop could not be completed for a reason the other codes do not name — an unknown commit, a commit not on the caller&#x27;s branch, a merge commit (dropping one would silently lose its second parent), the chain&#x27;s root, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the descendant cherry-pick could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-reorder"><code>switchyard reorder</code></h3>
+        <p>Move one commit to immediately before or after another commit on the branch.</p>
+        <p>Usage: <code>switchyard reorder &lt;commit&gt; (--before &lt;ref&gt; | --after &lt;ref&gt;) [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--after &lt;ref&gt;</code></td><td>Move the commit to immediately after this reference commit.</td></tr>
+                <tr><td><code>--before &lt;ref&gt;</code></td><td>Move the commit to immediately before this reference commit.</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the replayed commits, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The reorder completed; the payload carries the branch&#x27;s new head oid. The commit now sits immediately before or after the reference, and the commits between were replayed in the new order. The branch&#x27;s final tree is unchanged. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — reorder requires exactly one positional argument &lt;commit&gt; and exactly one of --before &lt;ref&gt; or --after &lt;ref&gt;; an unknown, duplicated, or value-missing flag (reorder takes no --message); or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The reorder could not be completed for a reason the other codes do not name — an unknown commit or reference, a target off the branch&#x27;s first-parent chain (a cross-branch reorder is a rebase, not a reorder), the chain&#x27;s root, a commit already at the requested position, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the replay could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-revert"><code>switchyard revert</code></h3>
+        <p>Apply the inverse of one commit to the current branch as a new commit.</p>
+        <p>Usage: <code>switchyard revert &lt;commit&gt; [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the inverse commit, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The revert completed; the payload carries the branch&#x27;s new head oid — the inverse commit git created, with git&#x27;s default Revert &quot;&lt;subject&gt;&quot; message.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — revert requires exactly one positional argument &lt;commit&gt;; an unknown or duplicated flag (revert takes no --message or --before/--after); or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The revert could not be completed for a reason the other codes do not name — an unknown commit, a merge commit (reverting one needs git&#x27;s -m parent selection, not offered here), or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the inverse change could not apply cleanly and the revert is left in progress, resumable (REVERT_HEAD and the conflicted stages left in place).</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-cherry-pick"><code>switchyard cherry-pick</code></h3>
+        <p>Replay one commit from elsewhere onto the current branch as a new commit.</p>
+        <p>Usage: <code>switchyard cherry-pick &lt;commit&gt; [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the replayed commit, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The pick completed; the payload carries the branch&#x27;s new head oid — the replayed commit git created, with the picked commit&#x27;s own message.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — cherry-pick requires exactly one positional argument &lt;commit&gt;; an unknown or duplicated flag (cherry-pick takes no --message or --before/--after); or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The pick could not be completed for a reason the other codes do not name — an unknown commit, a commit already reachable from the current branch, a merge commit (picking one needs git&#x27;s -m parent selection, not offered here), or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries, or the commit could not apply cleanly and the pick is left in progress, resumable (CHERRY_PICK_HEAD and the conflicted stages left in place).</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-merge"><code>switchyard merge</code></h3>
+        <p>Merge a branch into the current branch, stating the fast-forward intent explicitly.</p>
+        <p>Usage: <code>switchyard merge &lt;branch&gt; (--ff-only | --no-ff) [--message &lt;message&gt;] [--allow-unrelated] [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--allow-unrelated</code></td><td>Allow merging histories that share no common ancestor.</td></tr>
+                <tr><td><code>--ff-only</code></td><td>Refuse unless the target can be reached by fast-forward; never creates a merge commit.</td></tr>
+                <tr><td><code>--message &lt;message&gt;</code></td><td>The merge commit&#x27;s message, passed as a flag — GIT_EDITOR is never invoked. A fast-forward creates no commit and ignores it.</td></tr>
+                <tr><td><code>--no-ff</code></td><td>Always create a merge commit, even when a fast-forward is possible.</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the merge commit, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The merge completed; the payload carries the new head oid and whether the merge fast-forwarded. A fast-forward moved the branch straight to the target commit; --no-ff created a merge commit with two parents.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — merge requires exactly one positional argument &lt;branch&gt; and exactly one of --ff-only or --no-ff (git&#x27;s fast-forward guess is never a default); an unknown, duplicated, or value-missing flag; or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The merge could not be completed for a reason the other codes do not name — an unknown branch, an already-up-to-date target, unrelated histories without --allow-unrelated, a target --ff-only cannot reach, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the index already held unmerged entries (refused, nothing touched), or the merge itself conflicted and is left in progress, resumable with MERGE_HEAD present.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-rewrite-diff"><code>switchyard rewrite-diff</code></h3>
+        <p>Compare one journal entry&#x27;s rewritten commits against their originals with git range-diff.</p>
+        <p>Usage: <code>switchyard rewrite-diff &lt;journal-entry-id&gt;</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The diff computed for an entry id that reword, drop, reorder, rebase-onto, split, absorb or commit --amend returned as entryID (the app&#x27;s squash and fixup record one too) (or that the post-rewrite hook recorded); the payload carries the entry id, which storage shape served the mapping, the ranges compared, and the parsed pair rows (identical, modified, dropped, added). Read-only: nothing was touched.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — rewrite-diff requires exactly one positional argument &lt;journal-entry-id&gt;, a 26-character journal entry id, and takes no flags.</td></tr>
+                <tr><td>4</td><td>The diff could not be served — the id names no journal or observed entry, the entry stores no rewrite mapping (an operation that rewrote nothing, or one whose replay could not be paired), or git range-diff failed or its output did not parse.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-rerere"><code>switchyard rerere</code></h3>
+        <p>Report what git rerere has recorded: the repository&#x27;s recorded conflict resolutions and whether rerere is enabled.</p>
+        <p>Usage: <code>switchyard rerere status [--json]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--json</code></td><td>Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The status computed; the payload carries whether rerere is enabled and one entry per recorded or known resolution — its conflict id, the live paths attributed to it, and which of them currently carry the replay. Read-only: no git rerere subcommand is invoked, nothing was touched.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — rerere requires exactly one subcommand, status, and takes at most the --json flag; an unknown subcommand or flag, a bare rerere, or a duplicated --json.</td></tr>
+                <tr><td>4</td><td>The status could not be served — the rerere state (rr-cache, MERGE_RR) could not be read or parsed.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-review"><code>switchyard review</code></h3>
+        <p>Push a diff to the app and block until the human decides, returning the decision as structured data.</p>
+        <p>Usage: <code>switchyard review (&lt;range&gt; | --staged) --wait [--timeout &lt;seconds&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--staged</code></td><td>Review the staged changes (HEAD against the index) instead of a range.</td></tr>
+                <tr><td><code>--timeout &lt;seconds&gt;</code></td><td>Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a rejection.</td></tr>
+                <tr><td><code>--wait</code></td><td>Block until the human decides. Required in this build; a non-blocking form does not exist yet.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The human approved or amended; the payload is the review reply. Amend is not a rejection — its editedPatch carries the edited patch.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — missing --wait, no selector, both a range and --staged, or a malformed --timeout.</td></tr>
+                <tr><td>3</td><td>The Switchyard app is not running. Review never launches the app.</td></tr>
+                <tr><td>4</td><td>The request was superseded by a newer review for the same repository, or the app could not serve it — no decision was received.</td></tr>
+                <tr><td>5</td><td>The app quit before the human decided — never reported as a decision.</td></tr>
+                <tr><td>7</td><td>The human rejected the review; the payload still carries the full reply with ok:true.</td></tr>
+                <tr><td>10</td><td>No decision arrived within --timeout — a typed timeout outcome, never a rejection and never an app failure.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-ask"><code>switchyard ask</code></h3>
+        <p>Ask the human a question in the app and block until they pick an option, decline, or the wait times out.</p>
+        <p>Usage: <code>switchyard ask &lt;question&gt; --options &lt;a,b,c&gt; [--timeout &lt;seconds&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--options &lt;a,b,c&gt;</code></td><td>The answer options, comma-separated, presented in this order. Required; an empty list or an empty option is a usage refusal.</td></tr>
+                <tr><td><code>--timeout &lt;seconds&gt;</code></td><td>Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a decline. A queued ask&#x27;s timer starts when it reaches the head of its repository&#x27;s queue.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The human picked an option; the payload is the ask reply (optionIndex, optionText, optional message).</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no question, no --options, an empty option in the list, or a malformed --timeout.</td></tr>
+                <tr><td>3</td><td>The Switchyard app is not running. Ask never launches the app.</td></tr>
+                <tr><td>5</td><td>The app quit before the human decided — never reported as a decision.</td></tr>
+                <tr><td>7</td><td>The human declined to answer; the payload still carries the declined reply with ok:true.</td></tr>
+                <tr><td>10</td><td>No answer arrived within --timeout — a typed timeout outcome, never a decline and never an app failure.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-resolve"><code>switchyard resolve</code></h3>
+        <p>Open the three-way merge UI for the repository&#x27;s conflicts and block until the human resolves them, cancels, or the wait times out.</p>
+        <p>Usage: <code>switchyard resolve [&lt;pathspec&gt;] --wait [--timeout &lt;seconds&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--timeout &lt;seconds&gt;</code></td><td>Give up the wait after this many seconds (default 3600). On expiry the CLI exits 10 with a typed timeout outcome — never a cancellation.</td></tr>
+                <tr><td><code>--wait</code></td><td>Block until the human resolves or cancels. Required in this build; a non-blocking form does not exist yet.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The human resolved every conflicted path; the payload is the resolve reply (per-path resolutions). With nothing conflicted in the pathspec&#x27;s scope it returns at once, without waiting or showing the human anything, and the resolutions list is empty.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — missing --wait, more than one pathspec, an empty pathspec, or a malformed --timeout.</td></tr>
+                <tr><td>3</td><td>The Switchyard app is not running. Resolve never launches the app.</td></tr>
+                <tr><td>4</td><td>The request was superseded by a newer resolve for the same repository, or the app could not serve it — no reply was received.</td></tr>
+                <tr><td>5</td><td>The app quit before the human decided — never reported as a decision.</td></tr>
+                <tr><td>7</td><td>The human cancelled; nothing was staged and nothing was touched; the payload still carries the cancelled reply with ok:true.</td></tr>
+                <tr><td>8</td><td>Conflicts remain after the reply (blocked_on_conflicts) — some paths were left unresolved; the payload still carries the reply with ok:true.</td></tr>
+                <tr><td>10</td><td>No reply arrived within --timeout — a typed timeout outcome, never a cancellation and never an app failure.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-watch"><code>switchyard watch</code></h3>
+        <p>Stream repository and app events as newline-delimited JSON until detached.</p>
+        <p>Usage: <code>switchyard watch [&lt;repository-path&gt;] [--timeout &lt;seconds&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--timeout &lt;seconds&gt;</code></td><td>Detach after this many seconds, exiting 0. Without it the session runs until the CLI detaches (Ctrl-C) or the app ends it.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The session ended cleanly — Ctrl-C, the --timeout deadline, or the app&#x27;s detached/timedOut reply.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — a malformed --timeout, an unknown flag, or more than one repository path.</td></tr>
+                <tr><td>3</td><td>The Switchyard app is not running. Watch never launches the app.</td></tr>
+                <tr><td>5</td><td>The app terminated the session (shutting down) or quit mid-stream — never reported as a detach.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-tag"><code>switchyard tag</code></h3>
+        <p>Create a lightweight or annotated tag at a commit, or delete a tag.</p>
+        <p>Usage: <code>switchyard tag (&lt;name&gt; &lt;commit&gt; [--annotate] [--message &lt;message&gt;] [--sign | --no-sign] | --delete &lt;name&gt;)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--annotate</code></td><td>Create an annotated tag (implied by --message). Requires a message.</td></tr>
+                <tr><td><code>--delete</code></td><td>Delete the tag &lt;name&gt; (git tag --delete), lightweight or annotated. One journal entry: undo restores it. Takes no other flag.</td></tr>
+                <tr><td><code>--message &lt;message&gt;</code></td><td>The tag&#x27;s message, passed as a flag — implies an annotated tag; GIT_EDITOR is never invoked.</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when tag.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the annotated tag, even when tag.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The tag was created or deleted; the payload carries the ref, the object it names or named (the tag object when annotated, the commit when lightweight), and whether it is annotated. A deletion is one journal entry, operation tag-delete, that undo restores.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — tag requires exactly two positional arguments &lt;name&gt; &lt;commit&gt;, or --delete and exactly one &lt;name&gt; with no other flag; an unknown, duplicated, or value-missing flag; or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The tag could not be created for a reason the other codes do not name — an invalid name, an existing tag name, a `/`-boundary clash with an existing tag, an unknown commit, a missing message on an annotated tag, a signing intent on a lightweight tag, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>Not a repository; or, with --delete, there is no tag of that name. Nothing was touched.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-branch"><code>switchyard branch</code></h3>
+        <p>Create, rename, or delete a local branch, or set its upstream.</p>
+        <p>Usage: <code>switchyard branch (create &lt;name&gt; [&lt;start&gt;] | rename &lt;old&gt; &lt;new&gt; | delete &lt;name&gt; [--force] | upstream &lt;name&gt; &lt;upstream&gt;)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--force</code></td><td>With delete: delete an unmerged branch, whose commits would otherwise be lost (the journal records the deletion).</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The operation completed; the payload carries the ref, the branch&#x27;s tip (for delete, the tip the deleted ref held), and for rename whether HEAD&#x27;s symref followed, for upstream the upstream&#x27;s full ref name.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — branch requires create, rename, delete, or upstream with its own positional grammar (create &lt;name&gt; [&lt;start&gt;], rename &lt;old&gt; &lt;new&gt;, delete &lt;name&gt; [--force], upstream &lt;name&gt; &lt;upstream&gt;); an unknown flag is refused too (only delete takes --force).</td></tr>
+                <tr><td>4</td><td>The operation could not be completed for a reason the other codes do not name — an invalid name, an existing name, a `/`-boundary clash, an unknown revision or branch or upstream, deleting the checked-out branch or one a linked worktree holds, or an unmerged branch without --force among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-rebase-onto"><code>switchyard rebase-onto</code></h3>
+        <p>Replay the current branch&#x27;s commits onto the named base commit.</p>
+        <p>Usage: <code>switchyard rebase-onto &lt;commit&gt; [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the replayed commits, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The rebase completed; the payload carries the branch&#x27;s new head oid. The branch&#x27;s commits after the merge-base with the base were replayed onto the base, and the branch ref moved once at the end. The commits the two lines share keep their original oids. It also carries entryID, the journal entry the rewrite was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — rebase-onto requires exactly one positional argument &lt;commit&gt;; an unknown, duplicated, or value-missing flag (rebase-onto takes no --message or --before/--after); or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The rebase could not be completed for a reason the other codes do not name — an unknown base, a detached HEAD, a base that already contains the branch or that the branch is already based on, a base with no common history, or a signing failure among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+                <tr><td>8</td><td>Blocked on conflicts (blocked_on_conflicts) — the replay could not apply cleanly and is left in progress, resumable.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-set-tip"><code>switchyard set-tip</code></h3>
+        <p>Move the current branch&#x27;s tip to the named commit without replaying anything.</p>
+        <p>Usage: <code>switchyard set-tip &lt;commit&gt;</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The tip was set; the payload carries the branch&#x27;s new head oid. The branch ref moved transactionally inside one journal checkpoint; the index and working tree were not touched, and undo restores the pre-state exactly.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — set-tip requires exactly one positional argument &lt;commit&gt; and takes no flags.</td></tr>
+                <tr><td>4</td><td>The tip could not be set for a reason the other codes do not name — an unknown commit, a detached HEAD, a tip that already names the target, or a target no local branch names among them.</td></tr>
+                <tr><td>6</td><td>The working directory is not inside a git repository. Nothing was touched.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-stage"><code>switchyard stage</code></h3>
+        <p>Stage whole paths, or unstaged hunks by id, into the index.</p>
+        <p>Usage: <code>switchyard stage (&lt;path&gt;... | --hunk &lt;id&gt;...)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--hunk &lt;id&gt;</code></td><td>Stage this unstaged hunk, by the id `switchyard hunks --unstaged` prints. Repeatable; not combinable with paths.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The paths or hunks were staged; the payload echoes them as paths or hunks. One journal entry, operation stage.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, a path git cannot match, or a hunk id that is unknown, stale, or a conflicted file&#x27;s combined hunk; nothing was staged.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-unstage"><code>switchyard unstage</code></h3>
+        <p>Unstage whole paths, or staged hunks by id, leaving the worktree untouched.</p>
+        <p>Usage: <code>switchyard unstage (&lt;path&gt;... | --hunk &lt;id&gt;...)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--hunk &lt;id&gt;</code></td><td>Unstage this staged hunk, by the id `switchyard hunks --staged` prints. Repeatable; not combinable with paths.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The paths or hunks were unstaged; the payload echoes them as paths or hunks. A staged rename named by its new path is unstaged whole. One journal entry, operation unstage.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, or a hunk id that is unknown or stale; nothing was unstaged.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-commit"><code>switchyard commit</code></h3>
+        <p>Commit the index as it stands, or amend HEAD, without invoking an editor.</p>
+        <p>Usage: <code>switchyard commit [--message &lt;message&gt;] [--amend] [--sign | --no-sign]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--amend</code></td><td>Replace HEAD with a commit of the index and the message. Refused when a remote-tracking branch already contains HEAD.</td></tr>
+                <tr><td><code>--message &lt;message&gt;</code></td><td>The commit message, passed as a flag — GIT_EDITOR is never invoked. Required unless --amend, which otherwise keeps HEAD&#x27;s message.</td></tr>
+                <tr><td><code>--no-sign</code></td><td>Never sign, even when commit.gpgsign is true.</td></tr>
+                <tr><td><code>--sign</code></td><td>Sign the commit, even when commit.gpgsign is false.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>amended</code></td><td>bool</td><td>no</td><td>True when --amend replaced HEAD rather than adding a child of it.</td></tr>
+                <tr><td><code>oid</code></td><td>string</td><td>no</td><td>The new commit&#x27;s full object id.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The commit was created; the payload carries its full oid and whether it amended HEAD. Hooks ran. One journal entry, operation commit or amend. With --amend it also carries entryID, the journal entry the amend was recorded under, with its old-to-new commit mapping — pass it to rewrite-diff.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no --message without --amend, a positional argument, a duplicated or value-missing flag, an unknown flag, or both --sign and --no-sign.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; git refused the commit (nothing staged, a hook exited non-zero, unresolved conflicts, an empty message); or --amend was refused (no commits yet, or HEAD is already on a remote-tracking branch).</td></tr>
+                <tr><td>9</td><td>Signing failed (signing_failed); no commit was written.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-discard"><code>switchyard discard</code></h3>
+        <p>Throw away unstaged changes to whole paths, or unstaged hunks by id. Staged changes are kept.</p>
+        <p>Usage: <code>switchyard discard (&lt;path&gt;... | --hunk &lt;id&gt;...)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--hunk &lt;id&gt;</code></td><td>Discard this unstaged hunk, by the id `switchyard hunks --unstaged` prints. Repeatable; not combinable with paths.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The changes were discarded: tracked paths went back to their index version, untracked paths were deleted, hunks were reverse-applied. One journal entry, operation discard; `switchyard undo` brings every byte back.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no path and no --hunk, both paths and --hunk, --hunk without an id, or an unknown flag. A path that starts with - goes after --.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; a path that is conflicted, intent-to-add, a nested repository, a submodule, or has no unstaged change; or a hunk id that is unknown or stale. Nothing was discarded.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-fetch"><code>switchyard fetch</code></h3>
+        <p>Fetch every remote (git fetch --all), or one. Never prompts for credentials.</p>
+        <p>Usage: <code>switchyard fetch [&lt;remote&gt;]</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The fetch completed; the payload lists the remotes fetched. One journal entry, operation fetch, written first: undo puts the remote-tracking refs back.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — fetch takes at most one &lt;remote&gt;, and no flags.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; no remote of that name; or git fetch failed — an unreachable remote or a missing credential (terminal prompts are disabled).</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-pull"><code>switchyard pull</code></h3>
+        <p>Fetch the current branch&#x27;s upstream and fast-forward to it. Never merges or rebases.</p>
+        <p>Usage: <code>switchyard pull</code></p>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>from</code></td><td>string</td><td>yes</td><td>The branch&#x27;s full oid before the fast-forward. Absent when upToDate.</td></tr>
+                <tr><td><code>outcome</code></td><td>string</td><td>no</td><td>Whether the branch already contained its upstream or moved forward to it. One of: <code>fastForwarded</code>, <code>upToDate</code>.</td></tr>
+                <tr><td><code>to</code></td><td>string</td><td>yes</td><td>The branch&#x27;s full oid after the fast-forward. Absent when upToDate.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The branch is up to date or was fast-forwarded; the payload says which. One journal entry, operation pull: undo puts the branch, index, worktree and remote-tracking refs back.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — pull takes none.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, a detached HEAD, a branch with no upstream, a branch that has diverged from its upstream (not possible to fast-forward), or a failed fetch.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-push"><code>switchyard push</code></h3>
+        <p>Push the current branch to its upstream, or to the same name on origin (setting the upstream). Never forces.</p>
+        <p>Usage: <code>switchyard push</code></p>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>remote</code></td><td>string</td><td>no</td><td>The remote pushed to, e.g. &quot;origin&quot;.</td></tr>
+                <tr><td><code>remoteRef</code></td><td>string</td><td>no</td><td>The full ref updated on the remote, e.g. &quot;refs/heads/main&quot;.</td></tr>
+                <tr><td><code>setUpstream</code></td><td>bool</td><td>no</td><td>True when this push also set the branch&#x27;s upstream (the branch had none).</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The push completed; the payload names the remote, the ref updated there, and whether the upstream was set. Its journal entry is written after the push, and undo refuses to cross it.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — push takes none.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, a detached HEAD, no remote, several remotes and none named origin, an upstream in this repository, or git push failed — rejected as non-fast-forward, a hook refused, or a missing credential. Nothing was journaled.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-stash"><code>switchyard stash</code></h3>
+        <p>List, push, apply, pop or drop stashes. A subcommand is required.</p>
+        <p>Usage: <code>switchyard stash (list | push [--message &lt;message&gt;] [--include-untracked] | apply &lt;stash&gt; [--index] | pop &lt;stash&gt; [--index] | drop &lt;stash&gt;)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--include-untracked</code></td><td>With push: stash untracked files too (git&#x27;s default is not to).</td></tr>
+                <tr><td><code>--index</code></td><td>With apply or pop: bring staged changes back staged, not unstaged.</td></tr>
+                <tr><td><code>--message &lt;message&gt;</code></td><td>With push: the stash&#x27;s message.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Done. list: {stashes:[…]}, newest first. push: the new stash@{0}. apply/pop: {oid, outcome:&quot;applied&quot;}. drop: {dropped: oid}. Each mutating subcommand is one journal entry.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no or an unknown subcommand, a flag another subcommand owns, a missing or extra &lt;stash&gt;, or a duplicated flag. &lt;stash&gt; is stash@{n}, n, or a full oid from stash list.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; no commits; nothing to stash; unresolved conflicts; an intent-to-add path; a &lt;stash&gt; the list does not hold; or git refused the apply (local changes or an untracked file in the way, --index not applicable).</td></tr>
+                <tr><td>8</td><td>apply or pop conflicted (blocked_on_conflicts) — ok:true, outcome &quot;conflicted&quot;, conflictedPaths listed; git applied what it could and kept the stash. Resolve, or undo.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-undo"><code>switchyard undo</code></h3>
+        <p>Undo the last journaled operations in this worktree, as Edit ▸ Undo does.</p>
+        <p>Usage: <code>switchyard undo [--steps &lt;n&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--steps &lt;n&gt;</code></td><td>How many operations to undo (a positive integer, default 1). All or nothing.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Every step was restored; the payload lists each step&#x27;s entry, the operation it undid, and the pieces restored.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — --steps without a positive integer, or anything else.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; fewer operations than --steps remain; the walk would cross a push (the remote already has it) or a remote rename or removal (a remote&#x27;s configuration is not journaled); or a restore was refused. Nothing was changed by a refused walk.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-redo"><code>switchyard redo</code></h3>
+        <p>Redo operations undone in this worktree, as Edit ▸ Redo does.</p>
+        <p>Usage: <code>switchyard redo [--steps &lt;n&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--steps &lt;n&gt;</code></td><td>How many undone operations to redo (a positive integer, default 1). All or nothing.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Every step was restored; the payload lists each step&#x27;s entry and the pieces restored.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — --steps without a positive integer, or anything else.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository; fewer undone operations than --steps remain (a new operation since the undo ends the redo run); or a restore was refused.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-switch"><code>switchyard switch</code></h3>
+        <p>Switch to a branch, check out a remote branch as a new tracking branch, or detach at a commit. Never discards local changes.</p>
+        <p>Usage: <code>switchyard switch (&lt;branch&gt; | --track &lt;remote-branch&gt; | --detach &lt;commit&gt;)</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--detach &lt;commit&gt;</code></td><td>Detach HEAD at &lt;commit&gt;.</td></tr>
+                <tr><td><code>--track &lt;remote-branch&gt;</code></td><td>Create the local branch named after &lt;remote-branch&gt; without its remote (origin/x → x), tracking it, and switch to it.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>branch</code></td><td>string</td><td>yes</td><td>The checked-out branch&#x27;s short name. Absent when HEAD is detached.</td></tr>
+                <tr><td><code>head</code></td><td>string</td><td>no</td><td>HEAD&#x27;s full oid after the switch.</td></tr>
+                <tr><td><code>operation</code></td><td>string</td><td>no</td><td>The journal operation recorded; undo names it. One of: <code>switch</code>, <code>switch-detach</code>, <code>switch-track</code>.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Switched; the payload carries HEAD&#x27;s oid, the branch (absent when detached) and the journal operation (switch, switch-track or switch-detach). One journal entry: undo puts HEAD, the index and the working tree back (a branch --track created stays).</td></tr>
+                <tr><td>1</td><td>Invalid arguments — not exactly one target, both --track and --detach, or an unknown flag.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Nothing was touched and nothing journaled: not a repository; an unknown branch, remote branch or commit; already there; the branch is checked out in another worktree; a local branch of that name exists (--track); a rebase, merge, cherry-pick or revert in progress or unresolved conflicts; or local changes the switch would overwrite (the message names them — commit or stash them first).</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-file-history"><code>switchyard file-history</code></h3>
+        <p>List the commits that changed one file, newest first, following renames (git log --follow). Read-only.</p>
+        <p>Usage: <code>switchyard file-history &lt;path&gt; [--revision &lt;rev&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--revision &lt;rev&gt;</code></td><td>Walk from &lt;rev&gt; instead of HEAD.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The payload carries the path, the revision walked from, and commits:[{oid, author, authorTime, subject, status, path, previousPath?}] — status is what the commit did to the file (M, A, D, R, C, T). A path no commit touched is an empty list. Merges are not listed.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — not exactly one &lt;path&gt;, an unknown or duplicated flag, or a --revision value that is missing or starts with &#x27;-&#x27;. Use -- before a path that starts with &#x27;-&#x27;.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, or git refused the walk (an unknown --revision).</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-blame"><code>switchyard blame</code></h3>
+        <p>Show which commit last changed each line of a file (git blame). Read-only.</p>
+        <p>Usage: <code>switchyard blame &lt;path&gt; [--revision &lt;rev&gt;] [--lines &lt;range&gt;]</code></p>
+        <table>
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>--lines &lt;range&gt;</code></td><td>Only the lines &lt;start&gt;,&lt;end&gt; — 1-based, inclusive, e.g. 10,20. Bounds the work as well as the output.</td></tr>
+                <tr><td><code>--revision &lt;rev&gt;</code></td><td>Blame the file as of &lt;rev&gt;. Without it, the working tree&#x27;s file, with uncommitted lines given the all-zero oid.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The payload carries the path, the revision (absent for the working tree) and lines:[{oid, finalLine, originalLine, originalPath, author, authorEmail, authorTime, authorTimeZone, summary, isBoundary, content}].</td></tr>
+                <tr><td>1</td><td>Invalid arguments — not exactly one &lt;path&gt;, an unknown or duplicated flag, a flag value that is missing or starts with &#x27;-&#x27;, or --lines that is not two positive integers &lt;start&gt;,&lt;end&gt; with start ≤ end.</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Not a repository, or git refused the blame — no such file (at that revision), an unknown revision, or a --lines range past the end of the file.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-remote"><code>switchyard remote</code></h3>
+        <p>List, add, re-point, rename, remove or prune remotes. A subcommand is required.</p>
+        <p>Usage: <code>switchyard remote (list | add &lt;name&gt; &lt;url&gt; | set-url &lt;name&gt; &lt;url&gt; | rename &lt;old&gt; &lt;new&gt; | remove &lt;name&gt; | prune &lt;name&gt;)</code></p>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>Done. list: {remotes:[{name, fetchURL?, pushURLs}]}. add/set-url: {remote, undoable:false} — configuration only, not journaled; undo neither reverses it nor stops at it. rename: {name, previousName, trackingBranches, upstreamOf, undoable:false}; remove: {removed, trackingBranches, upstreamOf, undoable:false} — each writes a journal entry after it succeeds that undo refuses to cross (exit 6), as a push&#x27;s. prune: {remote, pruned, undoable:true} — one journal entry first; undo brings the pruned branches back. Nothing fetches: add a remote, then fetch &lt;name&gt;.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — no or an unknown subcommand, the wrong number of arguments for it, or any flag (none is taken).</td></tr>
+                <tr><td>4</td><td>The request failed for a reason the other codes do not name.</td></tr>
+                <tr><td>6</td><td>Nothing was changed: not a repository; no remote of that name; a name git would refuse, already in use, or nesting with another remote&#x27;s (a beside a/b); an empty URL or one with control characters; or git failed (prune could not reach the remote).</td></tr>
+            </tbody>
+        </table>
+    </main>
+
+    <footer>
+        <nav>
+            <a href="../../index.html">Home</a>
+            <a href="../../changelog.html">Changelog</a>
+            <a href="../../privacy.html">Privacy</a>
+            <a href="https://github.com/brennanMKE/Switchyard/issues">Report an issue</a>
+        </nav>
+        <p class="copyright">© Switchyard contributors. MIT licensed.</p>
+    </footer>
+</body>
+</html>

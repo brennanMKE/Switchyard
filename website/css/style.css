@@ -1,0 +1,306 @@
+/* Switchyard website */
+
+:root {
+    color-scheme: dark light;
+    --bg: #0e1013;
+    --bg-card: #171a1f;
+    --fg: #eef1f5;
+    --fg-muted: #9aa3b0;
+    --accent: #4aa8e0;
+    --accent-strong: #8ccbf0;
+    --accent-ink: #0a1a26;
+    --signal: #e8582a;
+    --border: rgba(74, 168, 224, 0.18);
+    --max-width: 920px;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --bg: #fbfaf8;
+        --bg-card: #ffffff;
+        --fg: #16191d;
+        --fg-muted: #5b6470;
+        --accent: #1d76b0;
+        --accent-strong: #135a88;
+        --accent-ink: #ffffff;
+        --signal: #c4441a;
+        --border: rgba(29, 118, 176, 0.2);
+    }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-strong); text-decoration: underline; }
+
+img { max-width: 100%; height: auto; }
+
+code, pre {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.9em;
+}
+
+/* --- Hero ------------------------------------------------------------- */
+
+.hero {
+    padding: 96px 24px 48px;
+    text-align: center;
+}
+
+.hero-content { max-width: var(--max-width); margin: 0 auto; }
+
+.hero-icon { width: 176px; height: 176px; border-radius: 36px; }
+
+h1 {
+    margin: 28px 0 8px;
+    font-size: 64px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.tagline {
+    margin: 0 0 28px;
+    font-size: 22px;
+    color: var(--fg-muted);
+}
+
+.badge {
+    display: inline-block;
+    margin: 0 0 24px;
+    padding: 3px 12px;
+    border: 1px solid var(--signal);
+    border-radius: 999px;
+    color: var(--signal);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cta {
+    display: inline-block;
+    padding: 14px 28px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-radius: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.cta:hover { background: var(--accent-strong); color: var(--accent-ink); text-decoration: none; }
+
+.cta-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    margin-left: 12px;
+}
+
+.cta-secondary:hover {
+    background: transparent;
+    color: var(--accent-strong);
+    border-color: var(--accent-strong);
+}
+
+.subnote { color: var(--fg-muted); font-size: 14px; margin: 14px 0 0; }
+
+/* --- Screenshot ------------------------------------------------------- */
+
+.screenshot {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.screenshot img {
+    display: block;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.screenshot figcaption {
+    margin-top: 12px;
+    color: var(--fg-muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+/* --- Main sections ---------------------------------------------------- */
+
+main {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+section { padding: 64px 0; border-top: 1px solid var(--border); }
+
+section:first-child { border-top: none; padding-top: 32px; }
+
+section h2 {
+    font-size: 28px;
+    margin: 0 0 16px;
+    letter-spacing: -0.01em;
+}
+
+.features {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    padding: 64px 0;
+}
+
+.feature {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+}
+
+.feature h2 {
+    font-size: 18px;
+    margin: 0 0 8px;
+    color: var(--accent-strong);
+}
+
+.feature p {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: 15px;
+}
+
+.why p, .agents p, .agents li, .download p, .open-source p {
+    color: var(--fg-muted);
+}
+
+.agents pre,
+.prose pre {
+    overflow-x: auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 13px;
+    color: var(--fg);
+}
+
+/* --- Footer ----------------------------------------------------------- */
+
+footer {
+    max-width: var(--max-width);
+    margin: 64px auto 32px;
+    padding: 32px 24px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+}
+
+footer nav a {
+    margin: 0 12px;
+    color: var(--fg-muted);
+    font-size: 14px;
+}
+
+.copyright {
+    margin: 24px 0 0;
+    color: var(--fg-muted);
+    font-size: 13px;
+}
+
+/* --- Subpages (changelog, privacy, CLI reference) --------------------- */
+
+.page-header {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 48px 24px 16px;
+}
+
+.page-header .back {
+    color: var(--fg-muted);
+    font-size: 14px;
+}
+
+.page-header h1 {
+    font-size: 40px;
+    margin: 16px 0 0;
+}
+
+.changelog,
+.prose {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 24px 64px;
+}
+
+.changelog article {
+    border-top: 1px solid var(--border);
+    padding-top: 32px;
+    margin-top: 32px;
+}
+
+.changelog article:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+
+.changelog h2 { font-size: 24px; }
+
+.changelog .meta,
+.prose .meta {
+    color: var(--fg-muted);
+    font-size: 14px;
+    margin: -8px 0 16px;
+}
+
+.prose h2 {
+    font-size: 22px;
+    margin-top: 36px;
+}
+
+.prose h3 { font-size: 18px; margin-top: 32px; }
+
+.changelog ul { padding-left: 22px; }
+.changelog li { margin-bottom: 6px; }
+
+.prose table {
+    border-collapse: collapse;
+    margin: 12px 0 16px;
+    font-size: 14px;
+    width: 100%;
+    display: block;
+    overflow-x: auto;
+}
+
+.prose th,
+.prose td {
+    text-align: left;
+    padding: 6px 16px 6px 0;
+    border-top: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.prose th { color: var(--fg-muted); font-weight: normal; }
+
+.cli-reference .toc { columns: 3; padding-left: 20px; font-size: 15px; }
+
+/* --- Responsive ------------------------------------------------------- */
+
+@media (max-width: 720px) {
+    .features { grid-template-columns: 1fr; }
+    h1 { font-size: 44px; }
+    .hero { padding: 64px 16px 40px; }
+    .hero-icon { width: 128px; height: 128px; }
+    .cta-secondary { margin-left: 0; margin-top: 12px; }
+    .cli-reference .toc { columns: 1; }
+}
