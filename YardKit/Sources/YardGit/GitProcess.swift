@@ -222,8 +222,20 @@ public struct GitProcess: Sendable {
         }
 
         if let standardInput, let inPipe = prepared.process.standardInput as? Pipe {
-            inPipe.fileHandleForWriting.write(standardInput)
-            inPipe.fileHandleForWriting.closeFile()
+            // Written from a dedicated thread while this one drains stdout
+            // (#0790). Writing it all first deadlocks any child that answers
+            // as it reads -- `check-attr --stdin`, `hash-object --stdin-paths`,
+            // `cat-file --batch` -- once both directions pass the 64 KiB pipe
+            // buffer: the child blocks writing stdout, stops reading stdin,
+            // and this thread blocks in `write` forever. Measured on a pull
+            // that brought in ~186 KB of tracked path names: the post-pull
+            // worktree capture hung in `check-attr`. A `Thread`, not a GCD
+            // queue, for the reason `StdoutDrain.start()` gives.
+            nonisolated(unsafe) let writeHandle = inPipe.fileHandleForWriting
+            Thread.detachNewThread {
+                writeHandle.write(standardInput)
+                writeHandle.closeFile()
+            }
         }
 
         let outData: Data
