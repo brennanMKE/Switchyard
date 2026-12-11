@@ -12,7 +12,15 @@
         1. The release script produces a notarized Switchyard DMG.
         2. Copy it to website/downloads/Switchyard-<X.Y.Z>.dmg.
         3. Sign it with Sparkle's sign_update, using the "Switchyard"
-           keychain account, and paste the <item>
+           keychain account, and paste the <item> it yields here, as the
+           FIRST item. Never hand-type the signature or the length.
+        4. Its <sparkle:releaseNotesLink> is
+           https://switchyard.sstools.co/changelog.html#vX-Y-Z, the id of
+           the release's <article> in changelog.html.
+
+        Newest item must come first — Sparkle ranks by sparkle:version.
+    -->
+    <item>
       <title>0.6.0</title>
       <pubDate>Fri, 11 Dec 2026 04:00:00 +0000</pubDate>
       <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
@@ -28,14 +36,6 @@
         length="10611277"
         type="application/octet-stream" />
     </item>
-    <item> it yields here, as the
-           FIRST item. Never hand-type the signature or the length.
-        4. Its <sparkle:releaseNotesLink> is
-           https://switchyard.sstools.co/changelog.html#vX-Y-Z, the id of
-           the release's <article> in changelog.html.
-
-        Newest item must come first — Sparkle ranks by sparkle:version.
-    -->
     <item>
       <title>0.5.0</title>
       <pubDate>Fri, 11 Dec 2026 01:57:00 +0000</pubDate>
