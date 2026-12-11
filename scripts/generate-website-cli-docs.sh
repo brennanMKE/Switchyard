@@ -12,15 +12,17 @@
 # Default: build the `switchyard` product in YardKit/, run `switchyard schema`
 # (answered locally — no app, no repository, no XPC), write its stdout byte for
 # byte to website/docs/cli/schema.json, then render index.html and index.md
-# from that file.
+# from that file. It also writes website/llms-full.txt: the agent skill
+# (`switchyard skill`) followed by the CLI reference's markdown, as Batty's
+# llms-full.txt concatenates its docs.
 #
 # --cli PATH  use an existing switchyard binary instead of building one (for a
 #             release, the CLI inside the mounted DMG:
 #             /Volumes/Switchyard/Switchyard.app/Contents/Resources/bin/switchyard).
-# --check     write nothing; exit 1 when schema.json, index.html or index.md
-#             differs from what the CLI would produce.
+# --check     write nothing; exit 1 when any generated file differs from
+#             what the CLI would produce.
 #
-# Never edit the three generated files by hand.
+# Never edit the four generated files by hand.
 
 set -eu
 
@@ -33,7 +35,7 @@ while (( $# > 0 )); do
     case "$1" in
         --check) CHECK=1 ;;
         --cli) shift; CLI="${1:?--cli needs a path}" ;;
-        -h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) print -u2 "unknown argument: $1"; exit 1 ;;
     esac
     shift
@@ -49,6 +51,7 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/sy-cli-docs.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 "$CLI" schema > "$WORK/schema.json"
+"$CLI" skill > "$WORK/skill.md"
 
 python3 -I - "$WORK/schema.json" "$WORK" <<'PY'
 import html
@@ -228,6 +231,31 @@ for c in ([top] if top else []) + rest:
         for x in c["exitCodes"]:
             a(f"| {x['code']} | {md(x['meaning'])} |")
 (out / "index.md").write_text("\n".join(m) + "\n", encoding="utf-8")
+
+# ---- llms-full.txt ----------------------------------------------------------
+
+skill = (out / "skill.md").read_text(encoding="utf-8")
+if skill.startswith("---\n"):
+    skill = skill.split("\n---\n", 1)[1].lstrip("\n")
+reference = "\n".join(m).replace(
+    "[schema.json](schema.json)",
+    "[schema.json](https://switchyard.sstools.co/docs/cli/schema.json)")
+full = [
+    "# Switchyard documentation",
+    "",
+    "> Switchyard is a macOS git client with journaled undo and an agent-facing command-line tool, switchyard, that prints JSON.",
+    "",
+    "Source: https://github.com/brennanMKE/Switchyard/blob/main/skills/switchyard/SKILL.md",
+    "",
+    skill.rstrip("\n"),
+    "",
+    "---",
+    "",
+    "Source: https://switchyard.sstools.co/docs/cli/index.md",
+    "",
+    reference,
+]
+(out / "llms-full.txt").write_text("\n".join(full) + "\n", encoding="utf-8")
 PY
 
 if (( CHECK )); then
@@ -238,6 +266,10 @@ if (( CHECK )); then
             stale=1
         fi
     done
+    if ! cmp -s "$WORK/llms-full.txt" "$ROOT/website/llms-full.txt"; then
+        print -u2 "stale: website/llms-full.txt — run scripts/generate-website-cli-docs.sh"
+        stale=1
+    fi
     exit $stale
 fi
 
@@ -245,4 +277,5 @@ mkdir -p "$OUT"
 for f in schema.json index.html index.md; do
     cp "$WORK/$f" "$OUT/$f"
 done
-print "wrote website/docs/cli/schema.json, index.html and index.md ($(grep -c '"command" :' "$OUT/schema.json") commands)"
+cp "$WORK/llms-full.txt" "$ROOT/website/llms-full.txt"
+print "wrote website/docs/cli/schema.json, index.html, index.md and website/llms-full.txt ($(grep -c '"command" :' "$OUT/schema.json") commands)"

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Switchyard — a macOS git client your coding agent can drive</title>
+    <meta name="description" content="Switchyard is a native macOS git client with a branch map, hunk and line staging, journaled undo for every change, and a command-line tool, switchyard, that gives coding agents structured JSON access to the same repository.">
+
+    <meta property="og:title" content="Switchyard">
+    <meta property="og:description" content="A macOS git client with journaled undo and a command-line tool your coding agent can drive.">
+    <meta property="og:image" content="https://switchyard.sstools.co/assets/switchyard-icon.png">
+    <meta property="og:url" content="https://switchyard.sstools.co/">
+    <meta property="og:type" content="website">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Switchyard">
+    <meta name="twitter:description" content="A macOS git client with journaled undo and a command-line tool your coding agent can drive.">
+    <meta name="twitter:image" content="https://switchyard.sstools.co/assets/switchyard-icon.png">
+
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" href="assets/switchyard-icon.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="hero">
+        <div class="hero-content">
+            <img src="assets/switchyard-icon.png" alt="Switchyard icon" class="hero-icon" width="512" height="512">
+            <h1>Switchyard</h1>
+            <p class="tagline">A git client for macOS, with a command-line tool your coding agent can drive.</p>
+            <p class="badge">Early release · 0.5.0</p>
+            <p>
+                <a class="cta" href="#download">Download for macOS</a>
+                <a class="cta cta-secondary" href="docs/cli/index.html">CLI reference</a>
+            </p>
+            <p class="subnote">Free and open source (MIT). Requires macOS 26.5 or later.</p>
+        </div>
+    </header>
+
+    <figure class="screenshot">
+        <picture>
+            <source srcset="assets/screenshots/map-dark.png" media="(prefers-color-scheme: dark)">
+            <img src="assets/screenshots/map-light.png" alt="A Switchyard window: the sidebar of branches and worktrees, the branch map, and the staged and unstaged changes beside the commit composer" width="1024" height="678">
+        </picture>
+        <figcaption>The branch map with the working tree's changes and the commit composer.</figcaption>
+    </figure>
+
+    <main>
+        <section class="features">
+            <div class="feature">
+                <h2>A branch map</h2>
+                <p>History is drawn as a map: every branch tip on the top row under its label, each branch's commits down its own lane. Commits only on remote-tracking branches are dimmed. Click a branch in the sidebar to jump to its tip.</p>
+            </div>
+            <div class="feature">
+                <h2>Stage files, hunks or lines</h2>
+                <p>Stage, unstage and discard a whole file, one hunk or a few lines. Commit or amend from a composer with Recent Messages and Co-Author menus, your <code>commit.template</code>, and a draft kept per repository.</p>
+            </div>
+            <div class="feature">
+                <h2>Undo anything</h2>
+                <p>Every change Switchyard makes is journaled first, so Edit&nbsp;▸&nbsp;Undo works for a rebase, a merge, a discard or a commit. Snapshots are ordinary git objects kept under <code>refs/switchyard/journal/</code>, inside your repository. Undo stops at a push, and at renaming or removing a remote, which restoring refs can't reverse.</p>
+            </div>
+            <div class="feature">
+                <h2>Edit history in place</h2>
+                <p>From a commit's menu: edit its message, fix up or squash it into its parent, split it, swap it with a neighbour, delete, revert or cherry-pick it, merge, rebase onto it, or move a branch tip there.</p>
+            </div>
+            <div class="feature">
+                <h2>The everyday work</h2>
+                <p>Fetch, pull (fast-forward only) and push (never forced). Stashes, branches, tags and remotes. Blame and file history. Search history by message, author, path or content. Diffs that can ignore whitespace and highlight changed words.</p>
+            </div>
+            <div class="feature">
+                <h2>Real git underneath</h2>
+                <p>Switchyard runs your repository's hooks and signs commits with SSH or GPG when your git config asks it to. Worktrees are listed in the sidebar alongside branches, remotes, tags and stashes.</p>
+            </div>
+        </section>
+
+        <section class="agents" id="agents">
+            <h2>Built for coding agents too</h2>
+            <p>
+                Switchyard ships a command-line tool, <code>switchyard</code>, inside the app.
+                Install it to <code>/usr/local/bin</code> from
+                File&nbsp;▸&nbsp;Install Command Line Tool…. The app owns the git engine and the
+                CLI drives it, launching the app when it isn't running, so an agent and the person
+                watching the window work on the same repository through the same engine.
+            </p>
+            <ul>
+                <li><strong>JSON is the contract.</strong> Every command prints one JSON object with
+                <code>"schemaVersion": 1</code>; failures are structured too, with an error code, a
+                message and a hint. Exit codes are meaningful.</li>
+                <li><strong>Nothing is interactive.</strong> No editor, no pager, no prompt: messages
+                are flags, and hunks are staged by the stable ids <code>switchyard hunks</code> prints.</li>
+                <li><strong>Every change is journaled.</strong> Each command that changes the
+                repository writes a journal entry naming the agent that ran it.
+                <code>switchyard undo</code> reverses it, and so does Edit&nbsp;▸&nbsp;Undo in the app.
+                Undo stops at a push, and at renaming or removing a remote.</li>
+                <li><strong>A human in the loop.</strong> <code>review</code>, <code>ask</code> and
+                <code>resolve</code> put a diff, a question or a conflict in front of the person at the
+                app and wait for their decision. Without someone at the app they exit 3 rather than
+                carry on.</li>
+            </ul>
+            <pre><code>switchyard whereami
+switchyard hunks --unstaged
+switchyard stage --hunk 3f2a9c1d0b4e
+switchyard commit --message "Parse trailers"
+switchyard undo</code></pre>
+            <p>
+                The <a href="docs/cli/index.html">CLI reference</a> lists every command, flag, result
+                field and exit code. It is generated from the same metadata that builds
+                <code>switchyard --help</code>, as is the agent skill that <code>switchyard skill</code>
+                prints. In Claude Code, install it as a plugin:
+            </p>
+            <pre><code>/plugin marketplace add brennanMKE/Switchyard
+/plugin install switchyard@switchyard</code></pre>
+        </section>
+
+        <section id="download" class="download">
+            <h2>Download</h2>
+            <p>
+                Switchyard 0.5.0 is an early release: the first public build. It is a working daily
+                git client, and some parts are still rough. Please
+                <a href="https://github.com/brennanMKE/Switchyard/issues">report what you find</a>.
+            </p>
+            <p>
+                Signed and notarized for Gatekeeper. Updates are delivered with
+                <a href="https://sparkle-project.org/">Sparkle</a>: the app checks
+                <a href="appcast.xml">appcast.xml</a> and offers each new version when it is out.
+            </p>
+            <p>
+                <a class="cta" href="downloads/Switchyard-0.5.0.dmg">Download Switchyard 0.5.0 ↓</a>
+            </p>
+            <p class="subnote">Requires macOS 26.5 or later. See the <a href="changelog.html">changelog</a>.</p>
+        </section>
+
+        <section class="open-source">
+            <h2>Open source</h2>
+            <p>
+                Source on <a href="https://github.com/brennanMKE/Switchyard">GitHub</a>, under the MIT
+                license. Switchyard is a clean-room reimplementation that takes its inspiration from
+                GitUp; it shares no code with it.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <nav>
+            <a href="docs/cli/index.html">CLI reference</a>
+            <a href="changelog.html">Changelog</a>
+            <a href="privacy.html">Privacy</a>
+            <a href="https://github.com/brennanMKE/Switchyard/issues">Report an issue</a>
+        </nav>
+        <p class="copyright">© Switchyard contributors. MIT licensed.</p>
+    </footer>
+</body>
+</html>
