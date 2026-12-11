@@ -1,0 +1,25 @@
+// Sparkle.xcconfig — in-app update settings for the Switchyard app target (#0736).
+//
+// The app's Info.plist (Switchyard/Info.plist) carries
+//   SUFeedURL     = $(SU_FEED_URL)
+//   SUPublicEDKey = $(SU_PUBLIC_ED_KEY)
+// and UpdaterController (YardKit/Sources/YardUI/UpdaterController.swift) starts
+// Sparkle and enables Switchyard ▸ Check for Updates… only when BOTH are
+// non-empty. This file is the base configuration of the app target's Debug and
+// Release configurations only — no other target reads it.
+
+// Avoid a literal double slash, which xcconfig reads as a comment (as Batty does).
+HTTPS = https:/
+
+SU_FEED_URL = $(HTTPS)/switchyard.sstools.co/appcast.xml
+
+// The EdDSA public key, from Sparkle's generate_keys. Brennan generated the pair
+// on 2026-12-10 with `generate_keys --account Switchyard`; the private key is in
+// his login keychain and signs each release's appcast item. Reprint this value
+// with `./generate_keys --account Switchyard -p`. If it is ever emptied, updates
+// switch off in every build.
+SU_PUBLIC_ED_KEY = +IFxh2mW0cToRlI0W1o4TsxEHkgN+TRw+/smrDBUDb0=
+
+// Debug builds never check for updates: no prompts during development.
+SU_FEED_URL[config=Debug] =
+SU_PUBLIC_ED_KEY[config=Debug] =

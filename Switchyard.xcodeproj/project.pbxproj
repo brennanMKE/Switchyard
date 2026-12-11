@@ -71,6 +71,7 @@
 		0395A0000000000000000008 /* SwitchyardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwitchyardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		297AF29631C6CF47EA378EF1 /* BrokerAgent */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = BrokerAgent; sourceTree = BUILT_PRODUCTS_DIR; };
 		48178BDA2A706B46B93DF235 /* co.sstools.Switchyard.broker.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = co.sstools.Switchyard.broker.plist; sourceTree = "<group>"; };
+		0736A0000000000000000001 /* Sparkle.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Sparkle.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -181,6 +182,7 @@
 			isa = PBXGroup;
 			children = (
 				48178BDA2A706B46B93DF235 /* co.sstools.Switchyard.broker.plist */,
+				0736A0000000000000000001 /* Sparkle.xcconfig */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -592,6 +594,7 @@
 		};
 		26B64D5630251BCF00EB4FD0 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0736A0000000000000000001 /* Sparkle.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -638,6 +641,7 @@
 		};
 		26B64D5730251BCF00EB4FD0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0736A0000000000000000001 /* Sparkle.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
