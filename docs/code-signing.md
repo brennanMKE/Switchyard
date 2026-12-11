@@ -46,7 +46,9 @@ Identity: `Developer ID Application: Brennan Stehling (XV8BAAVZ6V)`, all with
 The script then checks the seal (`codesign --verify --deep --strict`) and each Mach-O
 for the authority, team, hardened runtime and a timestamp.
 
-## Notarizing (not done by the script)
+## Notarizing (not done by this script)
+
+The release pipeline is `scripts/release.sh`; the step list is `scripts/RELEASE.md` (#0737).
 
 Only needed for a copy that will be **downloaded** (quarantined) — a DMG you share. A
 copy you install yourself runs without it. Notarizing uploads the app to Apple, so it

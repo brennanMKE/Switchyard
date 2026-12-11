@@ -85,16 +85,17 @@ macOS's `/usr/bin/tidy` and `xmllint --html` predate HTML5 and report
 ## Deployment
 
 The site is served from `photon:/var/www/vhosts/switchyard.sstools.co/`, copied
-with rsync as Batty's is. The deploy script is #0737's; the vhost and TLS on photon
-are Brennan's to set up. Deploying is user-run, or done with Brennan's go-ahead
+with rsync as Batty's is, by `scripts/deploy-website.sh` (`-n` for a dry run; target in
+`scripts/website-target.sh`). The vhost and TLS on photon are Brennan's to set up. Deploying is user-run, or done with Brennan's go-ahead
 each time.
 
-The rsync excludes `README.md` and never uses `--delete`: older DMGs exist only
+The rsync excludes `README.md` and `.gitkeep` and never uses `--delete`: older DMGs exist only
 on the server, and `--delete` would remove them.
 
 ## Per-release workflow
 
-When the release pipeline (#0737) has produced a notarized DMG, from the repo root:
+When the release pipeline (`scripts/release.sh`, steps in `scripts/RELEASE.md`) has
+produced a notarized DMG, from the repo root:
 
 1. Copy the DMG to `website/downloads/Switchyard-<version>.dmg` and point the
    home page's download buttons (`index.html`) and `llms.txt` at it.
