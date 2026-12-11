@@ -167,6 +167,24 @@ Usage: `switchyard skill`
 | 0 | The skill markdown was printed. |
 | 1 | Invalid arguments — skill takes no arguments. |
 
+### `switchyard open`
+
+Open the repository at a path (default .) in the app, or focus its window, and bring the app to the front. `switchyard <dir>` is the same command when <dir> is an existing directory.
+
+Usage: `switchyard open [<path>]`
+
+| Exit | Meaning |
+|---|---|
+| 0 | The repository's window is shown and the app is active. result: {path, window} — path is the repository's working tree top (a linked worktree's own top), window is "opened" when the repository was not on screen, "focused" when its window already was. Launches the app if it is not running. |
+| 1 | Invalid arguments — open takes at most one path and no flags. |
+| 2 | The broker could not be reached. |
+| 6 | The path is not an existing directory inside a git repository. Checked before the app is reached: nothing is launched and no window opens. |
+
+| Result field | Type | Meaning |
+|---|---|---|
+| `path` | string | The repository's working tree top level, absolute. |
+| `window` | string | "opened" or "focused". |
+
 ### `switchyard whereami`
 
 Report branch, upstream, ahead/behind, and worktree status in one call.
@@ -956,6 +974,24 @@ Usage: `switchyard skill`
 |---|---|
 | 0 | The skill markdown was printed. |
 | 1 | Invalid arguments — skill takes no arguments. |
+
+### `switchyard open`
+
+Open the repository at a path (default .) in the app, or focus its window, and bring the app to the front. `switchyard <dir>` is the same command when <dir> is an existing directory.
+
+Usage: `switchyard open [<path>]`
+
+| Result field | Type | Optional | Description |
+|---|---|---|---|
+| `path` | string | no | The repository's working tree top level, absolute. |
+| `window` | string | no | "opened" or "focused". |
+
+| Exit | Meaning |
+|---|---|
+| 0 | The repository's window is shown and the app is active. result: {path, window} — path is the repository's working tree top (a linked worktree's own top), window is "opened" when the repository was not on screen, "focused" when its window already was. Launches the app if it is not running. |
+| 1 | Invalid arguments — open takes at most one path and no flags. |
+| 2 | The broker could not be reached. |
+| 6 | The path is not an existing directory inside a git repository. Checked before the app is reached: nothing is launched and no window opens. |
 
 ### `switchyard whereami`
 

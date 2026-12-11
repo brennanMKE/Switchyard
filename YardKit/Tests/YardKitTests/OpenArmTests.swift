@@ -141,7 +141,7 @@ struct OpenArmTests {
         #expect(OpenArm.absolutePath("~/x", relativeTo: "/a") == NSHomeDirectory() + "/x")
     }
 
-    @Test func parseTakesAtMostOnePathAndNoFlags() {
+    @Test func parseTakesAtMostOnePathAndNoFlags() throws {
         #expect(try OpenArm.parse(["open"]).get() == ".")
         #expect(try OpenArm.parse(["open", "../x"]).get() == "../x")
         #expect(throws: OpenArm.CLIUsageRefusal.self) { try OpenArm.parse(["open", "a", "b"]).get() }

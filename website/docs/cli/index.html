@@ -28,6 +28,7 @@
             <li><a href="#cmd-switchyard">switchyard</a></li>
             <li><a href="#cmd-noop">noop</a></li>
             <li><a href="#cmd-skill">skill</a></li>
+            <li><a href="#cmd-open">open</a></li>
             <li><a href="#cmd-whereami">whereami</a></li>
             <li><a href="#cmd-status">status</a></li>
             <li><a href="#cmd-conflicts">conflicts</a></li>
@@ -112,6 +113,25 @@
             <tbody>
                 <tr><td>0</td><td>The skill markdown was printed.</td></tr>
                 <tr><td>1</td><td>Invalid arguments — skill takes no arguments.</td></tr>
+            </tbody>
+        </table>
+        <h3 id="cmd-open"><code>switchyard open</code></h3>
+        <p>Open the repository at a path (default .) in the app, or focus its window, and bring the app to the front. `switchyard &lt;dir&gt;` is the same command when &lt;dir&gt; is an existing directory.</p>
+        <p>Usage: <code>switchyard open [&lt;path&gt;]</code></p>
+        <table>
+            <thead><tr><th>Result field</th><th>Type</th><th>Optional</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>path</code></td><td>string</td><td>no</td><td>The repository&#x27;s working tree top level, absolute.</td></tr>
+                <tr><td><code>window</code></td><td>string</td><td>no</td><td>&quot;opened&quot; or &quot;focused&quot;.</td></tr>
+            </tbody>
+        </table>
+        <table>
+            <thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+            <tbody>
+                <tr><td>0</td><td>The repository&#x27;s window is shown and the app is active. result: {path, window} — path is the repository&#x27;s working tree top (a linked worktree&#x27;s own top), window is &quot;opened&quot; when the repository was not on screen, &quot;focused&quot; when its window already was. Launches the app if it is not running.</td></tr>
+                <tr><td>1</td><td>Invalid arguments — open takes at most one path and no flags.</td></tr>
+                <tr><td>2</td><td>The broker could not be reached.</td></tr>
+                <tr><td>6</td><td>The path is not an existing directory inside a git repository. Checked before the app is reached: nothing is launched and no window opens.</td></tr>
             </tbody>
         </table>
         <h3 id="cmd-whereami"><code>switchyard whereami</code></h3>

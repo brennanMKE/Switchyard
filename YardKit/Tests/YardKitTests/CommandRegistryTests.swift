@@ -32,12 +32,12 @@ func registryHasAtLeastTwoEntries() {
     }
 }
 
-@Test("registry reports exactly forty-four entries")
-func registryHasExactlyFortyFourEntries() {
-    #expect(CommandRegistry.all.count == 44)
+@Test("registry reports exactly forty-five entries")
+func registryHasExactlyFortyFiveEntries() {
+    #expect(CommandRegistry.all.count == 45)
 
     let names: [String] = CommandRegistry.all.map(\.name)
-    #expect(Set(names).count == 44, "Names must be distinct so lookup returns the right spec.")
+    #expect(Set(names).count == 45, "Names must be distinct so lookup returns the right spec.")
     // The three #0063 rewrites are registered beside their split sibling.
     #expect(names.contains("reword"))
     #expect(names.contains("drop"))
@@ -83,6 +83,7 @@ func registryHasExactlyFortyFourEntries() {
     #expect(names.contains("blame"))
     // Guide §11 decision 43.
     #expect(names.contains("remote"))
+    #expect(names.contains("open"))
 }
 
 @Test("registry lookup by name returns the matching spec")
