@@ -313,6 +313,55 @@ public struct ContentView: View {
     /// is the right home; nothing else reads it.
     @State private var transportExpanded = false
 
+    /// #0633: the branch control leads — "main ▾  in sync with
+    /// origin"; its menu switches branch through `runRefAction`, so
+    /// Undo reverts it like a sidebar switch.
+    private var branchToolbarControl: some View {
+        ToolbarBranchControl(
+            state: summary?.whereAmI,
+            remotes: remoteNames,
+            context: sidebar.map {
+                RefActionContext.make(
+                    summary: $0, whereAmI: summary?.whereAmI,
+                    isBusy: isBusy || journalRunning)
+            },
+            onSwitch: { runRefAction(.switchBranch(name: $0)) })
+    }
+
+    /// #0457: Fetch, Pull and Push (guide §11 decision 32). Each is
+    /// disabled with its reason as help text, and all three while
+    /// anything else runs.
+    private var remoteToolbarButtons: some View {
+        ForEach(RemoteOperation.allCases, id: \.self) { operation in
+            let reason = remoteDisabledReason(operation)
+            // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
+            let title = ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI)
+            Button {
+                runRemote(operation)
+            } label: {
+                Label(title, systemImage: operation.systemImage)
+            }
+            .help(reason ?? title)
+            .disabled(reason != nil || isBusy || journalRunning)
+            .accessibilityIdentifier("toolbar-\(operation.rawValue)")
+        }
+        // #0653: icon only, so the toolbar fits (`ToolbarLayout`);
+        // the title stays the accessibility label and the help.
+        .toolbarLabelMode(ToolbarLayout.remoteLabel)
+    }
+
+    /// #0633: Open… is last; File ▸ Open… (⌘O) is the primary way in.
+    private var openToolbarButton: some View {
+        Button {
+            chooseFolder()
+        } label: {
+            Label("Open…", systemImage: "folder")
+        }
+        .toolbarLabelMode(ToolbarLayout.openLabel)
+        .help("Open a repository")
+        .accessibilityIdentifier("toolbar-open")
+    }
+
     /// A `public struct`'s memberwise initialiser is **internal**. Without this,
     /// `ContentView()` is unreachable from the app target — the same defect
     /// #0116 found on `WorktreeStatusEntry`, and one `@testable import` hides it
@@ -422,59 +471,35 @@ public struct ContentView: View {
                 .background(.bar)
             }
         }
+        // #0740: four glass groups, left to right (`ToolbarLayout.groups`).
+        // macOS 26's toolbar merges adjacent button items into one capsule
+        // whatever `ToolbarItemGroup` declared them, so a fixed spacer
+        // separates every two groups, and the journal's three controls
+        // share one `ToolbarItem` — as separate items the Recent Operations
+        // menu took a capsule of its own and split Undo from Redo, and
+        // Redo merged with Fetch, Pull, Push and Open….
         .toolbar {
-            // #0633: the branch control leads — "main ▾  in sync with
-            // origin"; its menu switches branch through `runRefAction`, so
-            // Undo reverts it like a sidebar switch.
             ToolbarItem {
-                ToolbarBranchControl(
-                    state: summary?.whereAmI,
-                    remotes: remoteNames,
-                    context: sidebar.map {
-                        RefActionContext.make(
-                            summary: $0, whereAmI: summary?.whereAmI,
-                            isBusy: isBusy || journalRunning)
-                    },
-                    onSwitch: { runRefAction(.switchBranch(name: $0)) })
+                branchToolbarControl
+                    .padding(.trailing, ToolbarLayout.branchTrailingPadding)
+                    .fixedSize()
             }
+            ToolbarSpacer(.fixed)
             // #0613: Undo and Redo named after the step (guide §11
             // decision 50). Title and icon both, so the label reads.
-            ToolbarItemGroup {
-                JournalToolbarButtons(target: journalMenuTarget)
-                    .labelStyle(.titleAndIcon)
-            }
-            // #0457: Fetch, Pull and Push (guide §11 decision 32). Each is
-            // disabled with its reason as help text, and all three while
-            // anything else runs.
-            ToolbarItemGroup {
-                ForEach(RemoteOperation.allCases, id: \.self) { operation in
-                    let reason = remoteDisabledReason(operation)
-                    // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
-                    let title = ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI)
-                    Button {
-                        runRemote(operation)
-                    } label: {
-                        Label(title, systemImage: operation.systemImage)
-                    }
-                    .help(reason ?? title)
-                    .disabled(reason != nil || isBusy || journalRunning)
-                    .accessibilityIdentifier("toolbar-\(operation.rawValue)")
-                }
-                // #0653: icon only, so the toolbar fits (`ToolbarLayout`);
-                // the title stays the accessibility label and the help.
-                .toolbarLabelMode(ToolbarLayout.remoteLabel)
-            }
-            // #0633: Open… moves from first to last; File ▸ Open… (⌘O) is
-            // the primary way in.
             ToolbarItem {
-                Button {
-                    chooseFolder()
-                } label: {
-                    Label("Open…", systemImage: "folder")
+                HStack(spacing: 0) {
+                    JournalToolbarButtons(target: journalMenuTarget)
+                        .labelStyle(.titleAndIcon)
                 }
-                .toolbarLabelMode(ToolbarLayout.openLabel)
-                .help("Open a repository")
-                .accessibilityIdentifier("toolbar-open")
+            }
+            ToolbarSpacer(.fixed)
+            ToolbarItemGroup {
+                remoteToolbarButtons
+            }
+            ToolbarSpacer(.fixed)
+            ToolbarItem {
+                openToolbarButton
             }
         }
         // #0084: dropping a folder on the window is one of the four
