@@ -16,6 +16,7 @@
 // `RepositoryTabs` and `WindowStore`.
 
 import AppKit
+import YardGit
 import YardKit
 
 /// The shell-side funnel into `RepositoryTabs.open(path:)`.
@@ -312,5 +313,87 @@ extension RepositoryTabs {
             break
         }
         return outcome
+    }
+}
+
+// MARK: - #0741: `switchyard open [path]`
+
+/// #0741: the app's half of `switchyard open`. The CLI (`OpenArm`) has
+/// already checked the path is a directory inside a repository and sends it
+/// absolute; this resolves it through the focus-or-open rule
+/// (`RepositoryTabs.open(path:)`, by `$GIT_COMMON_DIR`), places the tab in a
+/// window and presents it WITH activation (`WindowPresenter.present`) --
+/// `open` is a request to see the repository, unlike #0730's background
+/// window for an agent's writing command.
+public enum ServedRepositoryOpen {
+    /// What happened to the repository's window.
+    nonisolated public enum WindowAction: String, Encodable, Sendable {
+        /// The repository was not on screen: it was placed in a window.
+        case opened
+        /// A window already showed it: that window was brought forward.
+        case focused
+    }
+
+    nonisolated struct Payload: Encodable, Sendable {
+        let path: String
+        let window: WindowAction
+    }
+
+    /// Serves `open [path]` sent by the CLI: `arguments` is `["open", path]`
+    /// (the path defaults to `workingDirectory`). Returns the envelope and
+    /// exit code to reply with: 0 with `{path, window}`, 6
+    /// `repository_error` for a path that is not a repository (nothing is
+    /// placed or presented), 1 for extra arguments.
+    public static func serve(
+        arguments: [String],
+        workingDirectory: String,
+        tabs: RepositoryTabs = .shared,
+        windowStore: WindowStore = .shared,
+        presenter: WindowPresenter = .shared,
+        worktreeTop: (String) -> String? = { try? WorktreeContext.resolve(path: $0).topLevel }
+    ) -> (stdout: String, exitCode: ExitCode) {
+        let tail = Array(arguments.dropFirst())
+        guard tail.count <= 1 else {
+            return (encode(EnvelopeFail(code: .usage, message: "open takes at most one path.")), .usage)
+        }
+        let argument = tail.first ?? workingDirectory
+        let path = argument.hasPrefix("/")
+            ? argument
+            : URL(fileURLWithPath: workingDirectory).appendingPathComponent(argument).standardizedFileURL.path
+        let outcome = tabs.open(path: path)
+        switch outcome {
+        case let .refused(refusedPath, detail):
+            let env = EnvelopeFail(
+                code: .repositoryError,
+                message: "Not a git repository: \(refusedPath). \(detail)"
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                hint: "Run switchyard open inside a git working tree, or pass the path of one.")
+            return (encode(env), .repositoryError)
+        case let .opened(tab), let .focusedExisting(tab, _):
+            // The tab keeps the context it was first opened by; a path in
+            // another worktree of the same repository reports that
+            // worktree's own top.
+            let top: String
+            if case let .focusedExisting(_, selected) = outcome, selected != tab.context.worktreeName {
+                top = worktreeTop(path) ?? tab.context.topLevel ?? tab.context.commonDir
+            } else {
+                top = tab.context.topLevel ?? tab.context.commonDir
+            }
+            let existing = windowStore.window(showing: tab.id)
+            let action: WindowAction = existing.map { windowStore.isOnScreen($0.id) } == true ? .focused : .opened
+            let window = windowStore.place(tab)
+            presenter.present(window.id)
+            let env = Envelope(result: EncodableResult(Payload(path: top, window: action)))
+            return (encode(env), .success)
+        }
+    }
+
+    private static func encode(_ value: some Encodable) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(value) else {
+            return #"{"schemaVersion":1,"ok":false,"error":{"code":"request_failed","message":"Failed to encode the response."}}"#
+        }
+        return String(decoding: data, as: UTF8.self)
     }
 }

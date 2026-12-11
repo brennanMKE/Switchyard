@@ -12,7 +12,7 @@ public enum CommandRegistry {
 
     /// All known `yard` command specifications in the order they should be
     /// rendered in help output.
-    public static let all: [CommandSpec] = [switchyardSpec, noopSpec, skillSpec, whereamiSpec, statusSpec, conflictsSpec, wtSpec, wtWhereSpec, hunksSpec, logSpec, graphSpec, verifySpec, absorbSpec, splitSpec, rewordSpec, dropSpec, reorderSpec, revertSpec, cherryPickSpec, mergeSpec, rewriteDiffSpec, rerereSpec, reviewSpec, askSpec, resolveSpec, watchSpec, tagSpec, branchSpec, rebaseOntoSpec, setTipSpec, stageSpec, unstageSpec, commitSpec, discardSpec, fetchSpec, pullSpec, pushSpec, stashSpec, undoSpec, redoSpec, switchSpec, fileHistorySpec, blameSpec, remoteSpec]
+    public static let all: [CommandSpec] = [switchyardSpec, noopSpec, skillSpec, openSpec, whereamiSpec, statusSpec, conflictsSpec, wtSpec, wtWhereSpec, hunksSpec, logSpec, graphSpec, verifySpec, absorbSpec, splitSpec, rewordSpec, dropSpec, reorderSpec, revertSpec, cherryPickSpec, mergeSpec, rewriteDiffSpec, rerereSpec, reviewSpec, askSpec, resolveSpec, watchSpec, tagSpec, branchSpec, rebaseOntoSpec, setTipSpec, stageSpec, unstageSpec, commitSpec, discardSpec, fetchSpec, pullSpec, pushSpec, stashSpec, undoSpec, redoSpec, switchSpec, fileHistorySpec, blameSpec, remoteSpec]
 
     // MARK: - The switchyard spec — rendered by `yard --help`
 
@@ -60,6 +60,28 @@ public enum CommandRegistry {
             ExitCodeSpec(code: 1, meaning: "Invalid arguments — skill takes no arguments."),
         ],
         schemaName: "skill"
+    )
+
+    // MARK: - The open spec — opens a repository in the app (#0741)
+
+    static let openSpec = CommandSpec(
+        name: "open",
+        summary: "Open the repository at a path (default .) in the app, or focus its window, and bring the app to the front. `switchyard <dir>` is the same command when <dir> is an existing directory.",
+        usage: "open [<path>]",
+        flags: [],
+        exitCodes: [
+            ExitCodeSpec(code: 0, meaning: "The repository's window is shown and the app is active. result: {path, window} — path is the repository's working tree top (a linked worktree's own top), window is \"opened\" when the repository was not on screen, \"focused\" when its window already was. Launches the app if it is not running."),
+            ExitCodeSpec(code: 1, meaning: "Invalid arguments — open takes at most one path and no flags."),
+            ExitCodeSpec(code: 2, meaning: "The broker could not be reached."),
+            ExitCodeSpec(code: 6, meaning: "The path is not an existing directory inside a git repository. Checked before the app is reached: nothing is launched and no window opens."),
+        ],
+        schemaName: "open",
+        payload: PayloadShape(fields: [
+            PayloadField(name: "path", type: .string,
+                         description: "The repository's working tree top level, absolute."),
+            PayloadField(name: "window", type: .string,
+                         description: "\"opened\" or \"focused\"."),
+        ])
     )
 
     // MARK: - The whereami spec — engine-backed, resolved by `YardCommands` (#0124)
