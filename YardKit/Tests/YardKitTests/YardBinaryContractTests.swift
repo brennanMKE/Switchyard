@@ -37,7 +37,7 @@ struct YardBinaryContractTests {
     private func runProcess(binaryPath: URL, args: [String]) throws -> (status: Int32, stdout: Data, stderr: Data) {
         let proc = Process()
         proc.executableURL = binaryPath
-        proc.arguments = args
+        proc.arguments = ["--json"] + args  // #0743: these tests pin the JSON contract
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()

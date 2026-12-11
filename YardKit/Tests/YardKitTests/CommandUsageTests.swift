@@ -90,7 +90,7 @@ struct CommandUsageTests {
         #expect(renderHelp(for: reword).contains(
             "\nUsage: \(ServiceNames.cliName) reword <commit> --message <message> [--sign | --no-sign]\n"))
         let top = renderHelp(for: CommandRegistry.switchyardSpec)
-        #expect(top.contains("\nUsage: \(ServiceNames.cliName) [--help | --version | [--agent <name>] <command> [<arguments>]]\n"))
+        #expect(top.contains("\nUsage: \(ServiceNames.cliName) [--help | --version | [--json] [--agent <name>] <command> [<arguments>]]\n"))
         let bare = CommandSpec(name: "bare", summary: "", flags: [], exitCodes: [], schemaName: "")
         #expect(!renderHelp(for: bare).contains("Usage:"), "an empty usage prints no Usage line")
     }

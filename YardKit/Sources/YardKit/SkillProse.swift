@@ -17,7 +17,7 @@ nonisolated enum SkillProse {
     static let frontMatter = """
         ---
         name: switchyard
-        description: Drive the Switchyard git client from the shell with the `switchyard` CLI. Read repository state as JSON (whereami, status, log, graph, hunks, conflicts), stage and commit (stage, unstage, commit, discard, stash), switch branches (switch), read a file's history and blame (file-history, blame), sync with and manage remotes (fetch, pull, push, remote), rewrite local history without an editor (reword, drop, reorder, split, absorb, rebase-onto), undo any of it (undo, redo), and hand decisions to the human in the Switchyard app (review, ask, resolve). Use in a git repository on a Mac with Switchyard.app installed, instead of raw git for these operations.
+        description: Drive the Switchyard git client from the shell with the `switchyard` CLI. Read repository state as JSON with `--json` on every call (whereami, status, log, graph, hunks, conflicts), stage and commit (stage, unstage, commit, discard, stash), switch branches (switch), read a file's history and blame (file-history, blame), sync with and manage remotes (fetch, pull, push, remote), rewrite local history without an editor (reword, drop, reorder, split, absorb, rebase-onto), undo any of it (undo, redo), and hand decisions to the human in the Switchyard app (review, ask, resolve). Use in a git repository on a Mac with Switchyard.app installed, instead of raw git for these operations.
         ---
 
         """
@@ -37,9 +37,10 @@ nonisolated enum SkillProse {
         - Most commands launch Switchyard.app if it is not running. `review`, `ask`, `resolve` and \
         `watch` never launch it: they need a human already at the app, and exit 3 without one. Treat \
         exit 3 from those as "no human available" — do not proceed as if approved.
-        - A command's stdout is exactly one JSON envelope. The exceptions are `--help`, `--version` and \
-        `switchyard skill`, which print text, and `watch`, which streams one JSON object per line. Parse \
-        `ok` and the exit code; do not scrape the human-readable stderr line.
+        - **Pass `--json` on every call.** Without it, output is plain text for a person at a terminal \
+        and its wording may change. With it, a command's stdout is exactly one JSON envelope. The \
+        exceptions are `--help`, `--version` and `switchyard skill`, which print text, and `watch`, \
+        which streams one JSON object per line. Parse `ok` and the exit code; do not scrape stderr.
         - Nothing is interactive. No editor or pager ever opens; messages are passed as flags.
         - Every command that changes the repository writes one journal entry first. `switchyard undo` \
         reverses the last one and `switchyard redo` puts it back; the human's Edit ▸ Undo walks the same \
@@ -59,9 +60,9 @@ nonisolated enum SkillProse {
         ### Orient yourself
 
         ```sh
-        switchyard whereami
-        switchyard status
-        switchyard log main..HEAD
+        switchyard whereami --json
+        switchyard status --json
+        switchyard log --json main..HEAD
         ```
 
         `whereami` answers branch, upstream, ahead/behind, and whether a rebase, merge, cherry-pick \
@@ -71,10 +72,10 @@ nonisolated enum SkillProse {
         ### Stage and commit
 
         ```sh
-        switchyard hunks --unstaged
-        switchyard stage src/parser.swift
-        switchyard stage --hunk 3f2a9c1d0b4e
-        switchyard commit --message "Parse trailers"
+        switchyard hunks --json --unstaged
+        switchyard stage --json src/parser.swift
+        switchyard stage --json --hunk 3f2a9c1d0b4e
+        switchyard commit --json --message "Parse trailers"
         ```
 
         Stage whole files by path, or single hunks by the `id` that `hunks` prints; an id goes stale \
@@ -85,9 +86,9 @@ nonisolated enum SkillProse {
         ### Undo a mistake
 
         ```sh
-        switchyard undo
-        switchyard undo --steps 3
-        switchyard redo
+        switchyard undo --json
+        switchyard undo --json --steps 3
+        switchyard redo --json
         ```
 
         Each step in the reply names the operation it undid. A walk longer than the journal, or one \
@@ -96,9 +97,9 @@ nonisolated enum SkillProse {
         ### Switch branches
 
         ```sh
-        switchyard switch feature
-        switchyard switch --track origin/feature
-        switchyard switch --detach v1.2
+        switchyard switch --json feature
+        switchyard switch --json --track origin/feature
+        switchyard switch --json --detach v1.2
         ```
 
         `switch` never discards local changes. A change the switch would overwrite refuses the whole \
@@ -108,9 +109,9 @@ nonisolated enum SkillProse {
         ### Read a file's history
 
         ```sh
-        switchyard file-history src/parser.swift
-        switchyard blame src/parser.swift --lines 40,60
-        switchyard blame src/parser.swift --revision HEAD~3
+        switchyard file-history --json src/parser.swift
+        switchyard blame --json src/parser.swift --lines 40,60
+        switchyard blame --json src/parser.swift --revision HEAD~3
         ```
 
         `file-history` follows renames; each commit's `status` says what it did to the file. `blame` \
@@ -120,10 +121,10 @@ nonisolated enum SkillProse {
         ### Manage remotes
 
         ```sh
-        switchyard remote list
-        switchyard remote add upstream https://example.com/project.git
-        switchyard fetch upstream
-        switchyard remote prune origin
+        switchyard remote --json list
+        switchyard remote --json add upstream https://example.com/project.git
+        switchyard fetch --json upstream
+        switchyard remote --json prune origin
         ```
 
         `remote add` and `remote set-url` change configuration only: they are not journaled, and \
@@ -133,12 +134,12 @@ nonisolated enum SkillProse {
         ### Clean up a branch before review
 
         ```sh
-        switchyard reword HEAD~2 --message "Explain the parser change"
-        switchyard drop HEAD~1
-        switchyard reorder HEAD --before HEAD~2
-        switchyard hunks --commit HEAD~1
-        switchyard split HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
-        switchyard absorb --dry-run
+        switchyard reword --json HEAD~2 --message "Explain the parser change"
+        switchyard drop --json HEAD~1
+        switchyard reorder --json HEAD --before HEAD~2
+        switchyard hunks --json --commit HEAD~1
+        switchyard split --json HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
+        switchyard absorb --json --dry-run
         ```
 
         Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, \
@@ -156,20 +157,20 @@ nonisolated enum SkillProse {
         that operation. Do not start another rewrite. Either list them and resolve the files yourself:
 
         ```sh
-        switchyard conflicts
+        switchyard conflicts --json
         ```
 
         or hand them to the human and wait:
 
         ```sh
-        switchyard resolve --wait --timeout 1800
+        switchyard resolve --json --wait --timeout 1800
         ```
 
         ### Ask the human instead of guessing
 
         ```sh
-        switchyard review --staged --wait
-        switchyard ask "Squash the fixups before pushing?" --options yes,no
+        switchyard review --json --staged --wait
+        switchyard ask --json "Squash the fixups before pushing?" --options yes,no
         ```
 
         `review` exits 0 on approve or amend and 7 on reject; `ask` exits 0 with the chosen option \

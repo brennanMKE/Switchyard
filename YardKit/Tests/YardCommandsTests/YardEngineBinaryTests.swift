@@ -21,7 +21,7 @@ private var yardEngine: URL {
 private func runYardEngine(_ arguments: [String], in directory: URL) throws -> (status: Int32, json: [String: Any]) {
     let process = Process()
     process.executableURL = yardEngine
-    process.arguments = arguments
+    process.arguments = ["--json"] + arguments  // #0743: the JSON contract
     process.currentDirectoryURL = directory
     let out = Pipe()
     process.standardOutput = out

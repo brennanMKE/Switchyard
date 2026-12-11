@@ -12,7 +12,7 @@ Source: https://github.com/brennanMKE/Switchyard/blob/main/skills/switchyard/SKI
 
 - Run commands from inside the repository's working tree: the repository is the one containing the current directory. Outside a repository, commands exit 6.
 - Most commands launch Switchyard.app if it is not running. `review`, `ask`, `resolve` and `watch` never launch it: they need a human already at the app, and exit 3 without one. Treat exit 3 from those as "no human available" — do not proceed as if approved.
-- A command's stdout is exactly one JSON envelope. The exceptions are `--help`, `--version` and `switchyard skill`, which print text, and `watch`, which streams one JSON object per line. Parse `ok` and the exit code; do not scrape the human-readable stderr line.
+- **Pass `--json` on every call.** Without it, output is plain text for a person at a terminal and its wording may change. With it, a command's stdout is exactly one JSON envelope. The exceptions are `--help`, `--version` and `switchyard skill`, which print text, and `watch`, which streams one JSON object per line. Parse `ok` and the exit code; do not scrape stderr.
 - Nothing is interactive. No editor or pager ever opens; messages are passed as flags.
 - Every command that changes the repository writes one journal entry first. `switchyard undo` reverses the last one and `switchyard redo` puts it back; the human's Edit ▸ Undo walks the same journal. Undo stops at a push, and at a remote rename or removal, because neither can be taken back by restoring refs.
 - Each journal entry records which agent ran the command, and the app's Undo list shows it. Pass `--agent <name>` on any command (letters, digits, `-`, `_`, `.`), or set `SWITCHYARD_AGENT` once; under Claude Code (`CLAUDECODE=1`) the name defaults to `claude-code`.
@@ -23,9 +23,9 @@ Source: https://github.com/brennanMKE/Switchyard/blob/main/skills/switchyard/SKI
 ### Orient yourself
 
 ```sh
-switchyard whereami
-switchyard status
-switchyard log main..HEAD
+switchyard whereami --json
+switchyard status --json
+switchyard log --json main..HEAD
 ```
 
 `whereami` answers branch, upstream, ahead/behind, and whether a rebase, merge, cherry-pick or revert is in progress, in one call. Check `isMidRebase`, `isMidMerge` and `hasConflicts` before starting any rewrite.
@@ -33,10 +33,10 @@ switchyard log main..HEAD
 ### Stage and commit
 
 ```sh
-switchyard hunks --unstaged
-switchyard stage src/parser.swift
-switchyard stage --hunk 3f2a9c1d0b4e
-switchyard commit --message "Parse trailers"
+switchyard hunks --json --unstaged
+switchyard stage --json src/parser.swift
+switchyard stage --json --hunk 3f2a9c1d0b4e
+switchyard commit --json --message "Parse trailers"
 ```
 
 Stage whole files by path, or single hunks by the `id` that `hunks` prints; an id goes stale when the file changes, so list again rather than reusing an old one. `commit --amend` without `--message` keeps `HEAD`'s message, and is refused once `HEAD` has been pushed. `discard` throws away unstaged changes without asking; `undo` brings them back.
@@ -44,9 +44,9 @@ Stage whole files by path, or single hunks by the `id` that `hunks` prints; an i
 ### Undo a mistake
 
 ```sh
-switchyard undo
-switchyard undo --steps 3
-switchyard redo
+switchyard undo --json
+switchyard undo --json --steps 3
+switchyard redo --json
 ```
 
 Each step in the reply names the operation it undid. A walk longer than the journal, or one that would cross a push, is refused whole with exit 6 and changes nothing.
@@ -54,9 +54,9 @@ Each step in the reply names the operation it undid. A walk longer than the jour
 ### Switch branches
 
 ```sh
-switchyard switch feature
-switchyard switch --track origin/feature
-switchyard switch --detach v1.2
+switchyard switch --json feature
+switchyard switch --json --track origin/feature
+switchyard switch --json --detach v1.2
 ```
 
 `switch` never discards local changes. A change the switch would overwrite refuses the whole switch with exit 6, naming the files, and nothing is touched: commit them, or `stash push` them, then switch. `undo` switches back.
@@ -64,9 +64,9 @@ switchyard switch --detach v1.2
 ### Read a file's history
 
 ```sh
-switchyard file-history src/parser.swift
-switchyard blame src/parser.swift --lines 40,60
-switchyard blame src/parser.swift --revision HEAD~3
+switchyard file-history --json src/parser.swift
+switchyard blame --json src/parser.swift --lines 40,60
+switchyard blame --json src/parser.swift --revision HEAD~3
 ```
 
 `file-history` follows renames; each commit's `status` says what it did to the file. `blame` without `--revision` reads the working tree, and a line not yet committed has the all-zero oid. Pass `--lines` on a large file: it bounds git's work, not just the output.
@@ -74,10 +74,10 @@ switchyard blame src/parser.swift --revision HEAD~3
 ### Manage remotes
 
 ```sh
-switchyard remote list
-switchyard remote add upstream https://example.com/project.git
-switchyard fetch upstream
-switchyard remote prune origin
+switchyard remote --json list
+switchyard remote --json add upstream https://example.com/project.git
+switchyard fetch --json upstream
+switchyard remote --json prune origin
 ```
 
 `remote add` and `remote set-url` change configuration only: they are not journaled, and `undo` does not reverse them. `remote rename` and `remote remove` report `undoable: false` — a later `undo` refuses to cross them (exit 6). `fetch <remote>` and `remote prune` are undoable.
@@ -85,12 +85,12 @@ switchyard remote prune origin
 ### Clean up a branch before review
 
 ```sh
-switchyard reword HEAD~2 --message "Explain the parser change"
-switchyard drop HEAD~1
-switchyard reorder HEAD --before HEAD~2
-switchyard hunks --commit HEAD~1
-switchyard split HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
-switchyard absorb --dry-run
+switchyard reword --json HEAD~2 --message "Explain the parser change"
+switchyard drop --json HEAD~1
+switchyard reorder --json HEAD --before HEAD~2
+switchyard hunks --json --commit HEAD~1
+switchyard split --json HEAD~1 <hunk-id> --first "Add the parser" --second "Use it"
+switchyard absorb --json --dry-run
 ```
 
 Each rewrite is recorded in the app's journal, so the human can undo it. `reword`, `drop`, `reorder`, `rebase-onto`, `split`, `absorb` and `commit --amend` return the journal entry as `entryID`; `switchyard rewrite-diff <entryID>` then shows what the rewrite changed, commit by commit. `absorb --dry-run` reports where staged hunks would go without touching anything; run it before `absorb`.
@@ -100,20 +100,20 @@ Each rewrite is recorded in the app's journal, so the human can undo it. `reword
 Exit 8 (`blocked_on_conflicts`) means the operation stopped with conflicts and is left in progress — or, when the message says `refused: the index already holds conflicts`, that an earlier operation's conflicts were already there and nothing was touched; the message names that operation. Do not start another rewrite. Either list them and resolve the files yourself:
 
 ```sh
-switchyard conflicts
+switchyard conflicts --json
 ```
 
 or hand them to the human and wait:
 
 ```sh
-switchyard resolve --wait --timeout 1800
+switchyard resolve --json --wait --timeout 1800
 ```
 
 ### Ask the human instead of guessing
 
 ```sh
-switchyard review --staged --wait
-switchyard ask "Squash the fixups before pushing?" --options yes,no
+switchyard review --json --staged --wait
+switchyard ask --json "Squash the fixups before pushing?" --options yes,no
 ```
 
 `review` exits 0 on approve or amend and 7 on reject; `ask` exits 0 with the chosen option (`optionIndex`, `optionText`) and 7 when the human declines. Both exit 10 when `--timeout` expires, which is neither a yes nor a no.
@@ -122,18 +122,19 @@ switchyard ask "Squash the fixups before pushing?" --options yes,no
 
 ## Command reference
 
-Every command prints one JSON envelope on stdout: `{"schemaVersion":1,"ok":true,"result":…}` on success, `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}` on failure. `--json` is accepted anywhere and changes nothing. `switchyard schema` prints the full JSON Schema for every command.
+Pass `--json` (anywhere on the line) on every call: with it, every command prints one JSON envelope on stdout: `{"schemaVersion":1,"ok":true,"result":…}` on success, `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}` on failure. Without `--json` the output is plain text for people, and errors are `error:`/`hint:` lines on stderr. `switchyard schema` prints the full JSON Schema for every command.
 
 ### `switchyard`
 
 switchyard CLI — version, help, and command schema.
 
-Usage: `switchyard [--help | --version | [--agent <name>] <command> [<arguments>]]`
+Usage: `switchyard [--help | --version | [--json] [--agent <name>] <command> [<arguments>]]`
 
 | Flag | Meaning |
 |---|---|
 | `--agent <name>` | Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1. |
 | `-h, --help` | Show this help text and exit. |
+| `--json` | Global: print the JSON envelope instead of plain text. Agents: pass it on every call. |
 | `-v, --version` | Print the CLI version and exit. |
 
 | Exit | Meaning |
@@ -500,7 +501,7 @@ Usage: `switchyard rerere status [--json]`
 
 | Flag | Meaning |
 |---|---|
-| `--json` | Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing. |
+| `--json` | The global --json flag: print the JSON envelope instead of plain text. |
 
 | Exit | Meaning |
 |---|---|
@@ -928,7 +929,7 @@ Generated from `switchyard schema`. Machine-readable copy: [schema.json](https:/
 
 ## The JSON envelope
 
-Every command prints exactly one JSON object on stdout (`watch` streams one per line). Success is `{"schemaVersion":1,"ok":true,"result":{…}}`; failure is `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}`, with `hint` optional. The error codes are: `app_unavailable`, `blocked_on_conflicts`, `broker_unreachable`, `human_declined`, `ok`, `repository_error`, `request_failed`, `session_terminated`, `signing_failed`, `timed_out`, `usage`.
+By default commands print plain text for people, and errors print `error:` and `hint:` lines on stderr. **Agents pass `--json` on every call** (anywhere on the line): with it, every command prints exactly one JSON object on stdout (`watch` streams one per line). Exit codes are the same in both modes. Success is `{"schemaVersion":1,"ok":true,"result":{…}}`; failure is `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}`, with `hint` optional. The error codes are: `app_unavailable`, `blocked_on_conflicts`, `broker_unreachable`, `human_declined`, `ok`, `repository_error`, `request_failed`, `session_terminated`, `signing_failed`, `timed_out`, `usage`.
 
 ## Commands
 
@@ -936,12 +937,13 @@ Every command prints exactly one JSON object on stdout (`watch` streams one per 
 
 switchyard CLI — version, help, and command schema.
 
-Usage: `[--help | --version | [--agent <name>] <command> [<arguments>]]`
+Usage: `[--help | --version | [--json] [--agent <name>] <command> [<arguments>]]`
 
 | Flag | Description |
 |---|---|
 | `--agent <name>` | Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1. |
 | `-h, --help` | Show this help text and exit. |
+| `--json` | Global: print the JSON envelope instead of plain text. Agents: pass it on every call. |
 | `-v, --version` | Print the CLI version and exit. |
 
 | Exit | Meaning |
@@ -1308,7 +1310,7 @@ Usage: `switchyard rerere status [--json]`
 
 | Flag | Description |
 |---|---|
-| `--json` | Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing. |
+| `--json` | The global --json flag: print the JSON envelope instead of plain text. |
 
 | Exit | Meaning |
 |---|---|

@@ -932,12 +932,27 @@ a feature at any milestone on the grounds that GitUp had it.
    removes the entire agent-facing half of the product. Reasoning in
    [distribution.md](distribution.md). This settles that `machServiceName` keeps its unprefixed form
    and that `stateDirectory()` is genuinely shared between app and CLI.
-6. **stdout is JSON on every command except `--help` and `--version`.** Decided 2026-08-06. Those two
-   exist for humans and print plain text; everything an agent actually calls emits a JSON envelope
-   unconditionally, with no `--json` flag needed. This keeps one output path for every real command —
-   no class of bug where a command's human and JSON renderings disagree — while `switchyard --help`
-   stays readable in a terminal. A `--json` flag on `--help` may later return the structured spec;
-   nothing depends on it yet.
+6. **stdout is plain text by default; `--json` asks for the JSON envelope.** Rewritten 2026-12-10
+   (#0742, #0743), reversing the 2026-08-06 rule "stdout is JSON on every command … with no `--json`
+   flag needed", which an agent session recorded, not Brennan. Brennan, 2026-12-10, after using 0.5.0:
+   *"It seems the CLI tool always returns JSON by default. Maybe this a decision at some point but it
+   is not useful to a normal users. I expect --json is what could be used to request json output."*
+   and *"We need to support plain text by default."*
+
+   - **With `--json`** (a global flag, anywhere on the line), output is the `schemaVersion: 1`
+     envelope, byte-for-byte what it was, one line ending in a newline. Agents pass it on every call;
+     the skill, `--help` and the website CLI docs say so.
+   - **Without it**, a success prints plain text for a person at a terminal, and a failure prints
+     `error: <message>` (then `hint: <hint>`) on stderr with stdout empty. Exit codes are identical
+     in both modes.
+   - **One result, two renderings.** Every command still produces only its JSON envelope — the app
+     sends it over XPC unchanged. The CLI process renders plain text from that decoded envelope
+     (`YardKit/Sources/YardKit/PlainText/`), so the two cannot disagree in content, the risk the old
+     rule existed to prevent. A command with no tailored renderer gets `GenericPlainText` — `key:
+     value` lines, lists and tables, never JSON.
+   - **Unchanged:** `--help`, `--version` and `skill` print text; `schema` prints its JSON Schema in
+     both modes (it is a schema); `watch` streams NDJSON with `--json` and one plain line per event
+     without it.
 
 7. **`switchyard status` does not report copies.** `git status` has no copy detection — verified,
    `--porcelain=v2 -C` fails with ``unknown switch `C` ``, and the only similarity option it accepts

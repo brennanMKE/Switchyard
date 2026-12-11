@@ -53,11 +53,17 @@ enum BinaryRunner {
     /// suite runs can reach — or launch — the real app. stdout and stderr go
     /// to files rather than pipes: `schema` prints thousands of lines, enough
     /// to fill a pipe nobody reads until the child exits.
+    ///
+    /// `json` (#0743): plain text is the default output, so a test of the
+    /// JSON contract gets a global `--json` prepended unless its argv already
+    /// carries one. Pass `json: false` to see exactly what a person sees.
     static func run(
         _ executable: URL,
         _ arguments: [String],
-        in directory: URL
+        in directory: URL,
+        json: Bool = true
     ) async throws -> BinaryResult {
+        let arguments = json && !arguments.contains("--json") ? ["--json"] + arguments : arguments
         #expect(FileManager.default.isExecutableFile(atPath: executable.path),
                 "\(executable.path) is missing; scripts/test.sh runs `swift build` first")
         let scratch = FileManager.default.temporaryDirectory
