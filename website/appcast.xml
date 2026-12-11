@@ -21,6 +21,22 @@
         Newest item must come first — Sparkle ranks by sparkle:version.
     -->
     <item>
+      <title>0.7.1</title>
+      <pubDate>Fri, 11 Dec 2026 08:10:00 +0000</pubDate>
+      <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://switchyard.sstools.co/changelog.html#v0-7-1</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <p>Fixes: pulling no longer hangs on a repository far behind its upstream, and Quick View scrolls to the last file and the last diff line.</p>
+      ]]></description>
+      <enclosure
+        url="https://switchyard.sstools.co/downloads/Switchyard-0.7.1.dmg"
+        sparkle:version="202612110810"
+        sparkle:shortVersionString="0.7.1"
+        sparkle:edSignature="xzFLSEPz9USxdmDF0PFVbgwyc9NeaGEDnJJgV449gZjUqv+n0tHb5hvQ66iUSA81N38/B/06Zhmyhk06P+I5DQ=="
+        length="10663684"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>0.7.0</title>
       <pubDate>Fri, 11 Dec 2026 06:21:00 +0000</pubDate>
       <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
