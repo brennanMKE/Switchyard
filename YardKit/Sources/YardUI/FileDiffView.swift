@@ -21,6 +21,12 @@ public struct FileDiffView: View {
     /// lines selectable by click, shift-click, ⌘-click and drag (guide §11
     /// decision 35); `nil` (every other caller) leaves the diff read-only.
     private let lineSelection: Binding<DiffLineSelection>?
+    /// #0788: the repository the diff was read from, for previewing a
+    /// binary change or an SVG; `nil` (the resolve and review panes) never
+    /// previews.
+    private let repositoryPath: String?
+    /// #0788: the loaded preview; `nil` while it loads or when there is none.
+    @State private var preview: PreviewState = .none
     /// #0537: the words that changed inside paired lines, drawn on a
     /// stronger tint (guide §11 decision 42). App-wide, on by default.
     @AppStorage(FileDiffView.highlightsWordChangesKey) private var highlightsWordChanges = true
@@ -59,12 +65,24 @@ public struct FileDiffView: View {
 
     public init(
         file: FileDiff, hunkAction: HunkAction? = nil, discardAction: HunkAction? = nil,
-        lineSelection: Binding<DiffLineSelection>? = nil
+        lineSelection: Binding<DiffLineSelection>? = nil, repositoryPath: String? = nil
     ) {
         self.file = file
         self.hunkAction = hunkAction
         self.discardAction = discardAction
         self.lineSelection = lineSelection
+        self.repositoryPath = repositoryPath
+    }
+
+    /// #0788: where a preview stands.
+    private enum PreviewState {
+        case none
+        case loading
+        case loaded(DiffPreviewPair)
+    }
+
+    private var previewsFile: Bool {
+        repositoryPath != nil && DiffPreviews.isCandidate(file)
     }
 
     public var body: some View {
@@ -82,13 +100,27 @@ public struct FileDiffView: View {
                     .foregroundStyle(.secondary)
             }
 
+            // #0788: a binary change Quick Look can preview, or an SVG,
+            // shows its Before and After; an SVG keeps its hunks below.
+            if case let .loaded(pair) = preview {
+                DiffPreviewView(pair: pair)
+            }
+
             // Binary files are reported, not rendered -- `FileDiff.isBinary`
             // is the flag; `hunks` is always empty for a binary change and
             // rendering it would silently show nothing.
             if file.isBinary {
-                Text("Binary file")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                switch preview {
+                case .loaded:
+                    EmptyView()
+                case .loading:
+                    ProgressView()
+                        .controlSize(.small)
+                case .none:
+                    Text("Binary file")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 // #0635: one gutter width for the whole file, so the
                 // numbers line up from hunk to hunk.
@@ -100,6 +132,24 @@ public struct FileDiffView: View {
                 }
             }
         }
+        .task(id: PreviewKey(file: file, repositoryPath: repositoryPath)) { await loadPreview() }
+    }
+
+    /// What a preview is loaded for.
+    private struct PreviewKey: Equatable {
+        let file: FileDiff
+        let repositoryPath: String?
+    }
+
+    private func loadPreview() async {
+        guard previewsFile, let repositoryPath else {
+            preview = .none
+            return
+        }
+        preview = .loading
+        let pair = await DiffPreviews.load(file, repositoryPath: repositoryPath)
+        guard !Task.isCancelled else { return }
+        preview = pair.map(PreviewState.loaded) ?? .none
     }
 }
 

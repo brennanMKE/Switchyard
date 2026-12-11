@@ -127,7 +127,7 @@ public struct CommitChangesView: View {
                         // #0540: a file the options hid is a note, not a gap.
                         Group {
                             if let shown = DiffViewOptions.file(file, in: shownFiles) {
-                                FileDiffView(file: shown)
+                                FileDiffView(file: shown, repositoryPath: target.repositoryPath)
                             } else {
                                 WhitespaceOnlyFileView(path: file.path)
                             }

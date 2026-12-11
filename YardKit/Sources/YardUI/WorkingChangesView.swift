@@ -394,7 +394,8 @@ public struct WorkingChangesView: View {
                                 pendingDiscard = lines.isEmpty
                                     ? DiscardConfirmation(hunk: hunk) : DiscardConfirmation(lines: lines, of: hunk)
                             },
-                            lineSelection: actsOnHunks ? $lineSelection : nil)
+                            lineSelection: actsOnHunks ? $lineSelection : nil,
+                            repositoryPath: repositoryPath)
                         .padding()
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
