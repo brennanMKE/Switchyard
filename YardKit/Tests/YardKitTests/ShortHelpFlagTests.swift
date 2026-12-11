@@ -23,10 +23,12 @@ struct ShortHelpFlagTests {
 
     /// Every argument-less flag `switchyardSpec` advertises, in both its long
     /// and short form. `--agent <name>` takes a value and is extracted by
-    /// `AgentFlag` before routing, so it is not a command on its own.
+    /// `AgentFlag` before routing, so it is not a command on its own; nor is
+    /// the global `--json` (#0743), which `removingGlobalJSONFlag` strips
+    /// before routing.
     static let advertisedForms: [String] = {
         var forms: [String] = []
-        for flag in CommandRegistry.switchyardSpec.flags where flag.argument == nil {
+        for flag in CommandRegistry.switchyardSpec.flags where flag.argument == nil && flag.long != "json" {
             forms.append("--" + flag.long)
             if let short = flag.short { forms.append("-\(short)") }
         }

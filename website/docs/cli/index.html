@@ -21,7 +21,7 @@
         <p class="meta">Generated from <code>switchyard schema</code>. Machine-readable copy: <a href="schema.json">schema.json</a>.</p>
         <p><code>switchyard</code> is the command-line companion to Switchyard.app. The app owns the git engine; each command is sent to it over XPC and its reply printed. Most commands launch the app when it is not running. Run <code>switchyard schema</code> for the exact surface of the build you have installed, and <code>switchyard skill</code> for the agent skill, which adds workflows to this reference.</p>
         <h2 id="envelope">The JSON envelope</h2>
-        <p>Every command prints exactly one JSON object on stdout (<code>watch</code> streams one per line). Success is <code>{"schemaVersion":1,"ok":true,"result":{…}}</code>; failure is <code>{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}</code>, with <code>hint</code> optional. The error codes are:</p>
+        <p>By default commands print plain text for people, and errors print <code>error:</code> and <code>hint:</code> lines on stderr. <strong>Agents pass <code>--json</code> on every call</strong> (anywhere on the line): with it, every command prints exactly one JSON object on stdout (<code>watch</code> streams one per line). Exit codes are the same in both modes. Success is <code>{"schemaVersion":1,"ok":true,"result":{…}}</code>; failure is <code>{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}</code>, with <code>hint</code> optional. The error codes are:</p>
         <p><code>app_unavailable</code>, <code>blocked_on_conflicts</code>, <code>broker_unreachable</code>, <code>human_declined</code>, <code>ok</code>, <code>repository_error</code>, <code>request_failed</code>, <code>session_terminated</code>, <code>signing_failed</code>, <code>timed_out</code>, <code>usage</code>.</p>
         <h2 id="commands">Commands</h2>
         <ul class="toc">
@@ -73,12 +73,13 @@
         </ul>
         <h3 id="cmd-switchyard"><code>switchyard</code></h3>
         <p>switchyard CLI — version, help, and command schema.</p>
-        <p>Usage: <code>[--help | --version | [--agent &lt;name&gt;] &lt;command&gt; [&lt;arguments&gt;]]</code></p>
+        <p>Usage: <code>[--help | --version | [--json] [--agent &lt;name&gt;] &lt;command&gt; [&lt;arguments&gt;]]</code></p>
         <table>
             <thead><tr><th>Flag</th><th>Description</th></tr></thead>
             <tbody>
                 <tr><td><code>--agent &lt;name&gt;</code></td><td>Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1.</td></tr>
                 <tr><td><code>-h, --help</code></td><td>Show this help text and exit.</td></tr>
+                <tr><td><code>--json</code></td><td>Global: print the JSON envelope instead of plain text. Agents: pass it on every call.</td></tr>
                 <tr><td><code>-v, --version</code></td><td>Print the CLI version and exit.</td></tr>
             </tbody>
         </table>
@@ -451,7 +452,7 @@
         <table>
             <thead><tr><th>Flag</th><th>Description</th></tr></thead>
             <tbody>
-                <tr><td><code>--json</code></td><td>Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing.</td></tr>
+                <tr><td><code>--json</code></td><td>The global --json flag: print the JSON envelope instead of plain text.</td></tr>
             </tbody>
         </table>
         <table>

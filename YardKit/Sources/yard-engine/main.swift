@@ -23,15 +23,25 @@ if arguments.first == "--help" {
     FileHandle.standardOutput.write(Data(harnessHeader.utf8))
 }
 
-let result = runEngineCommand(arguments: arguments, workingDirectory: workingDirectory)
+var result = runEngineCommand(arguments: arguments, workingDirectory: workingDirectory)
     ?? runYard(arguments: arguments)
+
+// #0743: plain text unless `--json`, rendered from the same envelope, as `switchyard` does.
+if !PlainTextOutput.wantsJSON(arguments) {
+    let rendered = PlainTextOutput.render(stdout: result.stdout, stderr: result.stderr, arguments: arguments)
+    result = (stdout: rendered.stdout, stderr: rendered.stderr, exitCode: result.exitCode)
+}
 
 if !result.stderr.isEmpty {
     FileHandle.standardError.write(Data(result.stderr.utf8))
     fflush(stderr)
 }
 
-FileHandle.standardOutput.write(Data(result.stdout.utf8))
+var output = result.stdout
+if !output.isEmpty, !output.hasSuffix("\n") {
+    output += "\n"
+}
+FileHandle.standardOutput.write(Data(output.utf8))
 fflush(stdout)
 
 exit(Int32(result.exitCode.rawValue))

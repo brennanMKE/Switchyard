@@ -64,6 +64,12 @@
     },
     {
       "argument" : null,
+      "help" : "Global: print the JSON envelope instead of plain text. Agents: pass it on every call.",
+      "long" : "json",
+      "short" : null
+    },
+    {
+      "argument" : null,
       "help" : "Print the CLI version and exit.",
       "long" : "version",
       "short" : "v"
@@ -72,5 +78,5 @@
   "schemaName" : "switchyard",
   "schemaVersion" : 1,
   "summary" : "switchyard CLI — version, help, and command schema.",
-  "usage" : "[--help | --version | [--agent <name>] <command> [<arguments>]]"
+  "usage" : "[--help | --version | [--json] [--agent <name>] <command> [<arguments>]]"
 }

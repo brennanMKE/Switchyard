@@ -60,7 +60,7 @@
   "flags" : [
     {
       "argument" : null,
-      "help" : "Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing.",
+      "help" : "The global --json flag: print the JSON envelope instead of plain text.",
       "long" : "json",
       "short" : null
     }

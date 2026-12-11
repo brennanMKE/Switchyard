@@ -76,11 +76,13 @@ func isKnownRemoteCommand(_ command: String) -> Bool {
         && CommandRegistry.all.contains { $0.name == command }
 }
 
-/// The global `--json` flag. CLAUDE.md's agent-surface contract is
-/// "`--json` on every command", and every command's stdout already *is* its
-/// JSON envelope, so the flag changes nothing — but it must never be a usage
-/// error. It is removed here, once, before `route`, `runYard`,
-/// `runEngineCommand` or any arm's own parser sees the tail (#0420).
+/// The global `--json` flag. Every command internally produces its JSON
+/// envelope (the XPC wire carries it); the flag decides only what the CLI
+/// prints — the envelope with it, plain text without (`PlainTextOutput`,
+/// #0743, guide §11 decision 6). It is never a usage error. It is removed
+/// here, once, before `route`, `runYard`, `runEngineCommand` or any arm's
+/// own parser sees the tail (#0420); `PlainTextOutput.wantsJSON` reads its
+/// presence with this same rule.
 ///
 /// Every `--json` token is removed except one that is the value of a
 /// value-taking flag (`reword <c> --message --json` keeps its message). The

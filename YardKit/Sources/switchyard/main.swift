@@ -5,7 +5,28 @@ import YardKit
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 let workingDirectory = FileManager.default.currentDirectoryPath
-let result = await dispatch(arguments: arguments, workingDirectory: workingDirectory)
+
+// #0743: plain text by default, JSON only with a global `--json` (guide §11
+// decision 6). `dispatch` always produces the JSON envelope — the contract,
+// and what the app sends over XPC — and the plain text is rendered here, in
+// the CLI process, from that same envelope.
+let wantsJSON = PlainTextOutput.wantsJSON(arguments)
+let watchSink: @Sendable (String) -> Void
+if wantsJSON {
+    watchSink = WatchArm.standardOutputSink
+} else {
+    let streamArguments = arguments
+    watchSink = { line in
+        WatchArm.standardOutputSink(PlainTextOutput.renderStreamLine(line, arguments: streamArguments))
+    }
+}
+var result = await dispatch(
+    arguments: arguments, workingDirectory: workingDirectory, emitWatch: watchSink)
+
+if !wantsJSON {
+    let rendered = PlainTextOutput.render(stdout: result.stdout, stderr: result.stderr, arguments: arguments)
+    result = (stdout: rendered.stdout, stderr: rendered.stderr, exitCode: result.exitCode)
+}
 
 if !result.stderr.isEmpty {
     FileHandle.standardError.write(Data(result.stderr.utf8))

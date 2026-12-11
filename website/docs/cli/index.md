@@ -6,7 +6,7 @@ Generated from `switchyard schema`. Machine-readable copy: [schema.json](schema.
 
 ## The JSON envelope
 
-Every command prints exactly one JSON object on stdout (`watch` streams one per line). Success is `{"schemaVersion":1,"ok":true,"result":{…}}`; failure is `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}`, with `hint` optional. The error codes are: `app_unavailable`, `blocked_on_conflicts`, `broker_unreachable`, `human_declined`, `ok`, `repository_error`, `request_failed`, `session_terminated`, `signing_failed`, `timed_out`, `usage`.
+By default commands print plain text for people, and errors print `error:` and `hint:` lines on stderr. **Agents pass `--json` on every call** (anywhere on the line): with it, every command prints exactly one JSON object on stdout (`watch` streams one per line). Exit codes are the same in both modes. Success is `{"schemaVersion":1,"ok":true,"result":{…}}`; failure is `{"schemaVersion":1,"ok":false,"error":{"code":…,"message":…,"hint":…}}`, with `hint` optional. The error codes are: `app_unavailable`, `blocked_on_conflicts`, `broker_unreachable`, `human_declined`, `ok`, `repository_error`, `request_failed`, `session_terminated`, `signing_failed`, `timed_out`, `usage`.
 
 ## Commands
 
@@ -14,12 +14,13 @@ Every command prints exactly one JSON object on stdout (`watch` streams one per 
 
 switchyard CLI — version, help, and command schema.
 
-Usage: `[--help | --version | [--agent <name>] <command> [<arguments>]]`
+Usage: `[--help | --version | [--json] [--agent <name>] <command> [<arguments>]]`
 
 | Flag | Description |
 |---|---|
 | `--agent <name>` | Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1. |
 | `-h, --help` | Show this help text and exit. |
+| `--json` | Global: print the JSON envelope instead of plain text. Agents: pass it on every call. |
 | `-v, --version` | Print the CLI version and exit. |
 
 | Exit | Meaning |
@@ -386,7 +387,7 @@ Usage: `switchyard rerere status [--json]`
 
 | Flag | Description |
 |---|---|
-| `--json` | Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing. |
+| `--json` | The global --json flag: print the JSON envelope instead of plain text. |
 
 | Exit | Meaning |
 |---|---|

@@ -19,10 +19,10 @@ public nonisolated func renderSkill() -> String {
     out += "\n"
     out += skillGeneratedBeginMarker + "\n\n"
     out += "## Command reference\n\n"
-    out += "Every command prints one JSON envelope on stdout: "
+    out += "Pass `--json` (anywhere on the line) on every call: with it, every command prints one JSON envelope on stdout: "
     out += "`{\"schemaVersion\":1,\"ok\":true,\"result\":…}` on success, "
     out += "`{\"schemaVersion\":1,\"ok\":false,\"error\":{\"code\":…,\"message\":…,\"hint\":…}}` on failure. "
-    out += "`--json` is accepted anywhere and changes nothing. "
+    out += "Without `--json` the output is plain text for people, and errors are `error:`/`hint:` lines on stderr. "
     out += "`\(ServiceNames.cliName) schema` prints the full JSON Schema for every command.\n"
     for spec in CommandRegistry.all {
         out += "\n" + renderSkillSection(for: spec)

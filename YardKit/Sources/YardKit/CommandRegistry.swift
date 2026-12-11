@@ -19,10 +19,11 @@ public enum CommandRegistry {
     static let switchyardSpec = CommandSpec(
         name: "switchyard",
         summary: "\(ServiceNames.cliName) CLI — version, help, and command schema.",
-        usage: "[--help | --version | [--agent <name>] <command> [<arguments>]]",
+        usage: "[--help | --version | [--json] [--agent <name>] <command> [<arguments>]]",
         flags: [
             FlagSpec(long: "help", short: "h", argument: nil, help: "Show this help text and exit."),
             FlagSpec(long: "version", short: "v", argument: nil, help: "Print the CLI version and exit."),
+            FlagSpec(long: "json", argument: nil, help: "Global: print the JSON envelope instead of plain text. Agents: pass it on every call."),
             FlagSpec(long: "agent", argument: "name", help: "Global: the agent running this command, recorded in the journal entry it writes. Defaults to $SWITCHYARD_AGENT, else claude-code when CLAUDECODE=1."),
         ],
         exitCodes: [
@@ -947,7 +948,7 @@ public enum CommandRegistry {
         summary: "Report what git rerere has recorded: the repository's recorded conflict resolutions and whether rerere is enabled.",
         usage: "rerere status [--json]",
         flags: [
-            FlagSpec(long: "json", argument: nil, help: "Accepted for command-line consistency; the default output is already the JSON envelope payload, so this changes nothing."),
+            FlagSpec(long: "json", argument: nil, help: "The global --json flag: print the JSON envelope instead of plain text."),
         ],
         exitCodes: [
             ExitCodeSpec(code: 0, meaning: "The status computed; the payload carries whether rerere is enabled and one entry per recorded or known resolution — its conflict id, the live paths attributed to it, and which of them currently carry the replay. Read-only: no git rerere subcommand is invoked, nothing was touched."),
