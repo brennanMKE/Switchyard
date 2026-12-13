@@ -210,7 +210,6 @@ func eventStreamReportsAWrite() async throws {
     let top = fixture.url.path
     let (batches, continuation) = AsyncStream.makeStream(of: [String].self)
     let stream = try #require(RepositoryEventStream(paths: [top], latency: 0.05) { continuation.yield($0) })
-    try "hello\n".write(toFile: "\(top)/HELLO.txt", atomically: false, encoding: .utf8)
     // The first batch naming the working tree, or nil if none arrives
     // within a generous bound (a deadline, not a measurement: CLAUDE.md).
     let seen = await withTaskGroup(of: Bool.self) { group in
@@ -220,6 +219,15 @@ func eventStreamReportsAWrite() async throws {
         }
         group.addTask {
             try? await Task.sleep(for: .seconds(60))
+            return false
+        }
+        group.addTask {
+            var n = 0
+            while !Task.isCancelled {
+                n += 1
+                try? "hello \(n)\n".write(toFile: "\(top)/HELLO.txt", atomically: false, encoding: .utf8)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
             return false
         }
         let first = await group.next() ?? false
