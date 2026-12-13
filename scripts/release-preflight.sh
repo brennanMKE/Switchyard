@@ -76,7 +76,7 @@ fi
 if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
     pass "notarytool keychain profile '$NOTARY_PROFILE' works"
 else
-    fail "notarytool keychain profile '$NOTARY_PROFILE' missing or invalid (this Mac: SWITCHYARD_NOTARY_PROFILE=Batty-notary)"
+    fail "notarytool keychain profile '$NOTARY_PROFILE' missing or invalid (create it with Batty's scripts/setup-keys.sh)"
 fi
 
 if SIGN_UPDATE=$(find_sign_update "$REPO_ROOT"); then

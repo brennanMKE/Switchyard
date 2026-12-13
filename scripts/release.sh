@@ -75,7 +75,7 @@ fi
 
 if (( NOTARIZE )) && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
     print -u2 "error: notarytool keychain profile '$NOTARY_PROFILE' missing or invalid."
-    print -u2 "       On a Mac with only Batty's profile: SWITCHYARD_NOTARY_PROFILE=Batty-notary"
+    print -u2 "       Create it with Batty's scripts/setup-keys.sh (it is shared by every sstools app)"
     print -u2 "       Set one up via:"
     print -u2 "         xcrun notarytool store-credentials \"$NOTARY_PROFILE\" \\"
     print -u2 "           --key ~/.appstoreconnect/AuthKey_<KEY_ID>.p8 \\"
