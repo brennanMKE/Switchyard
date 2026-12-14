@@ -6,17 +6,6 @@
 import XCTest
 
 final class Spike0792PaneWidthsUITests: XCTestCase {
-    /// Drags the window's bottom-right corner to make it `width` wide.
-    @MainActor
-    private func resize(_ app: XCUIApplication, width: CGFloat) {
-        let window = app.windows.firstMatch
-        let frame = window.frame
-        let corner = window.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: frame.width - 3, dy: frame.height - 3))
-        corner.press(forDuration: 0.6, thenDragTo: corner.withOffset(CGVector(dx: width - frame.width, dy: 0)))
-        usleep(800_000)
-    }
-
     @MainActor
     private func pane(_ window: XCUIElement, _ id: String) -> XCUIElement {
         let group = window.groups[id]
@@ -31,7 +20,8 @@ final class Spike0792PaneWidthsUITests: XCTestCase {
         app.launch()
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitFast(timeout: 60), "no window")
-        resize(app, width: 1400)
+        // The VM window opens at about 1024 pt; measured in-process the
+        // expected widths there are 260 / 482 / 280.
 
         let sidebar = pane(window, "pane-sidebar")
         let history = pane(window, "pane-history")

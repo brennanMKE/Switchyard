@@ -51,3 +51,19 @@ public nonisolated enum PaneLayout {
     /// detailMinWidth`), which the Commit view replaces.
     public static let commitDiffMinWidth: CGFloat = 360
 }
+
+extension View {
+    /// #0792: a secondary column (the sidebar, the detail pane). It opens at
+    /// `minWidth`, because the main pane has layout priority, and a divider
+    /// can widen it up to `maxWidth`.
+    public func sidePane(minWidth: CGFloat, maxWidth: CGFloat) -> some View {
+        frame(minWidth: minWidth, maxWidth: maxWidth, maxHeight: .infinity)
+    }
+
+    /// #0792: the column that takes every point the side columns don't need.
+    /// Without the priority `HSplitView` grows the side columns to their max first.
+    public func mainPane(minWidth: CGFloat) -> some View {
+        frame(minWidth: minWidth, maxWidth: .infinity, maxHeight: .infinity)
+            .layoutPriority(1)
+    }
+}

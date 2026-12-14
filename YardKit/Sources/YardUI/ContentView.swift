@@ -767,13 +767,11 @@ public struct ContentView: View {
             }
             HSplitView {
                 sidebarPane(summary: summary)
-                    .frame(minWidth: PaneLayout.sidebarMinWidth, maxWidth: PaneLayout.sidebarMaxWidth, maxHeight: .infinity)
+                    .sidePane(minWidth: PaneLayout.sidebarMinWidth, maxWidth: PaneLayout.sidebarMaxWidth)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("pane-sidebar")
                 contentArea(summary: summary)
-                    .frame(
-                        minWidth: PaneLayout.historyMinWidth + PaneLayout.detailMinWidth,
-                        maxWidth: .infinity, maxHeight: .infinity)
+                    .mainPane(minWidth: PaneLayout.historyMinWidth + PaneLayout.detailMinWidth)
             }
         }
         // #0608: a cleared selection (the Uncommitted Changes row, a stash,
@@ -816,11 +814,11 @@ public struct ContentView: View {
         return ZStack {
             HSplitView {
                 historyPane(summary: summary)
-                    .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                    .mainPane(minWidth: PaneLayout.historyMinWidth)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("pane-history")
                 detailPane(summary: summary)
-                    .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: PaneLayout.detailMaxWidth, maxHeight: .infinity)
+                    .sidePane(minWidth: PaneLayout.detailMinWidth, maxWidth: PaneLayout.detailMaxWidth)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("pane-detail")
             }
