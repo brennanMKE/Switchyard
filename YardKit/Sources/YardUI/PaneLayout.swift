@@ -27,6 +27,13 @@ public nonisolated enum PaneLayout {
     /// Detail pane minimum width, in points.
     public static let detailMinWidth: CGFloat = 280
 
+    /// #0792: the sidebar's maximum width. The side columns are secondary,
+    /// as in GitUp: any width beyond the two caps goes to the map.
+    public static let sidebarMaxWidth: CGFloat = 360
+
+    /// #0792: the detail pane's maximum width.
+    public static let detailMaxWidth: CGFloat = 520
+
     /// The narrowest a window can be while giving every pane its minimum
     /// width. `ContentView`'s `minWidth` must be at least this -- #0409
     /// raised the pane minimums so a typical branch name and a commit's
@@ -43,4 +50,20 @@ public nonisolated enum PaneLayout {
     /// it must fit the content area's minimum (`historyMinWidth +
     /// detailMinWidth`), which the Commit view replaces.
     public static let commitDiffMinWidth: CGFloat = 360
+}
+
+extension View {
+    /// #0792: a secondary column (the sidebar, the detail pane). It opens at
+    /// `minWidth`, because the main pane has layout priority, and a divider
+    /// can widen it up to `maxWidth`.
+    public func sidePane(minWidth: CGFloat, maxWidth: CGFloat) -> some View {
+        frame(minWidth: minWidth, maxWidth: maxWidth, maxHeight: .infinity)
+    }
+
+    /// #0792: the column that takes every point the side columns don't need.
+    /// Without the priority `HSplitView` grows the side columns to their max first.
+    public func mainPane(minWidth: CGFloat) -> some View {
+        frame(minWidth: minWidth, maxWidth: .infinity, maxHeight: .infinity)
+            .layoutPriority(1)
+    }
 }

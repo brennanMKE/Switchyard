@@ -15,6 +15,8 @@
 
 import Testing
 import Foundation
+import AppKit
+import SwiftUI
 import YardUI
 
 @Test("Every pane's minimum width is positive, so no pane can be dragged to unusable")
@@ -49,4 +51,39 @@ func commitViewColumnsFitTheContentArea() {
         <= PaneLayout.historyMinWidth + PaneLayout.detailMinWidth)
     #expect(PaneLayout.commitFileListMinWidth <= PaneLayout.commitFileListIdealWidth)
     #expect(PaneLayout.commitFileListIdealWidth <= PaneLayout.commitFileListMaxWidth)
+}
+
+/// #0792: the window's split structure, built with the same modifiers
+/// ContentView uses, hosted at `width` -- returns [sidebar, map, detail].
+@MainActor
+private func paneWidths(at width: CGFloat) -> [CGFloat] {
+    let view = HSplitView {
+        Color.clear.sidePane(minWidth: PaneLayout.sidebarMinWidth, maxWidth: PaneLayout.sidebarMaxWidth)
+        HSplitView {
+            Color.clear.mainPane(minWidth: PaneLayout.historyMinWidth)
+            Color.clear.sidePane(minWidth: PaneLayout.detailMinWidth, maxWidth: PaneLayout.detailMaxWidth)
+        }
+        .mainPane(minWidth: PaneLayout.historyMinWidth + PaneLayout.detailMinWidth)
+    }
+    let host = NSHostingView(rootView: view)
+    host.frame = NSRect(x: 0, y: 0, width: width, height: 600)
+    host.layoutSubtreeIfNeeded()
+    func splits(in view: NSView) -> [NSSplitView] {
+        ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap(splits(in:))
+    }
+    let found = splits(in: host)
+    guard found.count == 2 else { return [] }
+    return [found[0].arrangedSubviews[0].frame.width,
+            found[1].arrangedSubviews[0].frame.width,
+            found[1].arrangedSubviews[1].frame.width]
+}
+
+@Test("#0792: the side columns open at their minimums and the map takes the rest", arguments: [1024.0, 1400.0, 1920.0])
+@MainActor
+func mapTakesTheWidth(width: Double) throws {
+    let w = paneWidths(at: CGFloat(width))
+    try #require(w.count == 3, "found no nested split views")
+    #expect(abs(w[0] - PaneLayout.sidebarMinWidth) < 1, "sidebar \(w[0]) at \(width)")
+    #expect(abs(w[2] - PaneLayout.detailMinWidth) < 1, "detail \(w[2]) at \(width)")
+    #expect(w[1] > CGFloat(width) - PaneLayout.sidebarMinWidth - PaneLayout.detailMinWidth - 10, "map \(w[1]) at \(width)")
 }
