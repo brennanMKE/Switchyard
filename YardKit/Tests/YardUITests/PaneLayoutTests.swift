@@ -50,3 +50,13 @@ func commitViewColumnsFitTheContentArea() {
     #expect(PaneLayout.commitFileListMinWidth <= PaneLayout.commitFileListIdealWidth)
     #expect(PaneLayout.commitFileListIdealWidth <= PaneLayout.commitFileListMaxWidth)
 }
+
+@Test("#0792: the side columns are capped, and at both caps the map is still the widest column of a 1440 pt window")
+func sideColumnsAreCapped() {
+    #expect(PaneLayout.sidebarMaxWidth >= PaneLayout.sidebarMinWidth)
+    #expect(PaneLayout.detailMaxWidth >= PaneLayout.detailMinWidth)
+    // Spec arithmetic corrected in round 1: 1440 - 360 - 520 = 560, not > 720.
+    let map = 1440 - PaneLayout.sidebarMaxWidth - PaneLayout.detailMaxWidth
+    #expect(map > PaneLayout.detailMaxWidth)
+    #expect(map > PaneLayout.sidebarMaxWidth)
+}

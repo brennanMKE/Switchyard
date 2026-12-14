@@ -767,7 +767,9 @@ public struct ContentView: View {
             }
             HSplitView {
                 sidebarPane(summary: summary)
-                    .frame(minWidth: PaneLayout.sidebarMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: PaneLayout.sidebarMinWidth, maxWidth: PaneLayout.sidebarMaxWidth, maxHeight: .infinity)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("pane-sidebar")
                 contentArea(summary: summary)
                     .frame(
                         minWidth: PaneLayout.historyMinWidth + PaneLayout.detailMinWidth,
@@ -815,8 +817,12 @@ public struct ContentView: View {
             HSplitView {
                 historyPane(summary: summary)
                     .frame(minWidth: PaneLayout.historyMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("pane-history")
                 detailPane(summary: summary)
-                    .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: PaneLayout.detailMinWidth, maxWidth: PaneLayout.detailMaxWidth, maxHeight: .infinity)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("pane-detail")
             }
             .opacity(mapVisible ? 1 : 0)
             .allowsHitTesting(mapVisible)
