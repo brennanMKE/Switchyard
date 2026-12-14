@@ -59,6 +59,10 @@ class Spike0608QuickViewSupport: XCTestCase {
         button.click()
         XCTAssertTrue(waitForText(quick, UITestMapFixture.mainTip), "the bubble's Quick View showed nothing")
         XCTAssertEqual(app.windows.count, 1, "Quick View opened a window")
+        // #0792 (#0432's trap): the Map button sits at the window's top
+        // right, under the "App Background Activity" banner; in the map
+        // group the click landed on the banner. Dismiss it first.
+        app.dismissBackgroundActivityBanner()
         app.windows.firstMatch.buttons["quick-view-close"].click()
         XCTAssertTrue(waitForGone(quick), "the Map button did not leave Quick View")
         XCTAssertTrue(waitForText(bubble, UITestMapFixture.mainTip), "the selection was lost")
