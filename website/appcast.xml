@@ -21,6 +21,22 @@
         Newest item must come first — Sparkle ranks by sparkle:version.
     -->
     <item>
+      <title>0.7.3</title>
+      <pubDate>Tue, 15 Dec 2026 21:09:00 +0000</pubDate>
+      <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://switchyard.sstools.co/changelog.html#v0-7-3</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <p>Fix: the repositories open when Switchyard quits, including when it quits to install an update, reopen at the next launch.</p>
+      ]]></description>
+      <enclosure
+        url="https://switchyard.sstools.co/downloads/Switchyard-0.7.3.dmg"
+        sparkle:version="202612152109"
+        sparkle:shortVersionString="0.7.3"
+        sparkle:edSignature="uyL6R2Icl1QWB8cJlLLkd30lg3nK6h3G+VwLviVtyQMkSfvfPMUCcDOQ7dvnhOVTxjWruARoNBBQjcQFP6U5AQ=="
+        length="10684331"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>0.7.2</title>
       <pubDate>Mon, 14 Dec 2026 23:56:00 +0000</pubDate>
       <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
