@@ -72,4 +72,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         server.watchSessionStore.endAll(reason: .appShutdown)
     }
+
+    /// #0793: save the repositories on screen at the first step of a
+    /// graceful quit (⌘Q, Sparkle's install-and-relaunch), before any window
+    /// closes -- a closing window marks itself off screen.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if OpenRepositories.isEnabled(arguments: ProcessInfo.processInfo.arguments) {
+            try? OpenRepositories.save(
+                OpenRepositories.snapshot(store: .shared, tabs: .shared),
+                to: OpenRepositories.fileURL)
+        }
+        return .terminateNow
+    }
 }

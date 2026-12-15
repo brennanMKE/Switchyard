@@ -542,6 +542,8 @@ public struct ContentView: View {
             WindowPresenter.shared.showInBackground = { [openWindow] id in
                 openWindow(value: id)
             }
+            // #0793: the repositories open at the last quit.
+            OpenRepositories.openPending()
         }
         // #0730: the window closed, so its repository is no longer on screen.
         .onDisappear {
