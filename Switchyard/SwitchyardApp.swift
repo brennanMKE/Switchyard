@@ -47,15 +47,12 @@ struct SwitchyardApp: App {
         // taking that path skips the default window. Ignore it; every
         // launch is a fresh one.
         LaunchRestoration.apply(to: .standard)
-        // #0083, declarations only: both stores restore the persisted
-        // layout from the state directory before the first scene is built,
-        // so `initialWindowID` (the defaultValue below) names a restored
-        // window rather than the fresh-launch placeholder. All of the
-        // behaviour lives in YardUI -- `WindowStore.restore(from:tabs:)`
-        // and `RepositoryTabs.restoreTab` -- and a missing or corrupt file
-        // degrades to the single-window launch, never a crash. A real
-        // relaunch is not testable here; the launch smoke test is #0125's.
-        WindowStore.shared.restore(from: WindowStore.stateFileURL, tabs: RepositoryTabs.shared)
+        // #0793: reopen the repositories that were on screen at the last
+        // quit (#0083's layout restore was never wired to a save). Queued
+        // here, opened when the first window appears.
+        if OpenRepositories.isEnabled(arguments: ProcessInfo.processInfo.arguments) {
+            OpenRepositories.restoreAtLaunch(from: OpenRepositories.fileURL)
+        }
         // #0395: the UI-test launch hook. `open(path:)` is the
         // non-interactive gate — it resolves the fixture through the same
         // focus-or-open rule as every other entry point and opens no panel;
