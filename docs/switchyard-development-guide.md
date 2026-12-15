@@ -2545,6 +2545,17 @@ a feature at any milestone on the grounds that GitUp had it.
     partial state. (b) `JournalCheckpoint.around` deletes its pre-operation entry when the body
     throws and the repository is exactly as captured; any change, or a failed comparison, keeps it.
 
+52. **The toolbar reads branch, status, network, journal.** Decided 2026-12-15 while planning
+    #0794, after Brennan called the toolbar "pretty messy". Left to right: the branch menu in its
+    own capsule; the branch's status as plain text with no glass, because a status is not a
+    control; Fetch, Pull and Push in one capsule, titled while the toolbar fits the window and
+    icons alone when it would not (`ToolbarLayout.remoteLabel`); Undo, Redo and the Recent
+    Operations menu in one capsule, icons only. **This amends how decision 50's "toolbar pair
+    named after the operation" is met:** the step's name is the button's help and accessibility
+    label and the first row of the menu beside it, not a title in the toolbar — a title made the
+    group change width with every step and spent 134 pt on a disabled "Undo" and "Redo". Open…
+    is not in the toolbar; File ▸ Open… (⌘O) is the way in. The toolbar is not user-customizable.
+
 ### Still open
 
 **Is M1's criterion 5 closable as written, and should it be restated?** Raised by the twelfth M1

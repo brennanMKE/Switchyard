@@ -50,8 +50,8 @@ class Spike0740ToolbarGroupingSupport: XCTestCase {
         let toolbar = app.toolbars.firstMatch
         if toolbar.exists { keep(toolbar.screenshot(), "0740-\(label)-toolbar") }
 
-        let ids = ["toolbar-branch", "toolbar-branch-status", "toolbar-undo", "toolbar-undo-list",
-                   "toolbar-redo", "toolbar-fetch", "toolbar-pull", "toolbar-push", "toolbar-open"]
+        let ids = ["toolbar-branch", "toolbar-branch-status", "toolbar-fetch", "toolbar-pull", "toolbar-push",
+                   "toolbar-undo", "toolbar-redo", "toolbar-undo-list"]
         var frames: [String: CGRect] = [:]
         for id in ids {
             let element = app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -62,30 +62,31 @@ class Spike0740ToolbarGroupingSupport: XCTestCase {
 
         guard let undo = frames["toolbar-undo"], let list = frames["toolbar-undo-list"],
               let redo = frames["toolbar-redo"], let fetch = frames["toolbar-fetch"],
-              !undo.isNull, !list.isNull, !redo.isNull, !fetch.isNull else {
+              let push = frames["toolbar-push"],
+              !undo.isNull, !list.isNull, !redo.isNull, !fetch.isNull, !push.isNull else {
             XCTFail("\(label): a toolbar item is missing")
             return
         }
-        // One journal group: Undo, the menu and Redo abut, in that order.
-        XCTAssertLessThanOrEqual(undo.maxX, list.minX + 1, "\(label): the menu is not right after Undo")
-        XCTAssertLessThanOrEqual(list.maxX, redo.minX + 1, "\(label): Redo is not right after the menu")
-        XCTAssertLessThanOrEqual(redo.minX - undo.maxX, list.width + 4,
-                                 "\(label): Undo, the menu and Redo do not abut")
-        for id in ["toolbar-fetch", "toolbar-pull", "toolbar-push", "toolbar-open"] {
+        // #0794: one journal group — Undo, Redo and the menu abut, in that order.
+        XCTAssertLessThanOrEqual(undo.maxX, redo.minX + 1, "\(label): Redo is not right after Undo")
+        XCTAssertLessThanOrEqual(redo.maxX, list.minX + 1, "\(label): the menu is not right after Redo")
+        XCTAssertLessThanOrEqual(list.minX - undo.maxX, redo.width + 4,
+                                 "\(label): Undo, Redo and the menu do not abut")
+        for id in ["toolbar-fetch", "toolbar-pull", "toolbar-push"] {
             guard let frame = frames[id], !frame.isNull else { continue }
-            XCTAssertFalse(frame.midX > undo.minX && frame.midX < redo.maxX,
-                           "\(label): \(id) sits between Undo and Redo")
+            XCTAssertFalse(frame.midX > undo.minX && frame.midX < list.maxX,
+                           "\(label): \(id) sits inside the journal group")
         }
-        // The remote buttons start a group of their own: a wider gap after
-        // Redo than between the journal's own items.
-        let journalGap = max(list.minX - undo.maxX, redo.minX - list.maxX)
-        XCTAssertGreaterThan(fetch.minX - redo.maxX, journalGap + 4,
-                             "\(label): Fetch is not separated from Redo")
-        // The branch status is laid out whole and ends before Undo. (XCUI
-        // reports the text's frame, not the capsule's clip, so the clipping
-        // itself is judged from the kept screenshots.)
+        // #0794: the network buttons are a group of their own, before the
+        // journal: a wider gap after Push than between the journal's items.
+        let journalGap = max(redo.minX - undo.maxX, list.minX - redo.maxX)
+        XCTAssertGreaterThan(undo.minX - push.maxX, journalGap + 4,
+                             "\(label): Undo is not separated from Push")
+        // The branch status is laid out whole and ends before Fetch. (XCUI
+        // reports the text's frame, so whether anything clips it is judged
+        // from the kept screenshots.)
         if let statusFrame = frames["toolbar-branch-status"], !statusFrame.isNull {
-            XCTAssertLessThan(statusFrame.maxX, undo.minX, "\(label): the branch status runs into Undo")
+            XCTAssertLessThan(statusFrame.maxX, fetch.minX, "\(label): the branch status runs into Fetch")
             let font = NSFont.systemFont(ofSize: 12)
             let textWidth = ("in sync" as NSString).size(withAttributes: [.font: font]).width
             XCTAssertGreaterThanOrEqual(statusFrame.width, textWidth - 1,

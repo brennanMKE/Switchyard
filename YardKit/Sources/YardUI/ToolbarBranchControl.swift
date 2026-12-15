@@ -95,9 +95,10 @@ public nonisolated enum ToolbarBranchStatus {
     }
 }
 
-/// #0633: the toolbar's branch control — a menu titled with the branch and,
-/// beside it, how the branch stands against its upstream. Every colour is
-/// semantic (`.secondary`), so it follows Light and Dark.
+/// #0633: the toolbar's branch control — a menu titled with the branch.
+/// #0794: the menu alone; how the branch stands against its upstream is
+/// `ToolbarBranchStatusText`, a toolbar item of its own with no glass, and
+/// the menu's first row says it in full.
 struct ToolbarBranchControl: View {
     let state: WhereAmI?
     let remotes: [String]
@@ -106,49 +107,63 @@ struct ToolbarBranchControl: View {
     let onSwitch: (String) -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            Menu {
-                if let context {
-                    Section("Switch to Branch") {
-                        ForEach(ToolbarBranchStatus.menuBranches(context), id: \.self) { name in
-                            let reason = RefActionRules.switchReason(branch: name, context)
-                            Button {
-                                onSwitch(name)
-                            } label: {
-                                if name == context.currentBranch {
-                                    Label(name, systemImage: "checkmark")
-                                } else {
-                                    Text(name)
-                                }
+        Menu {
+            if let state, let sentence = ToolbarBranchStatus.syncText(for: state, remotes: remotes) {
+                Section {
+                    Text("\(ToolbarBranchStatus.title(for: state)) · \(sentence)")
+                }
+            }
+            if let context {
+                Section("Switch to Branch") {
+                    ForEach(ToolbarBranchStatus.menuBranches(context), id: \.self) { name in
+                        let reason = RefActionRules.switchReason(branch: name, context)
+                        Button {
+                            onSwitch(name)
+                        } label: {
+                            if name == context.currentBranch {
+                                Label(name, systemImage: "checkmark")
+                            } else {
+                                Text(name)
                             }
-                            .disabled(reason != nil)
-                            .help(reason ?? "Switch to “\(name)”")
                         }
+                        .disabled(reason != nil)
+                        .help(reason ?? "Switch to “\(name)”")
                     }
                 }
-            } label: {
-                Label(state.map(ToolbarBranchStatus.title(for:)) ?? "No repository",
-                      systemImage: "arrow.triangle.branch")
-                    .labelStyle(.titleAndIcon)
             }
-            .fixedSize()
-            .help(context == nil ? "No repository is open." : "Switch to another branch")
-            .disabled(context == nil)
-            .accessibilityIdentifier("toolbar-branch")
-
-            // #0653: compact ("↑1 ↓1") so the toolbar fits; the sentence
-            // is the help and the accessibility label.
-            if let state, let shown = ToolbarLayout.statusText(for: state, remotes: remotes) {
-                let sentence = ToolbarBranchStatus.syncText(for: state, remotes: remotes) ?? shown
-                Text(shown)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .help(sentence)
-                    .accessibilityLabel(sentence)
-                    .accessibilityIdentifier("toolbar-branch-status")
-            }
+        } label: {
+            Label(state.map(ToolbarBranchStatus.title(for:)) ?? "No repository",
+                  systemImage: "arrow.triangle.branch")
+                .labelStyle(.titleAndIcon)
         }
+        .fixedSize()
+        .help(context == nil ? "No repository is open." : "Switch to another branch")
+        .disabled(context == nil)
+        .accessibilityIdentifier("toolbar-branch")
+    }
+}
+
+/// #0794: how the checked-out branch stands against its upstream, as plain
+/// secondary text beside the branch control: "in sync", "↑2", "↓3",
+/// "↑1 ↓1" or "no upstream". It is a status, not a control, so ContentView
+/// gives its toolbar item no glass. The sentence ("↑1 ↓1 diverged from
+/// origin") is the help and the accessibility label, as since #0653. The
+/// colour is semantic (`.secondary`), so it follows Light and Dark.
+struct ToolbarBranchStatusText: View {
+    /// What `ToolbarLayout.statusText(for:remotes:)` returned.
+    let shown: String
+    /// `ToolbarBranchStatus.syncText(for:remotes:)`, else `shown`.
+    let sentence: String
+
+    var body: some View {
+        Text(shown)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, ToolbarLayout.statusHorizontalPadding)
+            .help(sentence)
+            .accessibilityLabel(sentence)
+            .accessibilityIdentifier("toolbar-branch-status")
     }
 }

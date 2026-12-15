@@ -2,7 +2,9 @@
 //
 // #0633 (umbrella #0632, guide §11 decision 50): the toolbar leads with a
 // branch control — "remote-main ▾  ↑1 ↓1 diverged from origin" — and Pull
-// and Push carry their counts ("Pull ↓1", "Push ↑1"); Open… is last. The
+// and Push carry their counts ("Pull ↓1", "Push ↑1") as their accessibility
+// labels (#0794: the buttons show "Pull" and "Push"; the status shows the
+// counts). The
 // remote fixture's toolbar-repo is already fetched, so nothing here touches
 // the network. Light also chooses `toolbar-side` from the branch menu,
 // reads HEAD with git, then clicks the toolbar's Undo and reads it again.
@@ -35,14 +37,9 @@ class Spike0633ToolbarSupport: Spike0613ToolbarUndoSupport {
         XCTAssertTrue(waitForLabel(push, "Push ↑1"), "Push reads “\(push.label)”, not “Push ↑1”")
         XCTAssertTrue(waitForLabel(app.remoteButton("fetch"), "Fetch"), "Fetch is not labelled")
 
-        // Open… moved from first to last: right of Push. #0664: since #0653
-        // both are icon-only and abut -- Push ends at x 976 where Open…
-        // starts (976…1020, `ToolbarLayout.openIconOnlyWidth` 44 and
-        // `trailingInset` 4) -- so a shared edge is "after"; 1 pt of slack
-        // absorbs rounding. Order is what is checked, not a gap.
-        let open = app.buttons.matching(identifier: "toolbar-open").firstMatch
-        XCTAssertTrue(open.exists, "the toolbar has no Open… button")
-        XCTAssertGreaterThanOrEqual(open.frame.minX, push.frame.maxX - 1, "Open… is not after Push")
+        // #0794: the toolbar has no Open… button; File ▸ Open… (⌘O) opens.
+        XCTAssertFalse(app.buttons.matching(identifier: "toolbar-open").firstMatch.exists,
+                       "the toolbar still has an Open… button")
         XCTAssertLessThanOrEqual(branch.frame.maxX, pull.frame.minX + 1, "the branch control is not before Pull")
 
         let appearance = dark ? "dark" : "light"
