@@ -18,12 +18,15 @@ final class Spike0793RestoreRepositoriesUITests: XCTestCase {
         super.tearDown()
     }
 
-    /// Whether the Window menu lists a window titled `title`.
+    /// Whether the Window menu lists a window for the repository named `title`.
     @MainActor
     private func windowMenuLists(_ app: XCUIApplication, _ title: String) -> Bool {
         let menu = app.menuBars.menuBarItems["Window"]
         menu.click()
-        let found = menu.menuItems[title].waitFast(timeout: 10)
+        // The Window menu titles a repository window "<name> (<branch>)"
+        // (measured in the VM), so match the name and the space after it.
+        let item = menu.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", title + " ")).firstMatch
+        let found = item.waitFast(timeout: 10)
         app.typeKey(.escape, modifierFlags: [])
         return found
     }
