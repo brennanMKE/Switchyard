@@ -849,6 +849,37 @@ search room), #0632 (polish), #0637 (Light and Dark).
 - [ ] At milestone end, `scripts/ui-test.sh` (every spike), `map` and `history` pass in Light and
       Dark on `main` (Brennan, 2026-12-01: UI automation runs at milestone end, fast tests per issue).
 
+**M11 — MCP support and the agent plugin.** Set 2026-12-15 by Brennan: *"I found we should be
+adding an MCP … It actually defined a plugin which agents can use to better make use of the CLI via
+the MCP."* This reverses §8's "no MCP server" (#0796 rewrites §8 and §11 decision 2). Modeled on
+Batty 1.5.0's design: `switchyard mcp` is a stdio server inside the same binary, with one tool per
+`CommandRegistry` command and each call re-running the CLI with `--json`. It ships with a
+generated Claude Code plugin (skill, `.mcp.json`, SessionStart hook) and `switchyard agent
+install`. Umbrella #0795, children #0796–#0806.
+
+**Exit criteria:**
+
+- [ ] #0795 through #0806 are resolved.
+- [ ] `tools/list` is generated from `CommandRegistry` and a drift test fails on any mismatch.
+- [ ] In the VM, an MCP `tools/call whereami` through `switchyard mcp` returns the running app's
+      answer for a fixture (#0806).
+- [ ] `switchyard agent install` followed by a new Claude Code session shows the Switchyard tools,
+      the skill and the SessionStart context.
+
+**M12 — Help.** Set 2026-12-15 by Brennan: *"Switchyard does not support Help … We need that. Add
+another milestone and create issues to cover all features in the app."* It ports Batty's Help
+window (bundled markdown topics with a sidebar; MIT, same author) behind Help ▸ Switchyard Help
+(⌘?), with one topic per feature area. Umbrella #0807; the viewer is #0808; the topics are
+#0809–#0826.
+
+**Exit criteria:**
+
+- [ ] #0807 through #0826 are resolved.
+- [ ] Every item in every menu, the toolbar and the sidebar is described in some topic. The
+      review walks the menus against the topics.
+- [ ] Every link between topics resolves (unit test), and the Help window is screenshotted in
+      Light and Dark in the VM.
+
 **The `switchyard` skill ships continuously from M1**, regenerated whenever the command surface changes.
 It is not a milestone of its own. See [Section 8](#8-the-agent-skill-and-why-there-is-no-mcp-server).
 
