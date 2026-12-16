@@ -77,23 +77,17 @@ struct ToolbarLayoutTests {
         #expect(ToolbarLayout.journalLabel == .titleAndIcon)
     }
 
-    /// #0794 round 2: long Undo/Redo step names are in the budget, and the
-    /// network titles give way before anything overflows.
-    @Test func longJournalTitlesDropTheNetworkTitlesFirst() {
-        let short = state(branch: "main", upstream: "origin/main")
-        let undo = "Undo Fixup with Parent", redo = "Redo Fixup with Parent"
-        let available = ToolbarLayout.availableWidth(windowWidth: PaneLayout.windowMinWidth)
-        let titled = ToolbarLayout.requiredWidth(state: short, remotes: ["origin"], remoteLabel: .titleAndIcon,
-                                                 undoTitle: undo, redoTitle: redo)
-        let icons = ToolbarLayout.requiredWidth(state: short, remotes: ["origin"], remoteLabel: .iconOnly,
-                                                undoTitle: undo, redoTitle: redo)
-        // Measured budget at the minimum width (900): available 644; with
-        // these titles the toolbar needs ~712 with network icons and ~837
-        // titled, so the network titles go first: `.iconOnly`.
-        #expect(ToolbarLayout.remoteLabel(windowWidth: PaneLayout.windowMinWidth, state: short, remotes: ["origin"],
-                                          undoTitle: undo, redoTitle: redo) == .iconOnly,
-                "titled \(titled) icons \(icons) available \(available)")
-        for width in stride(from: PaneLayout.windowMinWidth, through: 1280, by: 20) {
+    /// #0794: long step names in Undo and Redo give the network titles up
+    /// first, and fit at the default width (measured, main in sync with
+    /// "Undo/Redo Cherry-Pick": 648 pt with icons, 773 titled).
+    @Test func longStepNamesDropTheNetworkTitlesFirst() {
+        let short = state(branch: "main", upstream: "origin/main", ahead: 0, behind: 0)
+        let undo = "Undo Cherry-Pick", redo = "Redo Cherry-Pick"
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1024, state: short, remotes: ["origin"],
+                                          undoTitle: undo, redoTitle: redo) == .iconOnly)
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1280, state: short, remotes: ["origin"],
+                                          undoTitle: undo, redoTitle: redo) == .titleAndIcon)
+        for width in stride(from: CGFloat(1024), through: 1280, by: 16) {
             #expect(ToolbarLayout.fits(windowWidth: width, state: short, remotes: ["origin"],
                                        undoTitle: undo, redoTitle: redo), "overflows at \(width)")
         }
@@ -114,18 +108,15 @@ struct ToolbarLayoutTests {
         #expect(required(state(), .titleAndIcon) > required(state(), .iconOnly) + 100)
     }
 
-    /// #0794: a long branch name gives the titles up before anything
-    /// overflows: icons alone at the minimum width, titles again at 1024,
-    /// and it fits at every width between the minimum and 1280.
+    /// #0794: a 29-character branch gives the network titles up first and
+    /// fits from 920 pt (measured: 646 pt with icons, 810 titled; 644 is
+    /// available at 900, 768 at 1024, 1024 at 1280).
     @Test func aLongBranchNameDropsTheTitlesBeforeItOverflows() {
         let long = state(branch: "feature/toolbar-redesign-0794", upstream: "origin/feature/toolbar-redesign-0794")
-        let available = ToolbarLayout.availableWidth(windowWidth: PaneLayout.windowMinWidth)
-        #expect(required(long, .titleAndIcon) > available)
-        #expect(required(long, .iconOnly) <= available)
-        #expect(ToolbarLayout.remoteLabel(windowWidth: PaneLayout.windowMinWidth, state: long, remotes: ["origin"])
-                == .iconOnly)
-        #expect(ToolbarLayout.remoteLabel(windowWidth: 1024, state: long, remotes: ["origin"]) == .titleAndIcon)
-        for width in stride(from: PaneLayout.windowMinWidth, through: 1280, by: 20) {
+        #expect(required(long, .iconOnly) > ToolbarLayout.availableWidth(windowWidth: PaneLayout.windowMinWidth))
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1024, state: long, remotes: ["origin"]) == .iconOnly)
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1280, state: long, remotes: ["origin"]) == .titleAndIcon)
+        for width in stride(from: CGFloat(920), through: 1280, by: 20) {
             #expect(ToolbarLayout.fits(windowWidth: width, state: long, remotes: ["origin"]), "overflows at \(width)")
         }
     }

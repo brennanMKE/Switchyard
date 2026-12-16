@@ -37,8 +37,9 @@ class Spike0794ToolbarSupport: XCTestCase {
         let defaultWidth = window.frame.width
         check(app, window, "\(name)-default", titled: true)
         resize(window, toWidth: 900)
-        // pull-repo's short branch name leaves room for the titles at 900.
-        check(app, window, "\(name)-narrow", titled: true)
+        // At 900, pull-repo needs 670 pt titled and has 644, so the network
+        // buttons are icons (measured).
+        check(app, window, "\(name)-narrow", titled: false)
         resize(window, toWidth: defaultWidth)
     }
 
@@ -82,6 +83,10 @@ class Spike0794ToolbarSupport: XCTestCase {
         if titled {
             for (id, frame) in [("fetch", fetch), ("pull", pull), ("push", push)] {
                 XCTAssertGreaterThan(frame.width, 55, "\(label): \(id) is \(frame.width) pt, too narrow for a title")
+            }
+        } else {
+            for (id, frame) in [("fetch", fetch), ("pull", pull), ("push", push)] {
+                XCTAssertLessThan(frame.width, 55, "\(label): \(id) is \(frame.width) pt, wider than icon only")
             }
         }
         // Titled Undo and Redo (#0794 round 2): titled they were 67 pt each (#0740).
