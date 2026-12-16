@@ -30,11 +30,15 @@ struct ToolbarLayoutTests {
             headOID: "60e5d55", rawHead: "60e5d55")
     }
 
+    private func required(_ state: WhereAmI?, _ label: ToolbarLayout.LabelMode) -> CGFloat {
+        ToolbarLayout.requiredWidth(state: state, remotes: ["origin"], remoteLabel: label)
+    }
+
     /// spike-0633's toolbar-repo: remote-main, 1 ahead and 1 behind origin.
     @Test func theVMFixtureFitsAtTheMinimumWidthAndAt1024() {
         for width in [PaneLayout.windowMinWidth, 1024] {
             #expect(ToolbarLayout.fits(windowWidth: width, state: state(), remotes: ["origin"]),
-                    "needs \(ToolbarLayout.requiredWidth(state: state(), remotes: ["origin"], undoTitle: "Undo", redoTitle: "Redo")) of \(ToolbarLayout.availableWidth(windowWidth: width))")
+                    "needs \(required(state(), .iconOnly)) of \(ToolbarLayout.availableWidth(windowWidth: width))")
         }
     }
 
@@ -51,42 +55,78 @@ struct ToolbarLayoutTests {
         #expect(ToolbarLayout.fits(windowWidth: PaneLayout.windowMinWidth, state: nil, remotes: []))
     }
 
-    /// Undo and Redo keep their step names (guide §11 decision 50): the
-    /// longest one either can show still fits at 1024.
-    @Test func theLongestUndoOrRedoTitleFitsAt1024() {
-        let operations = JournalMenuTitles.operations
-        let titles = operations.map { JournalMenuTitles.undo(operation: $0) }
-            + operations.map { JournalMenuTitles.redo(operation: $0) }
-        #expect(!titles.isEmpty)
-        let fixture = state(branch: "toolbar-side", upstream: nil, ahead: nil, behind: nil)
-        for title in titles {
-            #expect(ToolbarLayout.fits(windowWidth: 1024, state: fixture, remotes: ["origin"],
-                                       undoTitle: title, redoTitle: "Redo"), "“\(title)” overflows")
-            #expect(ToolbarLayout.fits(windowWidth: 1024, state: fixture, remotes: ["origin"],
-                                       undoTitle: "Undo", redoTitle: title), "“\(title)” overflows")
+    /// #0794: the toolbar reads branch, status, network, journal; Undo and
+    /// Redo are adjacent with the Recent Operations menu after them; and
+    /// there is no Open… item.
+    @Test func theToolbarReadsBranchStatusNetworkJournal() {
+        #expect(ToolbarLayout.Item.allCases.map(\.rawValue)
+                == ["branch", "status", "fetch", "pull", "push", "undo", "redo", "recentOperations"])
+        #expect(ToolbarLayout.groups.flatMap { $0 } == ToolbarLayout.Item.allCases)
+        #expect(ToolbarLayout.groups == [
+            [.branch], [.status], [.fetch, .pull, .push], [.undo, .redo, .recentOperations],
+        ])
+        #expect(ToolbarLayout.group(of: .fetch) < ToolbarLayout.group(of: .undo))
+        #expect(ToolbarLayout.group(of: .status) == ToolbarLayout.group(of: .branch) + 1)
+    }
+
+    /// #0794: the status is the one item with no glass, and Undo and Redo
+    /// keep their step names as titles (round 2: icon-only AX labels are
+    /// unreliable).
+    @Test func theStatusIsPlainAndTheJournalIsTitled() {
+        #expect(ToolbarLayout.plainItems == [.status])
+        #expect(ToolbarLayout.journalLabel == .titleAndIcon)
+    }
+
+    /// #0794: long step names in Undo and Redo give the network titles up
+    /// first, and fit at the default width (measured, main in sync with
+    /// "Undo/Redo Cherry-Pick": 648 pt with icons, 773 titled).
+    @Test func longStepNamesDropTheNetworkTitlesFirst() {
+        let short = state(branch: "main", upstream: "origin/main", ahead: 0, behind: 0)
+        let undo = "Undo Cherry-Pick", redo = "Redo Cherry-Pick"
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1024, state: short, remotes: ["origin"],
+                                          undoTitle: undo, redoTitle: redo) == .iconOnly)
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1280, state: short, remotes: ["origin"],
+                                          undoTitle: undo, redoTitle: redo) == .titleAndIcon)
+        for width in stride(from: CGFloat(1024), through: 1280, by: 16) {
+            #expect(ToolbarLayout.fits(windowWidth: width, state: short, remotes: ["origin"],
+                                       undoTitle: undo, redoTitle: redo), "overflows at \(width)")
         }
     }
 
-    /// #0740: Undo, Recent Operations and Redo are one group; Fetch, Pull
-    /// and Push another; the branch control and Open… stand alone — and
-    /// every item appears once, in toolbar order.
-    @Test func theJournalAndTheNetworkButtonsAreSeparateGroups() {
-        #expect(ToolbarLayout.groups.flatMap { $0 } == ToolbarLayout.Item.allCases)
-        let journal = ToolbarLayout.group(of: .undo)
-        #expect(ToolbarLayout.groups[journal] == [.undo, .recentOperations, .redo])
-        let network = ToolbarLayout.group(of: .fetch)
-        #expect(ToolbarLayout.groups[network] == [.fetch, .pull, .push])
-        #expect(journal != network)
-        #expect(ToolbarLayout.groups[ToolbarLayout.group(of: .branch)] == [.branch])
-        #expect(ToolbarLayout.groups[ToolbarLayout.group(of: .open)] == [.open])
+    /// #0794: Fetch, Pull and Push are titled wherever the VM fixture's
+    /// toolbar has room for it. Round 2: with titled Undo/Redo and
+    /// "Pull ↓1"/"Push ↑1" titles the fixture needs ~704 pt titled, over
+    /// the 644 available at the minimum width, so titles start at 1024.
+    @Test func theNetworkButtonsAreTitledWhenThereIsRoom() {
+        #expect(ToolbarLayout.remoteLabel(windowWidth: PaneLayout.windowMinWidth, state: state(), remotes: ["origin"])
+                == .iconOnly)
+        for width: CGFloat in [1024, 1280] {
+            #expect(ToolbarLayout.remoteLabel(windowWidth: width, state: state(), remotes: ["origin"])
+                    == .titleAndIcon, "icons alone at \(width)")
+        }
+        // Titles cost width: the choice is the budget's, not a constant.
+        #expect(required(state(), .titleAndIcon) > required(state(), .iconOnly) + 100)
+    }
+
+    /// #0794: a 29-character branch gives the network titles up first and
+    /// fits from 920 pt (measured: 646 pt with icons, 810 titled; 644 is
+    /// available at 900, 768 at 1024, 1024 at 1280).
+    @Test func aLongBranchNameDropsTheTitlesBeforeItOverflows() {
+        let long = state(branch: "feature/toolbar-redesign-0794", upstream: "origin/feature/toolbar-redesign-0794")
+        #expect(required(long, .iconOnly) > ToolbarLayout.availableWidth(windowWidth: PaneLayout.windowMinWidth))
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1024, state: long, remotes: ["origin"]) == .iconOnly)
+        #expect(ToolbarLayout.remoteLabel(windowWidth: 1280, state: long, remotes: ["origin"]) == .titleAndIcon)
+        for width in stride(from: CGFloat(920), through: 1280, by: 20) {
+            #expect(ToolbarLayout.fits(windowWidth: width, state: long, remotes: ["origin"]), "overflows at \(width)")
+        }
     }
 
     /// #0740: the spacers between the groups are part of the budget.
     @Test func theGroupSpacersAreCounted() {
         let spacers = CGFloat(ToolbarLayout.groups.count - 1) * ToolbarLayout.groupSpacing
         #expect(spacers > 0)
-        let required = ToolbarLayout.requiredWidth(state: state(), remotes: ["origin"], undoTitle: "Undo", redoTitle: "Redo")
-        #expect(required - ToolbarLayout.itemsWidth(state: state(), remotes: ["origin"], undoTitle: "Undo", redoTitle: "Redo") == spacers)
+        #expect(required(state(), .iconOnly)
+                - ToolbarLayout.itemsWidth(state: state(), remotes: ["origin"], remoteLabel: .iconOnly) == spacers)
     }
 
     /// The status the toolbar shows is the compact form; the sentence is
@@ -101,26 +141,30 @@ struct ToolbarLayoutTests {
         #expect(ToolbarBranchStatus.compactSyncText(for: state(branch: nil, upstream: nil)) == nil)
     }
 
-    /// The widths are the VM dump's: #0633's toolbar (titled Fetch/Pull/
-    /// Push and Open…, the status sentence) did not fit at 1024, and the
-    /// budget says so — the arithmetic the other tests rely on is not
-    /// trivially true.
-    @Test func the0633ToolbarWouldNotHaveFit() {
-        let sentence = ToolbarBranchStatus.syncText(for: state(), remotes: ["origin"]) ?? ""
-        let menu = width("remote-main", ToolbarLayout.buttonFont) + ToolbarLayout.branchMenuPadding
-        let branchGroup = menu + ToolbarLayout.branchGroupPadding + width(sentence, ToolbarLayout.statusFont)
-        // 293 in the dump.
-        #expect(abs(branchGroup - 293) < 2)
-        let titled = ["Undo", "Redo", "Fetch", "Pull ↓1", "Push ↑1", "Open…"]
-            .map { width($0, ToolbarLayout.buttonFont) + ToolbarLayout.titledPadding }
-            .reduce(0, +)
-        let required = branchGroup + titled + ToolbarLayout.recentOperationsWidth
-        #expect(required > ToolbarLayout.availableWidth(windowWidth: 1024))
+    /// #0794: the status has a width only when there is a status.
+    @Test func aDetachedHeadHasNoStatusItem() {
+        let detached = state(branch: nil, upstream: nil, ahead: nil, behind: nil)
+        let onBranch = state(branch: "Detached at 60e5d55", upstream: nil, ahead: nil, behind: nil)
+        #expect(ToolbarLayout.statusText(for: detached, remotes: ["origin"]) == nil)
+        let status = ("no upstream" as NSString).size(withAttributes: [.font: ToolbarLayout.statusFont]).width
+            + 2 * ToolbarLayout.statusHorizontalPadding
+        #expect(abs(required(onBranch, .iconOnly) - required(detached, .iconOnly) - status) < 0.01)
     }
 
-    private func width(_ text: String, _ font: NSFont) -> CGFloat {
-        (text as NSString).size(withAttributes: [.font: font]).width
+    /// #0794: the network buttons' symbols are plain arrows, and their
+    /// help says what a click does, led by the title with its count.
+    @Test func theNetworkButtonsSayWhatTheyDo() {
+        #expect(RemoteOperation.fetch.systemImage == "arrow.triangle.2.circlepath")
+        #expect(RemoteOperation.pull.systemImage == "arrow.down")
+        #expect(RemoteOperation.push.systemImage == "arrow.up")
+        let pull = ToolbarBranchStatus.buttonTitle(.pull, for: state(ahead: 0, behind: 3))
+        #expect(RemoteOperation.pull.help(title: pull)
+                == "Pull ↓3 — bring the upstream’s new commits into this branch.")
+        for operation in RemoteOperation.allCases {
+            #expect(operation.help(title: operation.title).hasPrefix(operation.title + " — "))
+        }
     }
+
 }
 
 @MainActor

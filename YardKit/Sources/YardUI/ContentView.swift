@@ -222,6 +222,11 @@ public struct ContentView: View {
     /// guard `runningWorkingChange` gives the Changes view.
     @State private var runningRemote: RemoteOperation?
 
+    /// #0794: the window's content width, which decides whether Fetch,
+    /// Pull and Push have room for their titles
+    /// (`ToolbarLayout.remoteLabel`). Written by `onGeometryChange` only.
+    @State private var toolbarWindowWidth: CGFloat = 1024
+
     /// #0457: the repository's configured remote names. Empty disables all
     /// three toolbar buttons. Loaded with the summary and on every refresh.
     @State private var remoteNames: [String] = []
@@ -335,31 +340,24 @@ public struct ContentView: View {
         ForEach(RemoteOperation.allCases, id: \.self) { operation in
             let reason = remoteDisabledReason(operation)
             // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
+            // #0794 round 2: the title carries the count, so the visible
+            // title is the accessibility label and leads the help.
             let title = ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI)
             Button {
                 runRemote(operation)
             } label: {
                 Label(title, systemImage: operation.systemImage)
             }
-            .help(reason ?? title)
+            .help(reason ?? operation.help(title: title))
             .disabled(reason != nil || isBusy || journalRunning)
             .accessibilityIdentifier("toolbar-\(operation.rawValue)")
         }
-        // #0653: icon only, so the toolbar fits (`ToolbarLayout`);
-        // the title stays the accessibility label and the help.
-        .toolbarLabelMode(ToolbarLayout.remoteLabel)
-    }
-
-    /// #0633: Open… is last; File ▸ Open… (⌘O) is the primary way in.
-    private var openToolbarButton: some View {
-        Button {
-            chooseFolder()
-        } label: {
-            Label("Open…", systemImage: "folder")
-        }
-        .toolbarLabelMode(ToolbarLayout.openLabel)
-        .help("Open a repository")
-        .accessibilityIdentifier("toolbar-open")
+        // #0794: titled while the toolbar fits the window, icons alone
+        // below that (#0653's budget, `ToolbarLayout`).
+        .toolbarLabelMode(ToolbarLayout.remoteLabel(
+            windowWidth: toolbarWindowWidth, state: summary?.whereAmI, remotes: remoteNames,
+            undoTitle: journalMenuTarget?.undoTitle ?? "Undo",
+            redoTitle: journalMenuTarget?.redoTitle ?? "Redo"))
     }
 
     /// A `public struct`'s memberwise initialiser is **internal**. Without this,
@@ -472,35 +470,40 @@ public struct ContentView: View {
                 .background(.bar)
             }
         }
-        // #0740: four glass groups, left to right (`ToolbarLayout.groups`).
-        // macOS 26's toolbar merges adjacent button items into one capsule
-        // whatever `ToolbarItemGroup` declared them, so a fixed spacer
-        // separates every two groups, and the journal's three controls
-        // share one `ToolbarItem` — as separate items the Recent Operations
-        // menu took a capsule of its own and split Undo from Redo, and
-        // Redo merged with Fetch, Pull, Push and Open….
+        // #0794: the window's width picks Fetch, Pull and Push's labels.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { toolbarWindowWidth = $0 }
+        // #0794: branch, its status, the network group, the journal group
+        // (`ToolbarLayout.groups`). macOS 26's toolbar merges adjacent
+        // button items into one capsule whatever `ToolbarItemGroup`
+        // declared them (#0740), so a fixed spacer separates the glass
+        // groups, and the journal's three controls share one
+        // `ToolbarItem`. The status has no glass: it is not a control.
         .toolbar {
             ToolbarItem {
                 branchToolbarControl
-                    .padding(.trailing, ToolbarLayout.branchTrailingPadding)
-                    .fixedSize()
             }
-            ToolbarSpacer(.fixed)
-            // #0613: Undo and Redo named after the step (guide §11
-            // decision 50). Title and icon both, so the label reads.
-            ToolbarItem {
-                HStack(spacing: 0) {
-                    JournalToolbarButtons(target: journalMenuTarget)
-                        .labelStyle(.titleAndIcon)
+            if let state = summary?.whereAmI,
+               let shown = ToolbarLayout.statusText(for: state, remotes: remoteNames) {
+                ToolbarItem {
+                    ToolbarBranchStatusText(
+                        shown: shown,
+                        sentence: ToolbarBranchStatus.syncText(for: state, remotes: remoteNames) ?? shown)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarSpacer(.fixed)
             ToolbarItemGroup {
                 remoteToolbarButtons
             }
             ToolbarSpacer(.fixed)
+            // #0613: Undo and Redo are named after the step (guide §11
+            // decision 50). #0794 round 2: they keep the step name as
+            // a visible title; icon-only AX labels are unreliable.
             ToolbarItem {
-                openToolbarButton
+                HStack(spacing: 0) {
+                    JournalToolbarButtons(target: journalMenuTarget)
+                        .toolbarLabelMode(ToolbarLayout.journalLabel)
+                }
             }
         }
         // #0084: dropping a folder on the window is one of the four

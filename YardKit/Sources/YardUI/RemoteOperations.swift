@@ -24,8 +24,20 @@ public nonisolated enum RemoteOperation: String, CaseIterable, Sendable {
     public var systemImage: String {
         switch self {
         case .fetch: "arrow.triangle.2.circlepath"
-        case .pull: "arrow.down.circle"
-        case .push: "arrow.up.circle"
+        case .pull: "arrow.down"
+        case .push: "arrow.up"
+        }
+    }
+
+    /// #0794: the enabled toolbar button's help — what a click does, in
+    /// a sentence, led by the title with its count ("Pull ↓3").
+    ///
+    /// - `title`: `ToolbarBranchStatus.buttonTitle(_:for:)`.
+    public func help(title: String) -> String {
+        switch self {
+        case .fetch: "\(title) — download new commits from every remote. Your branches do not move."
+        case .pull: "\(title) — bring the upstream’s new commits into this branch."
+        case .push: "\(title) — send this branch’s new commits to its remote."
         }
     }
 

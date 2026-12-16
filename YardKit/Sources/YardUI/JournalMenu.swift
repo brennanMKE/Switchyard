@@ -327,6 +327,16 @@ public struct JournalToolbarButtons: View {
         .disabled(!(target?.undoEnabled ?? false))
         .accessibilityIdentifier("toolbar-undo")
 
+        Button {
+            target?.perform(.redo)
+        } label: {
+            Label(target?.redoTitle ?? "Redo", systemImage: "arrow.uturn.forward")
+        }
+        .help(Self.help(title: target?.redoTitle, reason: target?.redoDisabledReason, open: target != nil))
+        .disabled(!(target?.redoEnabled ?? false))
+        .accessibilityIdentifier("toolbar-redo")
+
+        // #0794: the list follows the pair, so Undo and Redo sit together.
         // #0623: the list beside Undo — this worktree's journal, newest
         // first. Choosing an older row undoes back to it in one walk.
         // #0624: choosing a row first shows what that undo will do, in a
@@ -369,15 +379,6 @@ public struct JournalToolbarButtons: View {
                 },
                 cancel: { previewing = nil })
         }
-
-        Button {
-            target?.perform(.redo)
-        } label: {
-            Label(target?.redoTitle ?? "Redo", systemImage: "arrow.uturn.forward")
-        }
-        .help(Self.help(title: target?.redoTitle, reason: target?.redoDisabledReason, open: target != nil))
-        .disabled(!(target?.redoEnabled ?? false))
-        .accessibilityIdentifier("toolbar-redo")
     }
 
     /// The help text: the reason when disabled, the title when enabled.
