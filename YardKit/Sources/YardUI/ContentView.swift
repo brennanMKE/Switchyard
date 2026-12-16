@@ -340,23 +340,24 @@ public struct ContentView: View {
         ForEach(RemoteOperation.allCases, id: \.self) { operation in
             let reason = remoteDisabledReason(operation)
             // #0633: "Pull ↓3", "Push ↑2" — the count it would move.
-            // #0794: that is the accessibility label and leads the help;
-            // the button shows the plain title, the status the counts.
+            // #0794 round 2: the title carries the count, so the visible
+            // title is the accessibility label and leads the help.
             let title = ToolbarBranchStatus.buttonTitle(operation, for: summary?.whereAmI)
             Button {
                 runRemote(operation)
             } label: {
-                Label(operation.title, systemImage: operation.systemImage)
+                Label(title, systemImage: operation.systemImage)
             }
             .help(reason ?? operation.help(title: title))
             .disabled(reason != nil || isBusy || journalRunning)
-            .accessibilityLabel(title)
             .accessibilityIdentifier("toolbar-\(operation.rawValue)")
         }
         // #0794: titled while the toolbar fits the window, icons alone
         // below that (#0653's budget, `ToolbarLayout`).
         .toolbarLabelMode(ToolbarLayout.remoteLabel(
-            windowWidth: toolbarWindowWidth, state: summary?.whereAmI, remotes: remoteNames))
+            windowWidth: toolbarWindowWidth, state: summary?.whereAmI, remotes: remoteNames,
+            undoTitle: journalMenuTarget?.undoTitle ?? "Undo",
+            redoTitle: journalMenuTarget?.redoTitle ?? "Redo"))
     }
 
     /// A `public struct`'s memberwise initialiser is **internal**. Without this,
@@ -496,8 +497,8 @@ public struct ContentView: View {
             }
             ToolbarSpacer(.fixed)
             // #0613: Undo and Redo are named after the step (guide §11
-            // decision 50). #0794: the name is the help and the
-            // accessibility label; the buttons show their icons.
+            // decision 50). #0794 round 2: they keep the step name as
+            // a visible title; icon-only AX labels are unreliable.
             ToolbarItem {
                 HStack(spacing: 0) {
                     JournalToolbarButtons(target: journalMenuTarget)

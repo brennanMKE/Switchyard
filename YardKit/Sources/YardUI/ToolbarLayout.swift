@@ -53,15 +53,19 @@ public nonisolated enum ToolbarLayout {
         groups.firstIndex { $0.contains(item) } ?? -1
     }
 
-    /// #0794: Undo and Redo show their icon alone, at a fixed width. The
-    /// step's name ("Undo Fixup") is the help and the accessibility label,
-    /// and the Recent Operations menu lists it.
-    public static let journalLabel: LabelMode = .iconOnly
+    /// #0794 round 2: Undo and Redo keep the step's name ("Undo Fixup") as
+    /// a visible title (guide §11 decision 50): an icon-only toolbar item's
+    /// accessibility label is unreliable on macOS 26.
+    public static let journalLabel: LabelMode = .titleAndIcon
 
     /// #0794: Fetch, Pull and Push show their titles when the toolbar
     /// still fits the window with them, and their icons alone when not.
-    public static func remoteLabel(windowWidth: CGFloat, state: WhereAmI?, remotes: [String]) -> LabelMode {
-        requiredWidth(state: state, remotes: remotes, remoteLabel: .titleAndIcon)
+    public static func remoteLabel(
+        windowWidth: CGFloat, state: WhereAmI?, remotes: [String],
+        undoTitle: String = "Undo", redoTitle: String = "Redo"
+    ) -> LabelMode {
+        requiredWidth(state: state, remotes: remotes, remoteLabel: .titleAndIcon,
+                      undoTitle: undoTitle, redoTitle: redoTitle)
             <= availableWidth(windowWidth: windowWidth) ? .titleAndIcon : .iconOnly
     }
 
@@ -94,10 +98,8 @@ public nonisolated enum ToolbarLayout {
     /// #0794: the plain status item is its text plus `statusHorizontalPadding`
     /// on both sides. Derived.
     public static let statusHorizontalPadding: CGFloat = 6
-    /// #0794: Undo or Redo with its icon alone inside the journal's one
-    /// `ToolbarItem`. Derived: #0740 measured a titled one as its title
-    /// plus 36.
-    static let journalIconWidth: CGFloat = 36
+    /// A titled Undo or Redo is its title plus 36. Measured (#0740).
+    static let journalTitledPadding: CGFloat = 36
     /// The Recent Operations menu inside the journal's item: 50. Measured.
     static let journalMenuWidth: CGFloat = 50
 
@@ -126,14 +128,21 @@ public nonisolated enum ToolbarLayout {
     /// The width the toolbar takes with Fetch, Pull and Push shown as
     /// `remoteLabel`: its items plus a `groupSpacing` between every two
     /// `groups`.
-    public static func requiredWidth(state: WhereAmI?, remotes: [String], remoteLabel: LabelMode) -> CGFloat {
-        itemsWidth(state: state, remotes: remotes, remoteLabel: remoteLabel)
+    public static func requiredWidth(
+        state: WhereAmI?, remotes: [String], remoteLabel: LabelMode,
+        undoTitle: String = "Undo", redoTitle: String = "Redo"
+    ) -> CGFloat {
+        itemsWidth(state: state, remotes: remotes, remoteLabel: remoteLabel,
+                   undoTitle: undoTitle, redoTitle: redoTitle)
             + CGFloat(groups.count - 1) * groupSpacing
     }
 
     /// The width the toolbar's items take, left to right: branch, status,
     /// Fetch, Pull, Push, Undo, Redo, Recent Operations.
-    public static func itemsWidth(state: WhereAmI?, remotes: [String], remoteLabel: LabelMode) -> CGFloat {
+    public static func itemsWidth(
+        state: WhereAmI?, remotes: [String], remoteLabel: LabelMode,
+        undoTitle: String = "Undo", redoTitle: String = "Redo"
+    ) -> CGFloat {
         let branchTitle = state.map(ToolbarBranchStatus.title(for:)) ?? "No repository"
         let branch = textWidth(branchTitle, buttonFont) + branchMenuPadding + branchItemPadding
         let status: CGFloat = if let state, let text = statusText(for: state, remotes: remotes) {
@@ -143,20 +152,27 @@ public nonisolated enum ToolbarLayout {
         }
         let remote = RemoteOperation.allCases.reduce(CGFloat(0)) { sum, operation in
             switch remoteLabel {
-            case .titleAndIcon: sum + textWidth(operation.title, buttonFont) + titledPadding
+            case .titleAndIcon:
+                sum + textWidth(ToolbarBranchStatus.buttonTitle(operation, for: state), buttonFont) + titledPadding
             case .iconOnly: sum + iconOnlyWidth
             }
         }
-        let journal = 2 * journalIconWidth + journalMenuWidth
+        let journal = textWidth(undoTitle, buttonFont) + textWidth(redoTitle, buttonFont)
+            + 2 * journalTitledPadding + journalMenuWidth
         return branch + status + remote + journal
     }
 
     /// Whether every item fits beside the title, with no overflow menu,
     /// with Fetch, Pull and Push as `remoteLabel(windowWidth:state:remotes:)`
     /// shows them.
-    public static func fits(windowWidth: CGFloat, state: WhereAmI?, remotes: [String]) -> Bool {
-        let label = remoteLabel(windowWidth: windowWidth, state: state, remotes: remotes)
-        return requiredWidth(state: state, remotes: remotes, remoteLabel: label)
+    public static func fits(
+        windowWidth: CGFloat, state: WhereAmI?, remotes: [String],
+        undoTitle: String = "Undo", redoTitle: String = "Redo"
+    ) -> Bool {
+        let label = remoteLabel(windowWidth: windowWidth, state: state, remotes: remotes,
+                                undoTitle: undoTitle, redoTitle: redoTitle)
+        return requiredWidth(state: state, remotes: remotes, remoteLabel: label,
+                             undoTitle: undoTitle, redoTitle: redoTitle)
             <= availableWidth(windowWidth: windowWidth)
     }
 

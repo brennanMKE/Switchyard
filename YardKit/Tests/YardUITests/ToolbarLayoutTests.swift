@@ -70,16 +70,43 @@ struct ToolbarLayoutTests {
     }
 
     /// #0794: the status is the one item with no glass, and Undo and Redo
-    /// show their icons alone so the group's width never changes.
-    @Test func theStatusIsPlainAndTheJournalIsIconOnly() {
+    /// keep their step names as titles (round 2: icon-only AX labels are
+    /// unreliable).
+    @Test func theStatusIsPlainAndTheJournalIsTitled() {
         #expect(ToolbarLayout.plainItems == [.status])
-        #expect(ToolbarLayout.journalLabel == .iconOnly)
+        #expect(ToolbarLayout.journalLabel == .titleAndIcon)
+    }
+
+    /// #0794 round 2: long Undo/Redo step names are in the budget, and the
+    /// network titles give way before anything overflows.
+    @Test func longJournalTitlesDropTheNetworkTitlesFirst() {
+        let short = state(branch: "main", upstream: "origin/main")
+        let undo = "Undo Fixup with Parent", redo = "Redo Fixup with Parent"
+        let available = ToolbarLayout.availableWidth(windowWidth: PaneLayout.windowMinWidth)
+        let titled = ToolbarLayout.requiredWidth(state: short, remotes: ["origin"], remoteLabel: .titleAndIcon,
+                                                 undoTitle: undo, redoTitle: redo)
+        let icons = ToolbarLayout.requiredWidth(state: short, remotes: ["origin"], remoteLabel: .iconOnly,
+                                                undoTitle: undo, redoTitle: redo)
+        // Measured budget at the minimum width (900): available 644; with
+        // these titles the toolbar needs ~712 with network icons and ~837
+        // titled, so the network titles go first: `.iconOnly`.
+        #expect(ToolbarLayout.remoteLabel(windowWidth: PaneLayout.windowMinWidth, state: short, remotes: ["origin"],
+                                          undoTitle: undo, redoTitle: redo) == .iconOnly,
+                "titled \(titled) icons \(icons) available \(available)")
+        for width in stride(from: PaneLayout.windowMinWidth, through: 1280, by: 20) {
+            #expect(ToolbarLayout.fits(windowWidth: width, state: short, remotes: ["origin"],
+                                       undoTitle: undo, redoTitle: redo), "overflows at \(width)")
+        }
     }
 
     /// #0794: Fetch, Pull and Push are titled wherever the VM fixture's
-    /// toolbar has room for it — from the minimum width up.
+    /// toolbar has room for it. Round 2: with titled Undo/Redo and
+    /// "Pull ↓1"/"Push ↑1" titles the fixture needs ~704 pt titled, over
+    /// the 644 available at the minimum width, so titles start at 1024.
     @Test func theNetworkButtonsAreTitledWhenThereIsRoom() {
-        for width in [PaneLayout.windowMinWidth, 1024, 1280] {
+        #expect(ToolbarLayout.remoteLabel(windowWidth: PaneLayout.windowMinWidth, state: state(), remotes: ["origin"])
+                == .iconOnly)
+        for width: CGFloat in [1024, 1280] {
             #expect(ToolbarLayout.remoteLabel(windowWidth: width, state: state(), remotes: ["origin"])
                     == .titleAndIcon, "icons alone at \(width)")
         }

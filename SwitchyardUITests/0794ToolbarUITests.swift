@@ -31,7 +31,8 @@ class Spike0794ToolbarSupport: XCTestCase {
         XCTAssertTrue(status.waitFast(timeout: 30), "the toolbar has no branch status")
         XCTAssertTrue(app.buttons.matching(identifier: "toolbar-redo").firstMatch.waitFast(timeout: 30),
                       "the toolbar has no Redo")
-        XCTAssertEqual(status.label, "in sync with origin", "the status's accessibility label is not the sentence")
+        // A toolbar `Text` exposes its accessibility label as the value (measured, #0794 round 2).
+        XCTAssertEqual(status.value as? String, "in sync with origin", "the status's accessibility label is not the sentence")
 
         let defaultWidth = window.frame.width
         check(app, window, "\(name)-default", titled: true)
@@ -83,9 +84,9 @@ class Spike0794ToolbarSupport: XCTestCase {
                 XCTAssertGreaterThan(frame.width, 55, "\(label): \(id) is \(frame.width) pt, too narrow for a title")
             }
         }
-        // Icon-only Undo and Redo: titled they were 67 pt each (#0740).
-        XCTAssertLessThan(undo.width, 55, "\(label): Undo is \(undo.width) pt, wide enough for a title")
-        XCTAssertLessThan(redo.width, 55, "\(label): Redo is \(redo.width) pt, wide enough for a title")
+        // Titled Undo and Redo (#0794 round 2): titled they were 67 pt each (#0740).
+        XCTAssertGreaterThan(undo.width, 55, "\(label): Undo is \(undo.width) pt, too narrow for a title")
+        XCTAssertGreaterThan(redo.width, 55, "\(label): Redo is \(redo.width) pt, too narrow for a title")
         // One journal group, the menu last; the network group is apart.
         XCTAssertLessThanOrEqual(redo.minX - undo.maxX, 4, "\(label): Undo and Redo are not adjacent")
         XCTAssertLessThanOrEqual(list.minX - redo.maxX, 4, "\(label): the menu is not right after Redo")
