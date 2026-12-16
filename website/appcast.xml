@@ -21,6 +21,22 @@
         Newest item must come first — Sparkle ranks by sparkle:version.
     -->
     <item>
+      <title>0.7.4</title>
+      <pubDate>Wed, 16 Dec 2026 00:38:00 +0000</pubDate>
+      <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://switchyard.sstools.co/changelog.html#v0-7-4</sparkle:releaseNotesLink>
+      <description><![CDATA[
+        <p>A tidier toolbar: branch, status, Fetch/Pull/Push with titles and counts, then Undo, Redo and Recent Operations. The Open… button moved to File ▸ Open… (⌘O).</p>
+      ]]></description>
+      <enclosure
+        url="https://switchyard.sstools.co/downloads/Switchyard-0.7.4.dmg"
+        sparkle:version="202612160038"
+        sparkle:shortVersionString="0.7.4"
+        sparkle:edSignature="CIjxo/C6IUIa8hfLQlmAlHUcVmdyupCUx4fhjDua57gdYGThlaktTMJXKauj5AqCsaUbd4n6wB4+UpOaqABsCw=="
+        length="10688872"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>0.7.3</title>
       <pubDate>Tue, 15 Dec 2026 21:09:00 +0000</pubDate>
       <sparkle:minimumSystemVersion>26.5</sparkle:minimumSystemVersion>
