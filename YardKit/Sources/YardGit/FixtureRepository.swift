@@ -140,15 +140,8 @@ public struct FixtureRepository {
     /// Removes the repository and everything beside it in `container`. Tests
     /// call this from a `defer` so it runs even when an expectation fails
     /// partway through.
-    ///
-    /// Retries because a git process or hook the test started can still be
-    /// writing: a file created mid-removal makes `removeItem` stop halfway.
     public func destroy() {
-        for attempt in 0..<20 {
-            if attempt > 0 { usleep(50_000) }
-            try? FileManager.default.removeItem(at: container)
-            if !FileManager.default.fileExists(atPath: container.path) { return }
-        }
+        try? FileManager.default.removeItem(at: container)
     }
 
     // MARK: - Building
