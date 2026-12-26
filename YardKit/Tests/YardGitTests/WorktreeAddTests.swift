@@ -314,6 +314,8 @@ func worktreePathIsReportedCanonicalized(format: FixtureRepository.RefFormat) th
     let rawParent = NSTemporaryDirectory()
     let rawPath = URL(fileURLWithPath: rawParent)
         .appendingPathComponent("yard-wt-canon-\(UUID().uuidString)").path
+    // Outside the fixture's container on purpose, so `destroy()` misses it.
+    defer { try? FileManager.default.removeItem(atPath: rawPath) }
 
     // Resolve the expectation independently of `WorktreeContext.canonicalize`
     // (calling it here would pass even under the mutation that removes it):

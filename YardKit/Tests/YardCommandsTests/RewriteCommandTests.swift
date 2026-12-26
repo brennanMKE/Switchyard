@@ -214,6 +214,7 @@ struct RewriteCommandTests {
 
     @Test func rebaseOntoThroughTheArmExitsZeroWithTheNewHead() throws {
         let (repo, base) = try rebaseFixture()
+        defer { repo.destroy() }
 
         let result = try #require(
             runEngineCommand(arguments: ["rebase-onto", base],

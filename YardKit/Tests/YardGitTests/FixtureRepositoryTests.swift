@@ -172,6 +172,39 @@ struct FixtureRepositoryTests {
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 
+    /// #0827: linked worktrees and bare upstreams sit beside the repository, and
+    /// `destroy()` used to leave them all behind.
+    @Test func destroyLeavesNoFixtureDirectoryBehind() throws {
+        let parent = FileManager.default.temporaryDirectory
+            .appendingPathComponent("yard-cleanup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+
+        var repo = try FixtureRepository(parent: parent)
+        defer { repo.destroy() }
+        try repo.build([.init("a")])
+        let worktree = try repo.addWorktree(named: "agent", branch: "agent")
+        let upstream = try repo.addUpstream()
+        #expect(FileManager.default.fileExists(atPath: worktree.path))
+        #expect(FileManager.default.fileExists(atPath: upstream.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).count == 1)
+
+        repo.destroy()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path) == [])
+    }
+
+    @Test func aFixtureThatFailsToInitializeLeavesNothingBehind() throws {
+        let parent = FileManager.default.temporaryDirectory
+            .appendingPathComponent("yard-cleanup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+
+        #expect(throws: (any Swift.Error).self) {
+            _ = try FixtureRepository(parent: parent, git: GitProcess(executablePath: "/usr/bin/false"))
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path) == [])
+    }
+
     @Test func unknownParentIsAClearError() throws {
         var repo = try FixtureRepository()
         defer { repo.destroy() }

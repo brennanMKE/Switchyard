@@ -45,6 +45,7 @@ struct WorktreeRemoveTests {
     @Test("removes an existing linked worktree without forcing", arguments: FixtureRepository.RefFormat.supported())
     func removesExistingWorktree(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let worktreeURL: URL = try fixture.addWorktree(named: "clean-wt", branch: "main")
 
@@ -74,6 +75,7 @@ struct WorktreeRemoveTests {
     @Test("refuses to remove a dirty worktree without force", arguments: FixtureRepository.RefFormat.supported())
     func refusesDirtyWorktreeWithoutForce(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         // A real commit so the worktree checks out a tracked file we can then
         // modify. Without a prior commit `main` is unborn and the worktree
@@ -126,6 +128,7 @@ struct WorktreeRemoveTests {
     @Test("removes a dirty worktree when forced", arguments: FixtureRepository.RefFormat.supported())
     func removesDirtyWorktreeWithForce(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let worktreeURL: URL = try fixture.addWorktree(named: "forced-dirty-wt", branch: "main")
 
@@ -153,6 +156,7 @@ struct WorktreeRemoveTests {
     @Test("releases an agent lock before removing a clean worktree", arguments: FixtureRepository.RefFormat.supported())
     func releasesAgentLock(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let worktreeURL: URL = try fixture.addWorktree(named: "agent-wt", branch: "main")
         try fixture.lockWorktree(worktreeURL, reason: "agent session id-42")
@@ -196,6 +200,7 @@ struct WorktreeRemoveTests {
     @Test("leaves a human lock in place and refuses removal", arguments: FixtureRepository.RefFormat.supported())
     func leavesHumanLockAlone(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let worktreeURL: URL = try fixture.addWorktree(named: "human-locked-wt", branch: "main")
         try fixture.lockWorktree(worktreeURL, reason: "reviewed by Brennan, keep until sign-off")
@@ -245,6 +250,7 @@ struct WorktreeRemoveTests {
     @Test("lockFailed detail carries git's stderr, not the Foundation fallback", arguments: FixtureRepository.RefFormat.supported())
     func lockFailureSurfacesGitStderr(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let worktreeURL: URL = try fixture.addWorktree(named: "stuck-lock-wt", branch: "main")
         try fixture.lockWorktree(worktreeURL, reason: "agent session id-99")
@@ -292,6 +298,7 @@ struct WorktreeRemoveTests {
     @Test("plain git worktree remove destroys an untracked file under showUntrackedFiles=no")
     func rawGitDestroysUntrackedFileUnderUnpinnedConfig() throws {
         var fixture = try FixtureRepository()
+        defer { fixture.destroy() }
         let git = GitProcess()
         let repoPath = try repoPath(for: fixture, git: git)
 
@@ -327,6 +334,7 @@ struct WorktreeRemoveTests {
     @Test("still refuses and preserves an untracked file under showUntrackedFiles=no", arguments: FixtureRepository.RefFormat.supported())
     func refusesAndPreservesUntrackedFileUnderShowUntrackedFilesNo(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
         let git = GitProcess()
         let repoPath = try repoPath(for: fixture, git: git)
 
@@ -366,6 +374,7 @@ struct WorktreeRemoveTests {
     @Test("returns unknown-error for a path that is not a worktree", arguments: FixtureRepository.RefFormat.supported())
     func refusesUnknownPath(format: FixtureRepository.RefFormat) throws {
         var fixture = try FixtureRepository(refFormat: format)
+        defer { fixture.destroy() }
 
         let git = GitProcess()
         let repoPath = try repoPath(for: fixture, git: git)
