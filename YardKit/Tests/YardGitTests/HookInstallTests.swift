@@ -360,6 +360,10 @@ func aChainedHookFailureStillAbortsTheTransaction(format: FixtureRepository.RefF
 
     try fm.setAttributes([.immutable: true], ofItemAtPath: hook)
     defer { try? fm.setAttributes([.immutable: false], ofItemAtPath: hook) }
+    // The copy aside carries the flag too, and would block `destroy()` (#0828).
+    defer {
+        try? fm.setAttributes([.immutable: false], ofItemAtPath: hook + HookInstall.chainedSuffix)
+    }
 
     let report = try #require(try installReports(repo).first)
     guard case .failed = report.outcome else {

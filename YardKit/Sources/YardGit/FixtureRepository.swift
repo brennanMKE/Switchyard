@@ -66,6 +66,9 @@ public struct FixtureRepository {
     }
 
     public let url: URL
+    /// The directory that holds `url` and every sibling a test puts next to it
+    /// (linked worktrees, bare upstreams, clones). `destroy()` removes it whole.
+    public let container: URL
     public let refFormat: RefFormat
     private let git: GitProcess
 
@@ -74,9 +77,19 @@ public struct FixtureRepository {
 
     // MARK: - Lifecycle
 
-    /// Creates an initialized repository in a unique temporary directory.
+    /// Set by `scripts/test.sh` to a directory of its own, so it can tell
+    /// afterwards whether any fixture was left behind (#0827).
+    public static let directoryVariable = "YARD_FIXTURE_DIRECTORY"
+
+    private static var defaultParent: String {
+        ProcessInfo.processInfo.environment[directoryVariable] ?? NSTemporaryDirectory()
+    }
+
+    /// Creates an initialized repository in a unique directory under `parent`,
+    /// or under the temporary directory. Leaves nothing behind if it throws.
     public init(refFormat: RefFormat = .files,
                 bare: Bool = false,
+                parent: URL? = nil,
                 git: GitProcess = GitProcess()) throws {
         self.git = git
         self.refFormat = refFormat
@@ -90,11 +103,21 @@ public struct FixtureRepository {
         // `resolvingSymlinksInPath()` does NOT do this: it is documented to
         // *strip* a leading `/private`, i.e. it normalises the wrong way. Only
         // `realpath(3)` gives the form git uses.
-        self.url = URL(fileURLWithPath: Self.realPath(NSTemporaryDirectory()))
-            .appendingPathComponent("yard-fixture-\(UUID().uuidString)")
+        let name = "yard-fixture-\(UUID().uuidString)"
+        self.container = URL(fileURLWithPath: Self.realPath(parent?.path ?? Self.defaultParent))
+            .appendingPathComponent(name)
+        self.url = container.appendingPathComponent(name)
 
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        do {
+            try initialize(bare: bare)
+        } catch {
+            destroy()
+            throw error
+        }
+    }
 
+    private func initialize(bare: Bool) throws {
         var args = ["init", "-q", "--ref-format=\(refFormat.rawValue)", "--initial-branch=main"]
         if bare { args.append("--bare") }
         args.append(url.path)
@@ -114,10 +137,11 @@ public struct FixtureRepository {
         }
     }
 
-    /// Removes the repository. Tests call this from a `defer` so it runs even
-    /// when an expectation fails partway through.
+    /// Removes the repository and everything beside it in `container`. Tests
+    /// call this from a `defer` so it runs even when an expectation fails
+    /// partway through.
     public func destroy() {
-        try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: container)
     }
 
     // MARK: - Building
@@ -308,67 +332,81 @@ public struct FixtureRepository {
 
 public extension FixtureRepository {
 
+    /// Builds a shape, removing the fixture if building it throws: the caller
+    /// never receives a repository it could destroy.
+    private static func make(refFormat: RefFormat,
+                             _ body: (inout FixtureRepository) throws -> Void) throws -> FixtureRepository {
+        var repo = try FixtureRepository(refFormat: refFormat)
+        do {
+            try body(&repo)
+        } catch {
+            repo.destroy()
+            throw error
+        }
+        return repo
+    }
+
     /// `a → b → c` on `main`.
     static func linear(refFormat: RefFormat = .files) throws -> FixtureRepository {
-        var repo = try FixtureRepository(refFormat: refFormat)
-        try repo.build([Commit("a"), Commit("b"), Commit("c")])
-        return repo
+        try make(refFormat: refFormat) { repo in
+            try repo.build([Commit("a"), Commit("b"), Commit("c")])
+        }
     }
 
     /// A branch off `a`, merged back — the smallest non-trivial DAG.
     static func merged(refFormat: RefFormat = .files) throws -> FixtureRepository {
-        var repo = try FixtureRepository(refFormat: refFormat)
-        try repo.build([Commit("a"), Commit("b", parents: ["a"])])
-        try repo.build([Commit("side", parents: ["a"])])
-        try repo.build([Commit("merge", parents: ["b", "side"])])
-        try repo.branch("main", at: "merge")
-        try repo.checkout("main")
-        return repo
+        try make(refFormat: refFormat) { repo in
+            try repo.build([Commit("a"), Commit("b", parents: ["a"])])
+            try repo.build([Commit("side", parents: ["a"])])
+            try repo.build([Commit("merge", parents: ["b", "side"])])
+            try repo.branch("main", at: "merge")
+            try repo.checkout("main")
+        }
     }
 
     /// Three parents, for lane-assignment cases that a two-parent merge misses.
     static func octopus(refFormat: RefFormat = .files) throws -> FixtureRepository {
-        var repo = try FixtureRepository(refFormat: refFormat)
-        try repo.build([Commit("base")])
-        try repo.build([Commit("x", parents: ["base"])])
-        try repo.build([Commit("y", parents: ["base"])])
-        try repo.build([Commit("z", parents: ["base"])])
-        try repo.build([Commit("octo", parents: ["x", "y", "z"])])
-        return repo
+        try make(refFormat: refFormat) { repo in
+            try repo.build([Commit("base")])
+            try repo.build([Commit("x", parents: ["base"])])
+            try repo.build([Commit("y", parents: ["base"])])
+            try repo.build([Commit("z", parents: ["base"])])
+            try repo.build([Commit("octo", parents: ["x", "y", "z"])])
+        }
     }
 
     /// Both sides edit the same line, so a merge leaves an unmerged index —
     /// the state `git write-tree` refuses (#0027).
     static func conflicted(refFormat: RefFormat = .files) throws -> FixtureRepository {
-        var repo = try FixtureRepository(refFormat: refFormat)
-        try repo.build([Commit("base", files: ["f.txt": "original\n"])])
-        try repo.build([Commit("ours", parents: ["base"], files: ["f.txt": "ours\n"])])
-        try repo.build([Commit("theirs", parents: ["base"], files: ["f.txt": "theirs\n"])])
-        try repo.checkoutDetached(repo.oids["ours"]!)
-        _ = try? GitProcess().run(["merge", "--no-commit", repo.oids["theirs"]!],
-                                  workingDirectory: repo.url.path)
-        return repo
+        try make(refFormat: refFormat) { repo in
+            try repo.build([Commit("base", files: ["f.txt": "original\n"])])
+            try repo.build([Commit("ours", parents: ["base"], files: ["f.txt": "ours\n"])])
+            try repo.build([Commit("theirs", parents: ["base"], files: ["f.txt": "theirs\n"])])
+            try repo.checkoutDetached(repo.oids["ours"]!)
+            _ = try? GitProcess().run(["merge", "--no-commit", repo.oids["theirs"]!],
+                                      workingDirectory: repo.url.path)
+        }
     }
 
     /// Two files, both edited divergently — the two-path variant of `conflicted`
     /// used by tests that need to assert conflict *count*, not just *presence*.
     static func conflictedTwo(refFormat: RefFormat = .files) throws -> FixtureRepository {
-        var repo = try FixtureRepository(refFormat: refFormat)
-        try repo.build([Commit("base", files: [
-            "f.txt": "original f\n",
-            "g.txt": "original g\n",
-        ])])
-        try repo.build([Commit("ours", parents: ["base"], files: [
-            "f.txt": "ours f\n",
-            "g.txt": "ours g\n",
-        ])])
-        try repo.build([Commit("theirs", parents: ["base"], files: [
-            "f.txt": "theirs f\n",
-            "g.txt": "theirs g\n",
-        ])])
-        try repo.checkoutDetached(repo.oids["ours"]!)
-        _ = try? GitProcess().run(["merge", "--no-commit", repo.oids["theirs"]!],
-                                  workingDirectory: repo.url.path)
-        return repo
+        try make(refFormat: refFormat) { repo in
+            try repo.build([Commit("base", files: [
+                "f.txt": "original f\n",
+                "g.txt": "original g\n",
+            ])])
+            try repo.build([Commit("ours", parents: ["base"], files: [
+                "f.txt": "ours f\n",
+                "g.txt": "ours g\n",
+            ])])
+            try repo.build([Commit("theirs", parents: ["base"], files: [
+                "f.txt": "theirs f\n",
+                "g.txt": "theirs g\n",
+            ])])
+            try repo.checkoutDetached(repo.oids["ours"]!)
+            _ = try? GitProcess().run(["merge", "--no-commit", repo.oids["theirs"]!],
+                                      workingDirectory: repo.url.path)
+        }
     }
 }

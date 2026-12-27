@@ -11,12 +11,18 @@
 #   1  a test failed, or the build failed (first failures are printed)
 #   2  the run finished but printed no `Test run with` line — nothing ran,
 #      which is a failure, never a pass (CLAUDE.md: #0157, #0180)
+#   3  every test passed, but a test left a fixture directory behind (#0827)
 setopt ERR_EXIT PIPE_FAIL
 cd "${0:A:h}/.."
 mkdir -p build/logs
 zmodload zsh/datetime
 strftime -s stamp '%Y%m%d-%H%M%S' $EPOCHSECONDS
 log="build/logs/test-$stamp.log"
+
+# Fixtures go in a directory of this run's own, so leftovers can be counted
+# without listing the whole temporary directory, and are removed regardless.
+export YARD_FIXTURE_DIRECTORY=$(mktemp -d -t yard-test-run)
+trap 'rm -rf "$YARD_FIXTURE_DIRECTORY"' EXIT
 
 set +e
 ( cd YardKit && swift build && swift test "$@" ) > "$log" 2>&1
@@ -35,6 +41,12 @@ done
 counts=${(j: / :)nums}
 
 if (( rc == 0 )) && (( ${#runs} > 0 )) && ! grep -q '✘ Test run' "$log"; then
+  leftovers=("$YARD_FIXTURE_DIRECTORY"/*(ND:t))
+  if (( ${#leftovers} > 0 )); then
+    print "FAIL: tests passed but left ${#leftovers} fixture directories behind (missing \`defer { repo.destroy() }\`?) — $log"
+    print -l -- ${leftovers[1,10]}
+    exit 3
+  fi
   print "PASS: $total tests in ${#runs} runs ($counts) — $log"
   exit 0
 fi

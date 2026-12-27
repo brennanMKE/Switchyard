@@ -77,6 +77,7 @@ struct WorktreeResolveRefSharedRefTests {
 
     @Test func sharedRemoteRefResolvesUnderPlainNameFromMain() throws {
         var repo = try FixtureRepository()
+        defer { repo.destroy() }
         _ = try repo.build([
             .init("a", files: ["readme.txt": "base\n"], message: "initial"),
         ])

@@ -16,16 +16,16 @@ import Testing
 import YardGit
 
 /// Sets up an isolated temp git repo, initialises it with `git init`, and
-/// stages one file so the status is non-empty. The caller is responsible for
-/// deleting the temp dir at the end of its test if they need to avoid stray
-/// directories. Throws on any git failure so a broken setup doesn't mask as a
+/// stages one file so the status is non-empty. Every caller removes it with
+/// `defer { removeTempRepo(repoPath) }`. Throws on any git failure so a broken setup doesn't mask as a
 /// false-positive public-API pass.
 private func makeTempRepo() throws -> String {
     // A per-run temporary directory. An absolute path baked in here would make
     // the merged suite write into whichever worktree happened to produce it,
     // and would not exist on any other machine.
+    // One directory per call, so `removeTempRepo` can remove it whole.
     let buildDir = FileManager.default.temporaryDirectory
-        .appendingPathComponent("yard-pubapi-\(ProcessInfo.processInfo.processIdentifier)")
+        .appendingPathComponent("yard-pubapi-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: buildDir, withIntermediateDirectories: true)
 
     let repo = buildDir.appendingPathComponent("repo-\(UUID().uuidString)")
@@ -48,6 +48,11 @@ private func makeTempRepo() throws -> String {
     try "untracked\n".write(to: scratch, atomically: true, encoding: .utf8)
 
     return repo.path
+}
+
+/// Removes what `makeTempRepo` created: the repository's parent directory.
+private func removeTempRepo(_ path: String) {
+    try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent())
 }
 
 /// Runs `git` with the given arguments in a directory and throws if it exits
@@ -191,6 +196,7 @@ func parserIsPublic() throws {
 @Test("gitStatus returns accessible entries (no @testable access)")
 func gitStatusReturnsAccessibleEntries() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // `gitStatus` is the top-level free function exported from YardGit. It
     // must compile against an out-of-module caller, and reaching `.entries`
@@ -208,6 +214,7 @@ func gitStatusReturnsAccessibleEntries() throws {
 @Test("gitStatus(includeIgnored:true) returns at least as many entries")
 func gitStatusIncludeIgnored() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // Add a hidden file so the --ignored form has something to report.
     let hidden = URL(fileURLWithPath: repoPath).appendingPathComponent(".hidden")
@@ -227,6 +234,7 @@ func gitStatusIncludeIgnored() throws {
 @Test("whereAmI is public and its fields are reachable")
 func whereAmIPublic() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // `whereAmI(path:)` is the out-of-module entry point for repository-level
     // discovery. It must compile without @testable access, and the returned
@@ -247,6 +255,7 @@ func whereAmIPublic() throws {
 @Test("worktreeList is public and returns [WorktreeEntry]")
 func worktreeListPublic() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // `worktreeList(path:)` is a public function exported from YardGit.
     let list = try worktreeList(path: repoPath)
@@ -268,6 +277,7 @@ func worktreeListPublic() throws {
 @Test("worktreeList element .path is public")
 func worktreeEntryPathPublic() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
     let list = try worktreeList(path: repoPath)
 
     // Reaching .path on a WorktreeEntry confirms it's public (not internal).
@@ -280,6 +290,7 @@ func worktreeEntryPathPublic() throws {
 @Test("yardWhere is public and its fields are reachable")
 func yardWherePublic() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // `yardWhere(path:)` is a public function. It must compile against an
     // out-of-module caller without @testable access.
@@ -296,6 +307,7 @@ func yardWherePublic() throws {
 @Test("WorktreeRemoveResult is public and its fields are reachable")
 func worktreeRemovePublic() throws {
     let repoPath = try makeTempRepo()
+    defer { removeTempRepo(repoPath) }
 
     // `worktreeRemove(at:_:,force:)` is the public entry point for removal.
     // The worktree doesn't need to exist — it will return a success result
